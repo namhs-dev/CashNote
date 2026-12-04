@@ -1,3 +1,155 @@
 <resources>
-    <string name="app_name">CashNote</string>
+    <string name="app_name">포켓장부</string>
+
+    <string name="home_title">내역</string>
+    <string name="home_month_title">%1$d년 %2$d월</string>
+    <string name="home_previous_month">이전 달</string>
+    <string name="home_next_month">다음 달</string>
+    <!-- DateTimeFormatter 패턴. E는 요일 -->
+    <string name="home_date_header_pattern">M월 d일 (E)</string>
+    <string name="home_amount_income">+%1$s원</string>
+    <string name="home_amount_expense">-%1$s원</string>
+    <string name="home_amount">%1$s원</string>
+    <string name="home_summary_income">수입</string>
+    <string name="home_summary_expense">지출</string>
+    <string name="home_summary_balance">합계</string>
+    <string name="home_empty_title">이 달의 내역이 없습니다</string>
+    <string name="home_empty_description">+ 버튼으로 내역을 추가해 보세요</string>
+    <string name="home_deleted_message">내역을 삭제했습니다</string>
+    <string name="home_delete_failed">삭제하지 못했습니다</string>
+    <!-- 스크린리더: "두 번 탭하여 내역 수정" -->
+    <string name="home_edit_transaction">내역 수정</string>
+    <!-- 목록 항목의 둘째 줄. %1$s: 결제수단, %2$s: 메모 -->
+    <string name="home_payment_method_with_memo">%1$s · %2$s</string>
+    <string name="home_export">CSV로 내보내기</string>
+    <string name="home_export_chooser_title">내역 내보내기</string>
+    <string name="home_export_empty">내보낼 내역이 없습니다</string>
+    <string name="home_export_failed">내보내지 못했습니다. 다시 시도해 주세요</string>
+    <string name="home_budget_save_failed">예산을 저장하지 못했습니다</string>
+    <string name="home_budget_set">예산 설정</string>
+    <string name="home_budget_edit">예산 변경</string>
+    <string name="home_budget_amount">예산 %1$s원</string>
+    <string name="home_budget_usage">%1$d%% 사용</string>
+    <string name="home_budget_warning" formatted="false">예산의 80%를 넘었어요</string>
+    <string name="home_budget_exceeded">예산을 초과했어요</string>
+    <string name="home_budget_dialog_title">월 예산</string>
+    <string name="home_budget_dialog_applies_from">%1$d년 %2$d월부터 적용</string>
+    <string name="home_budget_dialog_hint">비워 두면 이 달부터 예산을 없애요</string>
+    <string name="action_undo">실행 취소</string>
+    <string name="action_copy">복사</string>
+    <string name="action_delete">삭제</string>
+    <string name="statistics_title">통계</string>
+    <string name="settings_title">설정</string>
+    <string name="notification_channel_reminder">기록 리마인더</string>
+    <string name="notification_channel_reminder_description">매일 정한 시간에 오늘 내역을 기록하도록 알려 줍니다</string>
+    <string name="notification_channel_budget">예산 알림</string>
+    <string name="notification_channel_budget_description">이번 달 지출이 예산의 80%와 100%에 이르면 알려 줍니다</string>
+    <string name="notification_reminder_title">오늘 내역을 기록하세요</string>
+    <string name="notification_reminder_text">아직 오늘 기록한 내역이 없습니다</string>
+    <string name="notification_budget_warning_title">이번 달 예산의 80%를 썼습니다</string>
+    <string name="notification_budget_exceeded_title">이번 달 예산을 넘었습니다</string>
+    <!-- %1$s: 이번 달 지출, %2$s: 월 예산 -->
+    <string name="notification_budget_text">지출 %1$s원 / 예산 %2$s원</string>
+    <string name="settings_default_currency">기본 통화</string>
+    <string name="settings_default_currency_description">새 내역을 입력할 때 처음 선택되는 통화</string>
+    <string name="settings_category_manage_description">지출·수입 카테고리 추가, 수정, 삭제</string>
+    <string name="settings_section_notification">알림</string>
+    <string name="settings_section_app_info">앱 정보</string>
+    <string name="settings_app_version">앱 버전</string>
+    <string name="settings_contact">문의하기</string>
+    <!-- 문의 메일 받는 주소. 언어와 상관없이 같으므로 번역하지 않는다 -->
+    <string name="support_email" translatable="false">namhs.dev+pocketjangbu@gmail.com</string>
+    <string name="contact_email_subject">[포켓장부] 문의</string>
+    <!-- 문의 메일 본문. 위 빈 줄에 사용자가 쓴다.
+         %1$s: 앱 버전 이름, %2$d: 버전 코드, %3$s: 제조사·모델, %4$s: Android 버전, %5$d: API 레벨 -->
+    <string name="contact_email_body">\n\n---\n앱 버전: %1$s (%2$d)\n기기: %3$s\nAndroid: %4$s (API %5$d)</string>
+    <!-- %1$s: 문의 메일 주소 -->
+    <string name="contact_email_unavailable">메일 앱을 찾을 수 없습니다. %1$s로 보내 주세요</string>
+    <string name="settings_privacy_policy">개인정보처리방침</string>
+    <!-- GitHub Pages로 게시한 docs/privacy-policy.md. 언어와 상관없이 같으므로 번역하지 않는다 -->
+    <string name="privacy_policy_url" translatable="false">https://namhs-dev.github.io/CashNote/privacy-policy</string>
+    <!-- %1$s: 열려던 웹 주소 -->
+    <string name="browser_unavailable">브라우저를 찾을 수 없습니다. %1$s에서 확인해 주세요</string>
+    <string name="oss_licenses_title">오픈소스 라이선스</string>
+    <string name="settings_reminder">기록 리마인더</string>
+    <string name="settings_reminder_description">오늘 기록한 내역이 없으면 정한 시간에 알려 줍니다</string>
+    <string name="settings_reminder_time">알림 시간</string>
+    <string name="settings_budget_alert">예산 알림</string>
+    <string name="settings_budget_alert_description">이번 달 지출이 예산의 80%와 100%에 이르면 알려 줍니다</string>
+    <string name="settings_notification_permission_denied">알림 권한이 없어 켤 수 없습니다</string>
+    <string name="settings_notification_permission_title">알림을 허용해 주세요</string>
+    <string name="settings_notification_permission_text">알림을 받으려면 설정에서 포켓장부의 알림을 허용해야 합니다</string>
+    <string name="settings_notification_open_settings">설정 열기</string>
+    <string name="settings_notification_blocked">알림이 꺼져 있어 받을 수 없습니다. 눌러서 설정을 여세요</string>
+    <string name="category_manage_title">카테고리 관리</string>
+    <string name="category_add">카테고리 추가</string>
+    <string name="category_edit">카테고리 수정</string>
+    <string name="category_name_label">이름</string>
+    <string name="category_color_label">색상</string>
+    <!-- 카테고리 색상 선택지. 스크린리더가 읽는다 -->
+    <string name="color_orange">주황</string>
+    <string name="color_red">빨강</string>
+    <string name="color_pink">분홍</string>
+    <string name="color_purple">보라</string>
+    <string name="color_light_purple">연보라</string>
+    <string name="color_indigo">남색</string>
+    <string name="color_sky_blue">하늘색</string>
+    <string name="color_teal">청록</string>
+    <string name="color_green">초록</string>
+    <string name="color_light_green">연두</string>
+    <string name="color_yellow">노랑</string>
+    <string name="color_tangerine">귤색</string>
+    <string name="color_brown">갈색</string>
+    <string name="color_gray">회색</string>
+    <string name="category_name_empty">이름을 입력해 주세요</string>
+    <string name="category_name_duplicate">같은 이름의 카테고리가 이미 있습니다</string>
+    <string name="category_save_failed">저장하지 못했습니다. 다시 시도해 주세요</string>
+    <!-- %1$s: 카테고리 이름 -->
+    <string name="category_delete_confirm_title">\'%1$s\' 카테고리를 삭제할까요?</string>
+    <string name="category_delete_confirm_message">삭제한 카테고리는 되돌릴 수 없습니다</string>
+    <!-- %1$d: 이 카테고리를 쓰는 내역 수 -->
+    <string name="category_delete_in_use">%1$d건의 내역이 사용 중이라 삭제할 수 없습니다</string>
+    <string name="category_delete_failed">삭제하지 못했습니다. 다시 시도해 주세요</string>
+    <string name="statistics_chart_description">카테고리별 지출 차트</string>
+    <string name="statistics_total_expense">총 지출</string>
+    <string name="statistics_empty">이 달의 지출이 없습니다</string>
+    <string name="statistics_percent">%1$d%%</string>
+    <string name="transaction_edit_title">내역 입력</string>
+    <string name="action_add_transaction">내역 추가</string>
+    <string name="action_navigate_back">뒤로 가기</string>
+    <string name="transaction_edit_title_edit">내역 수정</string>
+    <string name="transaction_type_expense">지출</string>
+    <string name="transaction_type_income">수입</string>
+    <string name="transaction_amount_label">금액</string>
+    <string name="transaction_amount_suffix">원</string>
+    <string name="transaction_amount_error">0보다 큰 금액을 입력해 주세요</string>
+    <string name="transaction_category_label">카테고리</string>
+    <string name="transaction_category_error">카테고리를 선택해 주세요</string>
+    <string name="transaction_date_label">날짜</string>
+    <!-- 스크린리더: "두 번 탭하여 날짜 선택" -->
+    <string name="transaction_date_select">날짜 선택</string>
+    <string name="transaction_memo_label">메모</string>
+    <string name="transaction_payment_method_label">결제수단</string>
+    <string name="payment_method_card">카드</string>
+    <string name="payment_method_cash">현금</string>
+    <!-- 상품권·포인트·기프티콘 등 -->
+    <string name="payment_method_other">기타</string>
+    <string name="action_save">저장</string>
+    <string name="action_confirm">확인</string>
+    <string name="action_cancel">취소</string>
+    <string name="transaction_not_found">내역을 찾을 수 없습니다</string>
+    <string name="transaction_save_failed">저장하지 못했습니다. 다시 시도해 주세요</string>
+    <string name="transaction_rate_unavailable">환율 정보가 없어 환산할 수 없습니다. 원화로 입력하거나 잠시 후 다시 시도해 주세요</string>
+    <string name="transaction_currency_label">통화</string>
+    <string name="transaction_currency_krw">KRW</string>
+    <!-- %1$s: 통화 코드, %2$s: 1단위당 원화 환율, %3$s: 환율 기준일 -->
+    <string name="transaction_rate_latest">1 %1$s = %2$s원 · %3$s 기준</string>
+    <!-- 수정 중인 외화 거래의 저장 당시 환율. %1$s: 통화 코드, %2$s: 1단위당 원화 환율 -->
+    <string name="transaction_rate_saved">1 %1$s = %2$s원 · 저장 당시 환율</string>
+    <!-- %1$s: 환산한 원화 금액, %2$s: 환율 안내 -->
+    <string name="transaction_converted_krw">≈ %1$s원 · %2$s</string>
+    <!-- 환율을 받아 저장한 시각. %1$s: 날짜와 시각 -->
+    <string name="transaction_rate_updated_at">%1$s 갱신</string>
+    <string name="transaction_rate_offline_cached">오프라인 상태라 저장된 환율로 환산합니다</string>
+    <string name="transaction_rate_unavailable_offline">오프라인 상태라 환율을 받을 수 없습니다. 원화로 입력해 주세요</string>
 </resources>

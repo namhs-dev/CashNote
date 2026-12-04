@@ -1,0 +1,195 @@
+package com.namhs.cashnote.presentation.home
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import com.namhs.cashnote.R
+import com.namhs.cashnote.domain.model.Transaction
+import com.namhs.cashnote.domain.model.TransactionWithCategory
+import com.namhs.cashnote.domain.usecase.AddTransactionUseCase
+import com.namhs.cashnote.domain.usecase.DeleteTransactionUseCase
+import com.namhs.cashnote.domain.usecase.GetBudgetStatusUseCase
+import com.namhs.cashnote.domain.usecase.GetMonthlySummaryUseCase
+import com.namhs.cashnote.domain.usecase.GetMonthlyTransactionsUseCase
+import com.namhs.cashnote.domain.usecase.SetMonthlyBudgetUseCase
+import com.namhs.cashnote.domain.usecase.ShareMonthlyCsvUseCase
+import com.namhs.cashnote.presentation.base.MviViewModel
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.YearMonth
+import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+@HiltViewModel
+class HomeViewModel @Inject constructor(
+    private val savedStateHandle: SavedStateHandle,
+    private val getMonthlyTransactions: GetMonthlyTransactionsUseCase,
+    private val getMonthlySummary: GetMonthlySummaryUseCase,
+    private val deleteTransaction: DeleteTransactionUseCase,
+    private val addTransaction: AddTransactionUseCase,
+    private val getBudgetStatus: GetBudgetStatusUseCase,
+    private val setMonthlyBudget: SetMonthlyBudgetUseCase,
+    private val shareMonthlyCsv: ShareMonthlyCsvUseCase
+) : MviViewModel<HomeUiState, HomeIntent, HomeSideEffect>(
+    // 프로세스가 정리됐다가 복원되면 보던 월에서 다시 시작한다
+    HomeUiState(
+        month = savedStateHandle.get<String>(KEY_MONTH)?.let(YearMonth::parse) ?: YearMonth.now()
+    )
+) {
+
+    // 실행 취소용으로 마지막에 삭제한 거래를 보관한다. 새로 삭제하면 덮어쓴다
+    private var recentlyDeleted: Transaction? = null
+
+    init {
+        observeMonth()
+    }
+
+    override fun onIntent(intent: HomeIntent) {
+        when (intent) {
+            HomeIntent.AddClicked -> postSideEffect(HomeSideEffect.NavigateToEdit(0))
+
+            is HomeIntent.TransactionClicked ->
+                postSideEffect(HomeSideEffect.NavigateToEdit(intent.transactionId))
+
+            HomeIntent.PreviousMonthClicked -> moveMonth(-1)
+
+            HomeIntent.NextMonthClicked -> moveMonth(1)
+
+            is HomeIntent.DeleteRequested -> delete(intent.transactionId)
+
+            HomeIntent.UndoDeleteClicked -> undoDelete()
+
+            HomeIntent.BudgetClicked -> setState { copy(isBudgetDialogVisible = true) }
+
+            is HomeIntent.BudgetSaved -> saveBudget(intent.input)
+
+            HomeIntent.BudgetDialogDismissed -> setState { copy(isBudgetDialogVisible = false) }
+
+            HomeIntent.ExportClicked -> exportMonth()
+        }
+    }
+
+    // 표시 중인 월을 CSV로 저장하고 공유 시트를 연다. 거래가 없으면 파일을 만들지 않는다
+    private fun exportMonth() {
+        if (currentState.isExporting) return
+        val month = currentState.month
+        setState { copy(isExporting = true) }
+        viewModelScope.launch {
+            try {
+                val uri = shareMonthlyCsv(month)
+                if (uri == null) {
+                    postSideEffect(HomeSideEffect.ShowMessage(R.string.home_export_empty))
+                } else {
+                    postSideEffect(HomeSideEffect.ShareFile(uri))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                postSideEffect(HomeSideEffect.ShowMessage(R.string.home_export_failed))
+            } finally {
+                setState { copy(isExporting = false) }
+            }
+        }
+    }
+
+    // 월이 바뀔 때마다 그 달의 거래 목록·합계·예산을 함께 다시 구독한다.
+    // 이전 달 구독은 flatMapLatest가 모두 취소하므로 다른 달의 값이 섞이지 않는다.
+    // 새 달의 데이터가 올 때까지 기존 화면을 그대로 두어 빈 화면이 깜빡이지 않게 한다
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeMonth() {
+        viewModelScope.launch {
+            uiState.map { it.month }
+                .distinctUntilChanged()
+                .flatMapLatest { month ->
+                    combine(
+                        getMonthlyTransactions(month),
+                        getMonthlySummary(month),
+                        getBudgetStatus(month),
+                        ::Triple
+                    )
+                }
+                .collect { (items, summary, budget) ->
+                    setState {
+                        copy(
+                            isLoading = false,
+                            dailyGroups = items.groupByDate(),
+                            summary = summary,
+                            budget = budget
+                        )
+                    }
+                }
+        }
+    }
+
+    // 숫자만 남겨 표시 중인 월부터 적용한다. 빈 값은 0원, 즉 이 달부터 예산 없음
+    private fun saveBudget(input: String) {
+        val amount = input.filter { it.isDigit() }.take(MAX_AMOUNT_DIGITS).toLongOrNull() ?: 0L
+        val month = currentState.month
+        setState { copy(isBudgetDialogVisible = false) }
+        viewModelScope.launch {
+            try {
+                setMonthlyBudget(month, amount)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                postSideEffect(HomeSideEffect.ShowMessage(R.string.home_budget_save_failed))
+            }
+        }
+    }
+
+    private fun moveMonth(offset: Long) {
+        val month = currentState.month.plusMonths(offset)
+        savedStateHandle[KEY_MONTH] = month.toString()
+        setState { copy(month = month) }
+    }
+
+    private fun delete(transactionId: Long) {
+        val transaction = currentState.dailyGroups
+            .flatMap { it.items }
+            .firstOrNull { it.transaction.id == transactionId }
+            ?.transaction
+            ?: return
+        viewModelScope.launch {
+            try {
+                deleteTransaction(transaction)
+                recentlyDeleted = transaction
+                postSideEffect(HomeSideEffect.ShowDeleteUndo)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                postSideEffect(HomeSideEffect.ShowMessage(R.string.home_delete_failed))
+            }
+        }
+    }
+
+    private fun undoDelete() {
+        val transaction = recentlyDeleted ?: return
+        recentlyDeleted = null
+        viewModelScope.launch {
+            try {
+                // 같은 id로 다시 넣어 원래 거래를 그대로 복구한다
+                addTransaction(transaction)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                postSideEffect(HomeSideEffect.ShowMessage(R.string.transaction_save_failed))
+            }
+        }
+    }
+
+    companion object {
+        // 이동 인자가 아니라 이 화면이 직접 저장하는 값. "2026-11" 형식 문자열
+        internal const val KEY_MONTH = "selectedMonth"
+
+        // 거래 금액 입력과 같은 999,999,999,999원까지
+        private const val MAX_AMOUNT_DIGITS = 12
+    }
+}
+
+// DB가 이미 날짜 최신순으로 정렬해 주므로, 처음 나온 순서를 유지하는 groupBy로 묶으면 된다
+private fun List<TransactionWithCategory>.groupByDate(): List<DailyTransactions> =
+    groupBy { it.transaction.date }.map { (date, items) -> DailyTransactions(date, items) }
