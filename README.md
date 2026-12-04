@@ -12,8 +12,7 @@
 </p>
 
 <p align="center">
-  <!-- 출시 후 Play 스토어 링크로 교체 -->
-  <a href="#">Google Play (출시 예정)</a> ·
+  <a href="https://play.google.com/store/apps/details?id=com.namhs.cashnote">Google Play</a> ·
   <a href="https://namhs-dev.github.io/CashNote/privacy-policy">개인정보처리방침</a>
 </p>
 
@@ -32,8 +31,8 @@
 - **환율 동기화**: WorkManager로 하루 한 번 갱신, 오프라인이면 마지막 환율과 갱신 시각 표시
 - **통계**: 카테고리별 지출 도넛 차트와 비율
 - **예산과 알림**: 월 예산 80%·초과 알림, 매일 기록 리마인더
-- **카테고리 관리**, **CSV 내보내기**, **다크 모드**
-- 회원가입·광고 없음. 가계부 데이터는 서버로 보내지 않음
+- **카테고리 관리**, **CSV 내보내기**, **다크 모드**, **오픈소스 라이선스 화면**
+- 회원가입·광고 없음. 가계부 데이터는 앱 자체 서버로 보내지 않음 (Android 자동 백업은 아래 참고)
 
 ## 기술 스택
 
@@ -47,6 +46,7 @@
 | 비동기 | Coroutines, Flow |
 | 백그라운드 | WorkManager |
 | 모니터링 | Firebase Crashlytics |
+| 라이선스 고지 | AboutLibraries |
 | 테스트 | JUnit, kotlinx-coroutines-test, Turbine, Room 계측 테스트, Robolectric, Roborazzi |
 | 품질·CI | ktlint, GitHub Actions (ktlint·빌드·단위 테스트, PR 제목 규칙 검사) |
 
@@ -97,16 +97,16 @@ com.namhs.cashnote
 부동소수점 오차를 피하려고 원화는 정수로, 외화 원금액과 환율은 `BigDecimal`로 저장합니다. 외화 거래에는 저장 시점의 적용 환율을 함께 남겨, 나중에 환율이 바뀌어도 과거 기록의 원화 금액이 변하지 않습니다.
 
 **스키마 변경과 마이그레이션**
-`exportSchema`로 버전별 스키마를 저장소에 남기고, 외화·결제수단 등 필드 추가는 Room `AutoMigration`(v1 → v5)으로 처리했습니다. 기존 사용자 데이터를 지우는 `fallbackToDestructiveMigration`은 쓰지 않습니다.
+`exportSchema`로 버전별 스키마를 저장소에 남기고, 외화·결제수단 등 필드 추가는 Room `AutoMigration`으로 처리했습니다. 기존 사용자 데이터를 지우는 `fallbackToDestructiveMigration`은 쓰지 않습니다.
 
 **알림은 AlarmManager가 아니라 WorkManager**
-리마인더는 정확한 시각이 필요하지 않고, Android 14부터 정확한 알람 권한이 기본으로 거부됩니다. 재부팅 후에도 예약이 유지되는 WorkManager로 하루 단위 예약을 했습니다.
+리마인더는 정확한 시각이 필요하지 않고, Android 14부터 정확한 알람 권한이 기본으로 거부됩니다. 그래서 재부팅 후에도 예약이 유지되는 WorkManager를 썼습니다. 24시간 주기 작업은 실행 시각이 조금씩 밀리므로, 다음 지정 시각에 한 번만 실행하는 작업을 예약하고 알림이 울릴 때마다 다음 날 같은 시각을 다시 예약합니다.
 
 **카테고리 삭제는 외래 키 `RESTRICT`**
 거래가 남아 있는 카테고리를 지우면 기록의 의미가 사라지므로, DB 수준에서 삭제를 막았습니다.
 
 **자동 백업 범위 지정**
-백업 규칙에 거래 DB와 설정만 포함하고, CSV 내보내기 파일과 Firebase 설치 식별 파일은 제외했습니다. 클라우드 백업은 종단간 암호화가 가능한 기기에서만 동작합니다.
+백업 규칙에 거래 DB와 설정만 포함하고, CSV 내보내기 파일과 Firebase 설치 식별 파일은 제외했습니다. Android 자동 백업(Google 계정)은 종단간 암호화가 가능한 기기에서만 동작합니다.
 
 **edge-to-edge와 키보드**
 `enableEdgeToEdge()` 환경에서는 `adjustResize`가 화면 크기를 줄이지 않아, 입력 화면에 `imePadding()`을 적용해 메모 입력창이 키보드에 가려지지 않게 했습니다.
@@ -134,8 +134,6 @@ com.namhs.cashnote
 
 ## 앞으로의 계획
 
-- v1.1: 온보딩, 인앱 업데이트, 통계 기간 선택, 테마 설정, 앱 바로가기
-- v1.2: 반복 거래와 결제일 알림, 홈 화면 위젯
-- 이후: 자산관리, 선택형 로그인과 클라우드 동기화
+다음 버전에서는 사용성 개선, 반복 거래와 백업·복원, 카드 결제 알림 자동 입력과 홈 화면 위젯, 계좌·카드별 잔액 관리를 준비하고 있습니다. 자세한 일정은 [Milestones](https://github.com/namhs-dev/CashNote/milestones)에서 볼 수 있습니다.
 
-자세한 내용은 [Milestones](https://github.com/namhs-dev/CashNote/milestones)에서 볼 수 있습니다.
+© 2026 namhs-dev. All rights reserved.
