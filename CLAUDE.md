@@ -30,16 +30,22 @@
 ## 패키지 구조
 ```
 com.namhs.cashnote
-├─ core/            # 공통 유틸, 확장 함수, Result 타입
 ├─ data/
+│  ├─ file/         # CSV 내보내기 파일
 │  ├─ local/        # Room: entity, dao, database, converter
+│  ├─ network/      # 네트워크 연결 상태
+│  ├─ notification/ # 알림 채널·발송
 │  ├─ remote/       # Retrofit: api, dto
-│  └─ repository/   # Repository 구현체, mapper
+│  ├─ repository/   # Repository 구현체, mapper
+│  └─ worker/       # WorkManager: 환율 동기화, 기록 알림
 ├─ domain/
 │  ├─ model/        # 순수 Kotlin 도메인 모델
 │  ├─ repository/   # Repository 인터페이스
 │  └─ usecase/      # UseCase (기능 1개 = 클래스 1개)
 ├─ presentation/
+│  ├─ base/         # MviViewModel
+│  ├─ component/    # 공통 Composable
+│  ├─ navigation/   # 내비게이션
 │  ├─ <feature>/    # Screen, ViewModel, Contract(State/Intent/Effect)
 │  └─ theme/
 └─ di/              # Hilt 모듈
@@ -69,11 +75,17 @@ com.namhs.cashnote
 - 주석과 커밋 메시지는 한국어로 작성한다.
 
 ## Git 규칙
-- 브랜치: `feature/<이슈번호>-<설명>`, `fix/<이슈번호>-<설명>`. 항상 `dev`에서 분기한다.
+- 브랜치
+  - 작업: `feature/<이슈번호>-<설명>`, `fix/<이슈번호>-<설명>`. `dev`에서 분기한다. (릴리스 중 수정은 `release/<버전>`에서 분기하고 그쪽으로 PR, squash 머지. 기본 브랜치가 아니라 `Closes`로 이슈가 자동으로 닫히지 않으므로 머지 후 이슈는 직접 닫는다)
+  - 릴리스: `release/<버전>`. `dev`에서 분기한다.
+  - 핫픽스: `hotfix/<버전>`. `main`에서 분기한다.
 - `main`, `dev`에 직접 커밋하거나 push하지 않는다.
 - 커밋 메시지: `<type>: <설명> (#이슈번호)`, type은 feat / fix / refactor / style / chore / docs / test.
-- PR 대상은 `dev`, 본문 첫 줄에 `Closes #<이슈번호>`.
+- 작업 브랜치의 PR 대상은 `dev`, 본문 첫 줄에 `Closes #<이슈번호>`.
 - PR 제목: `<type>: <설명>` 형식으로 쓰고, 이슈 번호를 넣지 않는다. squash 머지 시 PR 제목이 dev 커밋 메시지가 되고 PR 번호는 GitHub이 붙인다. CI(PR Title)가 검사한다.
+- 머지 방식: 작업 브랜치 → `dev`는 squash, `release/<버전>` → `main`, `hotfix/<버전>` → `main`, `main` → `dev`는 "Create a merge commit".
+- 릴리스 흐름: `dev`에서 `release/<버전>` 생성 → release에서 버전 올리기·README·QA (작은 수정은 release에 바로, 큰 수정은 release에서 작업 브랜치를 따서 머지) → release에서 AAB 빌드·Play 업로드 → Play 출시 후 release → `main` PR, `main`에 `v<버전>` 태그와 GitHub Release, `main` → `dev` PR. PR 제목은 release → `main`이 `chore: v<버전> 릴리스`, `main` → `dev`가 `chore: v<버전> 릴리스를 dev에 반영`.
+- 핫픽스: `main`에서 `hotfix/<버전>` → `main` 머지와 태그, `main` → `dev` PR.
 - 이슈 제목: type 접두어 없이 할 일만 쓴다. 종류는 라벨로 구분한다.
 
 ## 작업 방식 (중요)
