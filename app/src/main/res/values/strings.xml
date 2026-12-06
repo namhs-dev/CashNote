@@ -143,14 +143,16 @@
     <string name="transaction_rate_unavailable">환율 정보가 없어 환산할 수 없습니다. 원화로 입력하거나 잠시 후 다시 시도해 주세요</string>
     <string name="transaction_currency_label">통화</string>
     <string name="transaction_currency_krw">KRW</string>
+    <!-- 환산 안내 문구들은 큰 글꼴에서 "2026. 12." / "4. 기준"처럼 덩어리 중간에서 끊기지 않게
+         덩어리 안은 줄바꿈 없는 공백(&#160;)으로 잇고, " · " 구분자에서만 줄이 바뀌게 한다 -->
     <!-- %1$s: 통화 코드, %2$s: 1단위당 원화 환율, %3$s: 환율 기준일 -->
-    <string name="transaction_rate_latest">1 %1$s = %2$s원 · %3$s 기준</string>
+    <string name="transaction_rate_latest">1&#160;%1$s&#160;=&#160;%2$s원 · %3$s&#160;기준</string>
     <!-- 수정 중인 외화 거래의 저장 당시 환율. %1$s: 통화 코드, %2$s: 1단위당 원화 환율 -->
-    <string name="transaction_rate_saved">1 %1$s = %2$s원 · 저장 당시 환율</string>
+    <string name="transaction_rate_saved">1&#160;%1$s&#160;=&#160;%2$s원 · 저장&#160;당시&#160;환율</string>
     <!-- %1$s: 환산한 원화 금액, %2$s: 환율 안내 -->
-    <string name="transaction_converted_krw">≈ %1$s원 · %2$s</string>
+    <string name="transaction_converted_krw">≈&#160;%1$s원 · %2$s</string>
     <!-- 환율을 받아 저장한 시각과 출처. %1$s: 날짜와 시각, %2$s: 출처 문구(transaction_rate_source) -->
-    <string name="transaction_rate_updated_at">%1$s 갱신 · %2$s</string>
+    <string name="transaction_rate_updated_at">%1$s&#160;갱신 · %2$s</string>
     <!-- 환율 데이터의 출처. %1$s: 출처 기관 이름(rate_source_name).
          큰 글꼴에서 "출처:"만 윗줄에 남지 않게 줄바꿈 없는 공백(&#160;)으로 잇는다 -->
     <string name="transaction_rate_source">출처:&#160;%1$s</string>
