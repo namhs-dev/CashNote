@@ -152,4 +152,7 @@
     <string name="transaction_rate_updated_at">%1$s 갱신</string>
     <string name="transaction_rate_offline_cached">오프라인 상태라 저장된 환율로 환산합니다</string>
     <string name="transaction_rate_unavailable_offline">오프라인 상태라 환율을 받을 수 없습니다. 원화로 입력해 주세요</string>
+    <!-- Play 인앱 업데이트: 새 버전을 다 받은 뒤 띄우는 스낵바 -->
+    <string name="update_downloaded_message">새 버전을 받았습니다. 다시 시작하면 적용됩니다</string>
+    <string name="action_restart">다시 시작</string>
 </resources>
