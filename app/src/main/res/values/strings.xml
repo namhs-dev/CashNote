@@ -56,6 +56,7 @@
     <string name="settings_section_notification">알림</string>
     <string name="settings_section_app_info">앱 정보</string>
     <string name="settings_app_version">앱 버전</string>
+    <string name="settings_rate_source">환율 데이터 출처</string>
     <string name="settings_contact">문의하기</string>
     <!-- 문의 메일 받는 주소. 언어와 상관없이 같으므로 번역하지 않는다 -->
     <string name="support_email" translatable="false">namhs.dev+pocketjangbu@gmail.com</string>
@@ -148,8 +149,13 @@
     <string name="transaction_rate_saved">1 %1$s = %2$s원 · 저장 당시 환율</string>
     <!-- %1$s: 환산한 원화 금액, %2$s: 환율 안내 -->
     <string name="transaction_converted_krw">≈ %1$s원 · %2$s</string>
-    <!-- 환율을 받아 저장한 시각. %1$s: 날짜와 시각 -->
-    <string name="transaction_rate_updated_at">%1$s 갱신</string>
+    <!-- 환율을 받아 저장한 시각과 출처. %1$s: 날짜와 시각, %2$s: 출처 문구(transaction_rate_source) -->
+    <string name="transaction_rate_updated_at">%1$s 갱신 · %2$s</string>
+    <!-- 환율 데이터의 출처. %1$s: 출처 기관 이름(rate_source_name).
+         큰 글꼴에서 "출처:"만 윗줄에 남지 않게 줄바꿈 없는 공백(&#160;)으로 잇는다 -->
+    <string name="transaction_rate_source">출처:&#160;%1$s</string>
+    <!-- 환율 데이터를 만든 기관. 받아 오는 방식과 상관없이 원래 데이터의 출처를 적는다 -->
+    <string name="rate_source_name">한국수출입은행</string>
     <string name="transaction_rate_offline_cached">오프라인 상태라 저장된 환율로 환산합니다</string>
     <string name="transaction_rate_unavailable_offline">오프라인 상태라 환율을 받을 수 없습니다. 원화로 입력해 주세요</string>
     <!-- Play 인앱 업데이트: 새 버전을 다 받은 뒤 띄우는 스낵바 -->

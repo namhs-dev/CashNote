@@ -368,7 +368,10 @@ private fun AmountSupportingText(state: TransactionEditUiState, modifier: Modifi
 
 /**
  * "≈ 18,131원 · 1 USD = 1,450.5원 · 2026. 11. 13. 기준" 형식의 안내 문구.
- * 최신 환율이면 다음 줄에 "2026. 11. 16. 오후 2:30 갱신"처럼 받아 저장한 시각을 붙인다.
+ *
+ * 다음 줄에는 환율 출처를 붙인다. 첫 줄은 이미 길어 작은 화면에서 어색하게 꺾이므로 둘째 줄에 둔다.
+ * 최신 환율이면 "2026. 11. 16. 오후 2:30 갱신 · 출처: 한국수출입은행"처럼 받아 저장한 시각과 함께,
+ * 저장 당시 환율이면 "출처: 한국수출입은행"만 둔다.
  */
 @Composable
 private fun conversionText(
@@ -379,12 +382,17 @@ private fun conversionText(
     convertedKrw: Long?
 ): String {
     val conversionLine = conversionLine(code, rate, rateDate, convertedKrw)
-    if (rateUpdatedAt == null) return conversionLine
+    val sourceText = stringResource(
+        R.string.transaction_rate_source,
+        stringResource(R.string.rate_source_name)
+    )
+    if (rateUpdatedAt == null) return "$conversionLine\n$sourceText"
     val updatedAtText = remember(rateUpdatedAt) {
         rateUpdatedAt.atZone(ZoneId.systemDefault())
             .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
     }
-    val updatedAtLine = stringResource(R.string.transaction_rate_updated_at, updatedAtText)
+    val updatedAtLine =
+        stringResource(R.string.transaction_rate_updated_at, updatedAtText, sourceText)
     return "$conversionLine\n$updatedAtLine"
 }
 
@@ -609,6 +617,26 @@ private fun TransactionEditScreenForeignPreview() {
                 selectedCategoryId = 1,
                 date = LocalDate.of(2026, 11, 13),
                 memo = "커피"
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+// 기존 외화 거래 수정: 기준일·갱신 시각 대신 출처만 둘째 줄에 둔다
+@Preview(name = "저장 당시 환율", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Composable
+private fun TransactionEditScreenSavedRatePreview() {
+    CashNoteTheme {
+        TransactionEditScreen(
+            state = TransactionEditUiState(
+                amountInput = "12.5",
+                currencyCode = "USD",
+                exchangeRates = listOf(previewUsd),
+                appliedRate = previewUsd.ratePerUnit,
+                categories = previewCategories,
+                selectedCategoryId = 1,
+                date = LocalDate.of(2026, 11, 13)
             ),
             onIntent = {}
         )
