@@ -325,6 +325,16 @@ fun SettingsScreen(
                     Text(text = state.appVersion, style = MaterialTheme.typography.bodyLarge)
                 }
             )
+            // 출처를 밝히는 정보 항목이라 누를 수 없다(안내 페이지 주소가 바뀌면 링크가 깨지므로 연결하지 않음)
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_rate_source)) },
+                trailingContent = {
+                    Text(
+                        text = stringResource(R.string.rate_source_name),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                }
+            )
             // 주소는 메일 작성 화면에 채워지므로 목록에는 보이지 않는다. 메일 앱이 없을 때만 스낵바로 알려 준다
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_contact)) },
