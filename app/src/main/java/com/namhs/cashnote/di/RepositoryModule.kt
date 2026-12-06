@@ -3,12 +3,14 @@ package com.namhs.cashnote.di
 import com.namhs.cashnote.data.file.ExportFileRepositoryImpl
 import com.namhs.cashnote.data.network.ConnectivityNetworkMonitor
 import com.namhs.cashnote.data.notification.AndroidNotifier
+import com.namhs.cashnote.data.repository.AppVersionRepositoryImpl
 import com.namhs.cashnote.data.repository.BudgetRepositoryImpl
 import com.namhs.cashnote.data.repository.CategoryRepositoryImpl
 import com.namhs.cashnote.data.repository.ExchangeRateRepositoryImpl
 import com.namhs.cashnote.data.repository.SettingsRepositoryImpl
 import com.namhs.cashnote.data.repository.TransactionRepositoryImpl
 import com.namhs.cashnote.data.worker.WorkManagerReminderScheduler
+import com.namhs.cashnote.domain.repository.AppVersionRepository
 import com.namhs.cashnote.domain.repository.BudgetRepository
 import com.namhs.cashnote.domain.repository.CategoryRepository
 import com.namhs.cashnote.domain.repository.ExchangeRateRepository
@@ -59,4 +61,7 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindNetworkMonitor(impl: ConnectivityNetworkMonitor): NetworkMonitor
+
+    @Binds
+    abstract fun bindAppVersionRepository(impl: AppVersionRepositoryImpl): AppVersionRepository
 }
