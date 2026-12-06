@@ -68,6 +68,7 @@ import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.presentation.component.labelRes
+import com.namhs.cashnote.presentation.component.withNoBreakSpaces
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.math.BigDecimal
 import java.text.NumberFormat
@@ -390,6 +391,7 @@ private fun conversionText(
     val updatedAtText = remember(rateUpdatedAt) {
         rateUpdatedAt.atZone(ZoneId.systemDefault())
             .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
+            .withNoBreakSpaces()
     }
     val updatedAtLine =
         stringResource(R.string.transaction_rate_updated_at, updatedAtText, sourceText)
@@ -407,7 +409,9 @@ private fun conversionLine(
     val rateLine = if (rateDate == null) {
         stringResource(R.string.transaction_rate_saved, code, rateText)
     } else {
+        // 큰 글꼴에서 날짜 중간("2026. 12." / "4.")에서 줄이 바뀌지 않게 한 덩어리로 만든다
         val dateText = rateDate.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+            .withNoBreakSpaces()
         stringResource(R.string.transaction_rate_latest, code, rateText, dateText)
     }
     if (convertedKrw == null) return rateLine
