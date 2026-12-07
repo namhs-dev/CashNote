@@ -6,9 +6,11 @@ import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.usecase.GetDefaultCurrencyUseCase
 import com.namhs.cashnote.domain.usecase.GetExchangeRatesUseCase
 import com.namhs.cashnote.domain.usecase.GetNotificationSettingsUseCase
+import com.namhs.cashnote.domain.usecase.GetThemeModeUseCase
 import com.namhs.cashnote.domain.usecase.SetBudgetAlertEnabledUseCase
 import com.namhs.cashnote.domain.usecase.SetDefaultCurrencyUseCase
 import com.namhs.cashnote.domain.usecase.SetReminderUseCase
+import com.namhs.cashnote.domain.usecase.SetThemeModeUseCase
 import com.namhs.cashnote.presentation.base.MviViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -18,6 +20,8 @@ import kotlinx.coroutines.launch
 class SettingsViewModel @Inject constructor(
     private val getDefaultCurrency: GetDefaultCurrencyUseCase,
     private val setDefaultCurrency: SetDefaultCurrencyUseCase,
+    private val getThemeMode: GetThemeModeUseCase,
+    private val setThemeMode: SetThemeModeUseCase,
     private val getExchangeRates: GetExchangeRatesUseCase,
     private val getNotificationSettings: GetNotificationSettingsUseCase,
     private val setReminder: SetReminderUseCase,
@@ -35,6 +39,9 @@ class SettingsViewModel @Inject constructor(
             getDefaultCurrency().collect { code -> setState { copy(defaultCurrency = code) } }
         }
         viewModelScope.launch {
+            getThemeMode().collect { mode -> setState { copy(themeMode = mode) } }
+        }
+        viewModelScope.launch {
             getExchangeRates().collect { rates -> setState { copy(exchangeRates = rates) } }
         }
         viewModelScope.launch {
@@ -49,6 +56,10 @@ class SettingsViewModel @Inject constructor(
             // 저장하면 구독 중인 기본 통화가 바뀌어 State에 반영된다
             is SettingsIntent.DefaultCurrencySelected ->
                 viewModelScope.launch { setDefaultCurrency(intent.currencyCode) }
+
+            // 테마도 저장하면 구독 중인 값이 바뀌어 State와 앱 전체(MainActivity)에 반영된다
+            is SettingsIntent.ThemeModeSelected ->
+                viewModelScope.launch { setThemeMode(intent.mode) }
 
             SettingsIntent.CategoryManageClicked ->
                 postSideEffect(SettingsSideEffect.NavigateToCategoryManage)

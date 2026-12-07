@@ -1,8 +1,13 @@
 package com.namhs.cashnote.data.repository
 
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.namhs.cashnote.domain.model.BudgetLevel
 import com.namhs.cashnote.domain.model.NotificationSettings
+import com.namhs.cashnote.domain.model.ThemeMode
 import java.io.File
 import java.time.LocalTime
 import java.time.YearMonth
@@ -26,10 +31,11 @@ class SettingsRepositoryImplTest {
 
     private val dataStoreScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
-    private fun repository(file: File = File(temporaryFolder.root, "settings.preferences_pb")) =
-        SettingsRepositoryImpl(
-            PreferenceDataStoreFactory.create(scope = dataStoreScope, produceFile = { file })
-        )
+    private fun dataStore(file: File = File(temporaryFolder.root, "settings.preferences_pb")) =
+        PreferenceDataStoreFactory.create(scope = dataStoreScope, produceFile = { file })
+
+    private fun repository(dataStore: DataStore<Preferences> = dataStore()) =
+        SettingsRepositoryImpl(dataStore)
 
     @After
     fun tearDown() {
@@ -58,6 +64,42 @@ class SettingsRepositoryImplTest {
         repository.setDefaultCurrency(null)
 
         assertNull(repository.observeDefaultCurrency().first())
+    }
+
+    // 화면 테마
+
+    @Test
+    fun themeMode_initiallySystem() = runTest {
+        assertEquals(ThemeMode.SYSTEM, repository().observeThemeMode().first())
+    }
+
+    @Test
+    fun setThemeMode_emitsSavedMode() = runTest {
+        val repository = repository()
+
+        ThemeMode.entries.forEach { mode ->
+            repository.setThemeMode(mode)
+
+            assertEquals(mode, repository.observeThemeMode().first())
+        }
+    }
+
+    @Test
+    fun setThemeMode_savesEnumName() = runTest {
+        val dataStore = dataStore()
+
+        repository(dataStore).setThemeMode(ThemeMode.DARK)
+
+        // 순서(ordinal)가 아니라 이름으로 저장해야 enum 순서를 바꿔도 값이 유지된다
+        assertEquals("DARK", dataStore.data.first()[stringPreferencesKey("theme_mode")])
+    }
+
+    @Test
+    fun themeMode_unknownSavedValue_fallsBackToSystem() = runTest {
+        val dataStore = dataStore()
+        dataStore.edit { it[stringPreferencesKey("theme_mode")] = "SEPIA" }
+
+        assertEquals(ThemeMode.SYSTEM, repository(dataStore).observeThemeMode().first())
     }
 
     // 알림 설정
