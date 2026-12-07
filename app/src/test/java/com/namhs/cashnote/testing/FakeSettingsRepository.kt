@@ -34,6 +34,15 @@ class FakeSettingsRepository(initialDefaultCurrency: String? = null) : SettingsR
         themeMode.value = mode
     }
 
+    /** 온보딩을 봤는지. null이면 저장한 적 없음(새 설치 또는 1.0에서 업데이트) */
+    var onboardingCompleted: Boolean? = null
+
+    override suspend fun getOnboardingCompleted(): Boolean? = onboardingCompleted
+
+    override suspend fun setOnboardingCompleted() {
+        onboardingCompleted = true
+    }
+
     override fun observeNotificationSettings(): Flow<NotificationSettings> = notificationSettings
 
     override suspend fun setReminderEnabled(enabled: Boolean) {

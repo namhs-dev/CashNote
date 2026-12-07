@@ -20,6 +20,12 @@ interface SettingsRepository {
 
     suspend fun setThemeMode(mode: ThemeMode)
 
+    /** 첫 실행 안내(온보딩)를 끝까지 봤는지. 저장한 적이 없으면 null(1.0에는 이 값이 없다) */
+    suspend fun getOnboardingCompleted(): Boolean?
+
+    /** 첫 실행 안내를 봤다고 기록한다 */
+    suspend fun setOnboardingCompleted()
+
     /** 알림 설정을 구독한다. 저장한 적이 없으면 기본값([NotificationSettings])이다 */
     fun observeNotificationSettings(): Flow<NotificationSettings>
 

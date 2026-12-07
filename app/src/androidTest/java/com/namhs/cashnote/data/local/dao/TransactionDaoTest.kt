@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -252,6 +253,15 @@ class TransactionDaoTest {
             start = LocalDate.of(2026, 11, 1),
             endExclusive = LocalDate.of(2026, 12, 1)
         ).first()
+
+    @Test
+    fun hasAny_falseWhenEmpty_trueAfterInsert() = runBlocking {
+        assertFalse(dao.hasAny())
+
+        dao.insert(transaction(date = LocalDate.of(2026, 11, 9)))
+
+        assertTrue(dao.hasAny())
+    }
 
     private fun transaction(
         date: LocalDate,

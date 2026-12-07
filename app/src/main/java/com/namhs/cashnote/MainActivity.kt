@@ -22,6 +22,7 @@ import com.namhs.cashnote.presentation.MainSideEffect
 import com.namhs.cashnote.presentation.MainViewModel
 import com.namhs.cashnote.presentation.navigation.AppLaunchIntents
 import com.namhs.cashnote.presentation.navigation.AppLaunchTarget
+import com.namhs.cashnote.presentation.onboarding.OnboardingRoute
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import com.namhs.cashnote.presentation.theme.applyAppNightMode
 import com.namhs.cashnote.presentation.theme.isDark
@@ -35,7 +36,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        keepSplashUntilThemeLoaded()
+        keepSplashUntilLoaded()
         // 화면 회전·프로세스 재생성으로 다시 만들어질 때는 이미 처리한 Intent라 다시 열지 않는다
         if (savedInstanceState == null) handleLaunchIntent(intent)
         // 처리할 화면 이동은 일회성 이벤트라, 한 번 받으면 다시 오지 않는다
@@ -46,8 +47,9 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
-            // 읽기 전(null)에는 아무것도 그리지 않는다. 첫 그리기는 keepSplashUntilThemeLoaded()가 막는다
+            // 읽기 전(null)에는 아무것도 그리지 않는다. 첫 그리기는 keepSplashUntilLoaded()가 막는다
             val mode = state.themeMode ?: return@setContent
+            val showOnboarding = state.showOnboarding ?: return@setContent
             val darkTheme = mode.isDark(systemInDarkTheme = isSystemInDarkTheme())
 
             // enableEdgeToEdge()는 기본으로 시스템 다크 모드를 따른다.
@@ -66,7 +68,14 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(mode) { applyAppNightMode(mode) }
 
             CashNoteTheme(darkTheme = darkTheme) {
-                CashNoteApp(launchTargets = launchTargets)
+                // 첫 실행 안내는 NavHost 밖에서 전체 화면으로 그린다. 홈의 시작 화면과 탭 이동은 그대로 둔다
+                if (showOnboarding) {
+                    OnboardingRoute(
+                        onFinished = { viewModel.onIntent(MainIntent.OnboardingFinished) }
+                    )
+                } else {
+                    CashNoteApp(launchTargets = launchTargets)
+                }
             }
         }
     }
@@ -92,16 +101,16 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * 저장된 테마를 읽을 때까지 첫 화면을 그리지 않는다.
-     * 그동안은 스플래시(API 31+)나 시작 창이 그대로 보여, 시스템 테마 화면이 잠깐 보였다가 바뀌지 않는다.
-     * DataStore 첫 읽기는 몇 ms라 체감 지연은 거의 없다
+     * 저장된 테마와 첫 실행 안내 여부를 읽을 때까지 첫 화면을 그리지 않는다.
+     * 그동안은 스플래시(API 31+)나 시작 창이 그대로 보여, 시스템 테마 화면이나 홈이 잠깐 보였다가 바뀌지 않는다.
+     * DataStore 읽기와 거래·예산 존재 확인은 몇 ms라 체감 지연은 거의 없다
      */
-    private fun keepSplashUntilThemeLoaded() {
+    private fun keepSplashUntilLoaded() {
         val content = findViewById<View>(android.R.id.content)
         content.viewTreeObserver.addOnPreDrawListener(
             object : ViewTreeObserver.OnPreDrawListener {
                 override fun onPreDraw(): Boolean {
-                    if (viewModel.uiState.value.themeMode == null) return false
+                    if (!viewModel.uiState.value.isLoaded) return false
                     content.viewTreeObserver.removeOnPreDrawListener(this)
                     return true
                 }

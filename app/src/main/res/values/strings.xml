@@ -66,6 +66,7 @@
     <string name="settings_section_notification">알림</string>
     <string name="settings_section_app_info">앱 정보</string>
     <string name="settings_app_version">앱 버전</string>
+    <string name="settings_replay_onboarding">사용법 다시 보기</string>
     <string name="settings_rate_source">환율 데이터 출처</string>
     <string name="settings_contact">문의하기</string>
     <!-- 문의 메일 받는 주소. 언어와 상관없이 같으므로 번역하지 않는다 -->
@@ -183,4 +184,17 @@
     <string name="update_required_title">업데이트가 필요합니다</string>
     <string name="update_required_message">이 버전은 더 이상 지원하지 않습니다. 최신 버전으로 업데이트해 주세요</string>
     <string name="action_update">업데이트</string>
+    <!-- 첫 실행 안내(온보딩) -->
+    <!-- 큰 글꼴에서 "끝" 한 글자만 다음 줄로 넘어가지 않게 "넣으면 끝"을 줄바꿈 없는 공백(&#160;)으로 잇는다 -->
+    <string name="onboarding_record_title">금액과 카테고리만 넣으면&#160;끝</string>
+    <string name="onboarding_record_body">+ 버튼을 누르고 금액과 카테고리만 고르면 기록이 끝납니다. 가입이나 계좌 연결 없이 바로 쓰고, 기록은 이 휴대폰에 저장됩니다.</string>
+    <string name="onboarding_foreign_title">해외에서 쓴 돈도 원화로</string>
+    <string name="onboarding_foreign_body">통화와 금액을 넣으면 한국수출입은행 환율로 원화 금액을 계산합니다.</string>
+    <string name="onboarding_statistics_title">어디에 썼는지 한눈에</string>
+    <string name="onboarding_statistics_body">통계에서 카테고리별 지출을 보고, 월 예산을 정하면 얼마나 썼는지 바로 보입니다.</string>
+    <string name="onboarding_skip">건너뛰기</string>
+    <string name="onboarding_next">다음</string>
+    <string name="onboarding_start">시작하기</string>
+    <!-- 스크린리더: 페이지 표시 점. %1$d: 지금 장, %2$d: 전체 장 수 -->
+    <string name="onboarding_page_description">%2$d장 중 %1$d장</string>
 </resources>

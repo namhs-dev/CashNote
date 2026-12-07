@@ -60,4 +60,6 @@ private class FakeBudgetDao : BudgetDao {
     override suspend fun upsert(budget: BudgetEntity) {
         upserted += budget
     }
+
+    override suspend fun hasAny(): Boolean = upserted.isNotEmpty()
 }

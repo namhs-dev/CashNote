@@ -2,12 +2,26 @@ package com.namhs.cashnote.presentation
 
 import app.cash.turbine.test
 import com.namhs.cashnote.domain.model.ThemeMode
+import com.namhs.cashnote.domain.model.Transaction
+import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.domain.usecase.GetThemeModeUseCase
+import com.namhs.cashnote.domain.usecase.IsExistingUserUseCase
+import com.namhs.cashnote.domain.usecase.ShouldShowOnboardingUseCase
 import com.namhs.cashnote.presentation.navigation.AppLaunchTarget
+import com.namhs.cashnote.testing.FakeBudgetRepository
 import com.namhs.cashnote.testing.FakeSettingsRepository
+import com.namhs.cashnote.testing.FakeTransactionRepository
 import com.namhs.cashnote.testing.MainDispatcherRule
+import java.time.Instant
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -17,7 +31,88 @@ class MainViewModelTest {
 
     private val settingsRepository = FakeSettingsRepository()
 
-    private fun viewModel() = MainViewModel(GetThemeModeUseCase(settingsRepository))
+    private var transactions = emptyList<Transaction>()
+
+    private fun viewModel() = MainViewModel(
+        getThemeMode = GetThemeModeUseCase(settingsRepository),
+        shouldShowOnboarding = ShouldShowOnboardingUseCase(
+            settingsRepository,
+            IsExistingUserUseCase(FakeTransactionRepository(transactions), FakeBudgetRepository())
+        )
+    )
+
+    // 첫 실행 안내
+
+    @Test
+    fun newInstall_showsOnboarding() {
+        val state = viewModel().uiState.value
+
+        assertEquals(true, state.showOnboarding)
+        assertTrue(state.isLoaded)
+    }
+
+    @Test
+    fun onboardingAlreadySeen_hidesOnboarding() {
+        settingsRepository.onboardingCompleted = true
+
+        assertEquals(false, viewModel().uiState.value.showOnboarding)
+    }
+
+    @Test
+    fun updatedFromOldVersionWithData_hidesOnboarding() {
+        transactions = listOf(
+            Transaction(
+                amount = 5_000,
+                type = TransactionType.EXPENSE,
+                categoryId = 1,
+                date = LocalDate.of(2026, 11, 13),
+                createdAt = Instant.parse("2026-11-13T03:00:00Z")
+            )
+        )
+
+        assertEquals(false, viewModel().uiState.value.showOnboarding)
+    }
+
+    @Test
+    fun onboardingFinished_hidesOnboarding() {
+        val viewModel = viewModel()
+
+        viewModel.onIntent(MainIntent.OnboardingFinished)
+
+        assertEquals(false, viewModel.uiState.value.showOnboarding)
+    }
+
+    @Test
+    fun launchTargetOnFirstRun_skipsOnboardingWithoutSaving() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(MainIntent.LaunchTargetReceived(AppLaunchTarget.NEW_TRANSACTION))
+
+            assertEquals(
+                MainSideEffect.OpenLaunchTarget(AppLaunchTarget.NEW_TRANSACTION),
+                awaitItem()
+            )
+        }
+        assertEquals(false, viewModel.uiState.value.showOnboarding)
+        // 다음에 앱 아이콘으로 열면 다시 나오도록 봤다고 저장하지 않는다
+        assertNull(settingsRepository.onboardingCompleted)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun launchTargetBeforeOnboardingDecided_stillSkipsOnboarding() {
+        // 앱이 막 켜질 때는 안내 여부를 읽기 전에 알림 Intent가 먼저 들어온다
+        val dispatcher = StandardTestDispatcher()
+        Dispatchers.setMain(dispatcher)
+        val viewModel = viewModel()
+        assertNull(viewModel.uiState.value.showOnboarding)
+
+        viewModel.onIntent(MainIntent.LaunchTargetReceived(AppLaunchTarget.STATISTICS))
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(false, viewModel.uiState.value.showOnboarding)
+    }
 
     // 화면 테마
 

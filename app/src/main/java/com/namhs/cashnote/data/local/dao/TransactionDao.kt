@@ -74,4 +74,8 @@ interface TransactionDao {
     /** 카테고리를 쓰는 거래 수. 카테고리 삭제 전에 확인한다. */
     @Query("SELECT COUNT(*) FROM transactions WHERE category_id = :categoryId")
     suspend fun countByCategory(categoryId: Long): Int
+
+    /** 거래가 1건이라도 있는지. 기존 사용자 판단에 쓴다 */
+    @Query("SELECT EXISTS(SELECT 1 FROM transactions)")
+    suspend fun hasAny(): Boolean
 }

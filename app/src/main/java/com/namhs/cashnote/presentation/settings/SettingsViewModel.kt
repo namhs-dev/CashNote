@@ -67,6 +67,9 @@ class SettingsViewModel @Inject constructor(
             SettingsIntent.OssLicensesClicked ->
                 postSideEffect(SettingsSideEffect.NavigateToOssLicenses)
 
+            SettingsIntent.ReplayOnboardingClicked ->
+                postSideEffect(SettingsSideEffect.NavigateToOnboarding)
+
             SettingsIntent.ContactClicked -> postSideEffect(SettingsSideEffect.OpenContactEmail)
 
             SettingsIntent.ContactEmailUnavailable ->

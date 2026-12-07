@@ -10,7 +10,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -74,5 +76,14 @@ class BudgetDaoTest {
         dao.upsert(BudgetEntity(november, 700_000))
 
         assertEquals(BudgetEntity(november, 700_000), dao.observeEffective(november).first())
+    }
+
+    @Test
+    fun hasAny_falseWhenEmpty_trueAfterUpsert() = runBlocking {
+        assertFalse(dao.hasAny())
+
+        dao.upsert(BudgetEntity(november, 500_000))
+
+        assertTrue(dao.hasAny())
     }
 }

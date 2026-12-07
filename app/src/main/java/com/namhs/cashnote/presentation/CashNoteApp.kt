@@ -28,6 +28,7 @@ import com.namhs.cashnote.presentation.navigation.AppLaunchTarget
 import com.namhs.cashnote.presentation.navigation.CashNoteDestination
 import com.namhs.cashnote.presentation.navigation.CashNoteNavigationBar
 import com.namhs.cashnote.presentation.navigation.TopLevelDestination
+import com.namhs.cashnote.presentation.onboarding.OnboardingRoute
 import com.namhs.cashnote.presentation.settings.SettingsRoute
 import com.namhs.cashnote.presentation.statistics.StatisticsRoute
 import com.namhs.cashnote.presentation.transaction.TransactionEditRoute
@@ -106,8 +107,15 @@ fun CashNoteApp(modifier: Modifier = Modifier, launchTargets: Flow<AppLaunchTarg
                     },
                     onNavigateToOssLicenses = {
                         navController.navigate(CashNoteDestination.OssLicenses)
+                    },
+                    onNavigateToOnboarding = {
+                        navController.navigate(CashNoteDestination.Onboarding)
                     }
                 )
+            }
+            // 끝나면 설정으로 돌아온다. 첫 장에서 뒤로 가기도 NavHost가 설정으로 돌려보낸다
+            composable<CashNoteDestination.Onboarding> {
+                OnboardingRoute(onFinished = { navController.navigateUp() })
             }
             composable<CashNoteDestination.CategoryManage> {
                 CategoryManageRoute(onBack = { navController.navigateUp() })
