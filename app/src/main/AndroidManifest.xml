@@ -36,6 +36,11 @@
             </intent-filter>
         </activity>
 
+        <!-- 앱을 열지 않는 알림 버튼(리마인더의 [오늘은 없음]). 이 앱의 알림에서만 부르므로 공개하지 않는다 -->
+        <receiver
+            android:name=".data.notification.NotificationActionReceiver"
+            android:exported="false" />
+
         <!-- WorkManager 기본 초기화를 끄고 CashNoteApplication의 HiltWorkerFactory 설정으로 초기화한다 -->
         <provider
             android:name="androidx.startup.InitializationProvider"
