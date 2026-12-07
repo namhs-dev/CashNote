@@ -89,6 +89,14 @@ class ConvertersTest {
         assertEquals("CASH", converters.fromPaymentMethod(PaymentMethod.CASH))
         assertEquals("CARD", converters.fromPaymentMethod(PaymentMethod.CARD))
         assertEquals("OTHER", converters.fromPaymentMethod(PaymentMethod.OTHER))
+        assertEquals("BANK_TRANSFER", converters.fromPaymentMethod(PaymentMethod.BANK_TRANSFER))
+    }
+
+    @Test
+    fun paymentMethod_unknownName_readsAsOther() {
+        // 나중 버전에서 추가한 결제수단이 저장된 데이터를 이 버전이 읽어도(자동 백업 복원 등) 죽지 않는다
+        assertEquals(PaymentMethod.OTHER, converters.toPaymentMethod("GIFT_CARD"))
+        assertEquals(PaymentMethod.OTHER, converters.toPaymentMethod(""))
     }
 
     // YearMonth
