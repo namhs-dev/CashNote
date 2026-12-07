@@ -2,4 +2,6 @@
 <resources>
     <!-- Compose 첫 프레임 전 창 배경. Color.kt의 BackgroundLight와 같은 값 -->
     <color name="window_background">#FFF7FAF8</color>
+    <!-- 앱 바로가기 아이콘 배경. Color.kt의 GreenPrimaryLight와 같은 값. 런처에 그려지므로 다크 테마를 따르지 않는다 -->
+    <color name="shortcut_icon_background">#FF1B6B5A</color>
 </resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 앱 바로가기 "내역 추가" 아이콘. ic_add는 흰색이라 런처의 밝은 배경에서 안 보이므로 앱 색 배경 위에 얹는다.
+     전경은 108dp 캔버스의 안전 영역 안에 들어가도록 사방을 30%씩 줄인다 -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/shortcut_icon_background" />
+    <foreground>
+        <inset
+            android:drawable="@drawable/ic_add"
+            android:inset="30%" />
+    </foreground>
+</adaptive-icon>

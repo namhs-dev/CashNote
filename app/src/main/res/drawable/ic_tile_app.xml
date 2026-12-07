@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  빠른 설정 타일 아이콘. 패널의 다른 버튼들 사이에서 포켓장부 버튼임을 알아보도록 앱 아이콘 모양(메모장과 원화 기호)을 쓴다.
+  경로 좌표는 ic_launcher_monochrome.xml과 같고, 108 캔버스 가운데의 그림 부분(29~79)만 잘라 24dp로 맞춘다.
+  시스템이 단색으로 칠하므로 선만 그린다. 앱 아이콘 모양을 바꾸면 여기도 같이 바꾼다
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="50"
+    android:viewportHeight="50">
+    <group
+        android:translateX="-29"
+        android:translateY="-29">
+        <path
+            android:pathData="M39,31 L63,31 L73,41 L73,73 A4,4 0 0 1 69,77 L39,77 A4,4 0 0 1 35,73 L35,35 A4,4 0 0 1 39,31 Z M63,31 L63,37 A4,4 0 0 0 67,41 L73,41"
+            android:strokeWidth="3"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M42,44 L46.5,58 L54,46 L61.5,58 L66,44"
+            android:strokeWidth="3"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M41,49.5 L67,49.5 M41,53.5 L67,53.5 M42,65 L66,65 M42,70 L58,70"
+            android:strokeWidth="3"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round" />
+    </group>
+</vector>
