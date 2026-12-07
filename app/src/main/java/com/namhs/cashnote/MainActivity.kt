@@ -23,6 +23,7 @@ import com.namhs.cashnote.presentation.MainViewModel
 import com.namhs.cashnote.presentation.navigation.AppLaunchIntents
 import com.namhs.cashnote.presentation.navigation.AppLaunchTarget
 import com.namhs.cashnote.presentation.onboarding.OnboardingRoute
+import com.namhs.cashnote.presentation.shortcut.AppShortcuts
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import com.namhs.cashnote.presentation.theme.applyAppNightMode
 import com.namhs.cashnote.presentation.theme.isDark
@@ -38,7 +39,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         keepSplashUntilLoaded()
         // 화면 회전·프로세스 재생성으로 다시 만들어질 때는 이미 처리한 Intent라 다시 열지 않는다
-        if (savedInstanceState == null) handleLaunchIntent(intent)
+        if (savedInstanceState == null) {
+            handleLaunchIntent(intent)
+            // 앱을 연 뒤부터 아이콘을 길게 누르면 "내역 추가"가 보인다. 매번 같은 내용으로 덮어쓴다
+            AppShortcuts.register(this)
+        }
         // 처리할 화면 이동은 일회성 이벤트라, 한 번 받으면 다시 오지 않는다
         val launchTargets = viewModel.sideEffect.map { effect ->
             when (effect) {

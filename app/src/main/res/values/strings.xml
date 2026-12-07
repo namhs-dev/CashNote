@@ -184,6 +184,11 @@
     <string name="update_required_title">업데이트가 필요합니다</string>
     <string name="update_required_message">이 버전은 더 이상 지원하지 않습니다. 최신 버전으로 업데이트해 주세요</string>
     <string name="action_update">업데이트</string>
+    <!-- 앱 아이콘을 길게 눌렀을 때 나오는 바로가기 -->
+    <string name="shortcut_new_transaction_short">내역 추가</string>
+    <string name="shortcut_new_transaction_long">새 내역 추가</string>
+    <!-- 빠른 설정 패널 타일 -->
+    <string name="tile_new_transaction">내역 추가</string>
     <!-- 첫 실행 안내(온보딩) -->
     <!-- 큰 글꼴에서 "끝" 한 글자만 다음 줄로 넘어가지 않게 "넣으면 끝"을 줄바꿈 없는 공백(&#160;)으로 잇는다 -->
     <string name="onboarding_record_title">금액과 카테고리만 넣으면&#160;끝</string>
