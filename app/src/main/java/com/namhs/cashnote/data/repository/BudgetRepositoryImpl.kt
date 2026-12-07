@@ -17,4 +17,6 @@ class BudgetRepositoryImpl @Inject constructor(private val budgetDao: BudgetDao)
     override suspend fun setBudget(startMonth: YearMonth, amount: Long) {
         budgetDao.upsert(budgetEntityOf(startMonth, amount))
     }
+
+    override suspend fun hasAny(): Boolean = budgetDao.hasAny()
 }

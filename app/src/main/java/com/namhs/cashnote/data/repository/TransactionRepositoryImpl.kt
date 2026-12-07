@@ -54,6 +54,8 @@ class TransactionRepositoryImpl @Inject constructor(private val transactionDao: 
 
     override suspend fun countByCategory(categoryId: Long): Int =
         transactionDao.countByCategory(categoryId)
+
+    override suspend fun hasAny(): Boolean = transactionDao.hasAny()
 }
 
 // 해당 월 1일 이상, 다음 달 1일 미만

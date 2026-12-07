@@ -12,4 +12,7 @@ interface BudgetRepository {
 
     /** [startMonth]부터 적용할 예산을 저장한다. 0이면 그 달부터 예산 없음 */
     suspend fun setBudget(startMonth: YearMonth, amount: Long)
+
+    /** 예산을 한 번이라도 설정했는지. 나중에 0(예산 없음)으로 바꾼 기록도 포함한다 */
+    suspend fun hasAny(): Boolean
 }

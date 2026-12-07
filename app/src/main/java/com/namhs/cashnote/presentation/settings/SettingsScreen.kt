@@ -86,6 +86,7 @@ import kotlinx.coroutines.launch
 fun SettingsRoute(
     onNavigateToCategoryManage: () -> Unit,
     onNavigateToOssLicenses: () -> Unit,
+    onNavigateToOnboarding: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -122,6 +123,8 @@ fun SettingsRoute(
                 SettingsSideEffect.NavigateToCategoryManage -> onNavigateToCategoryManage()
 
                 SettingsSideEffect.NavigateToOssLicenses -> onNavigateToOssLicenses()
+
+                SettingsSideEffect.NavigateToOnboarding -> onNavigateToOnboarding()
 
                 is SettingsSideEffect.RequestNotificationPermission -> when {
                     // 그새 허용됐으면 바로 켠다
@@ -337,6 +340,10 @@ fun SettingsScreen(
                 trailingContent = {
                     Text(text = state.appVersion, style = MaterialTheme.typography.bodyLarge)
                 }
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_replay_onboarding)) },
+                modifier = Modifier.clickable { onIntent(SettingsIntent.ReplayOnboardingClicked) }
             )
             // 출처를 밝히는 정보 항목이라 누를 수 없다(안내 페이지 주소가 바뀌면 링크가 깨지므로 연결하지 않음)
             ListItem(

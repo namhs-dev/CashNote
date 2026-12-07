@@ -51,6 +51,9 @@ sealed interface SettingsIntent {
 
     data object OssLicensesClicked : SettingsIntent
 
+    /** 앱 정보의 "사용법 다시 보기" */
+    data object ReplayOnboardingClicked : SettingsIntent
+
     /** 앱 정보의 "문의하기" */
     data object ContactClicked : SettingsIntent
 
@@ -98,6 +101,9 @@ sealed interface SettingsSideEffect {
     data object NavigateToCategoryManage : SettingsSideEffect
 
     data object NavigateToOssLicenses : SettingsSideEffect
+
+    /** 첫 실행 안내를 다시 연다. 끝나면 설정으로 돌아온다 */
+    data object NavigateToOnboarding : SettingsSideEffect
 
     /** 받는 주소·제목·앱과 기기 정보를 채운 문의 메일 작성 화면을 연다 */
     data object OpenContactEmail : SettingsSideEffect

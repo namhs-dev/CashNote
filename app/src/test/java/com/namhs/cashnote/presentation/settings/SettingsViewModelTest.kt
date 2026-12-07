@@ -188,6 +188,17 @@ class SettingsViewModelTest {
         }
     }
 
+    @Test
+    fun replayOnboardingClicked_navigatesToOnboarding() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(SettingsIntent.ReplayOnboardingClicked)
+
+            assertEquals(SettingsSideEffect.NavigateToOnboarding, awaitItem())
+        }
+    }
+
     // 알림
 
     @Test

@@ -23,4 +23,8 @@ interface BudgetDao {
     /** 예산을 저장한다. 같은 적용 시작 월이 있으면 덮어쓴다 */
     @Upsert
     suspend fun upsert(budget: BudgetEntity)
+
+    /** 예산을 한 번이라도 설정했는지. 기존 사용자 판단에 쓴다 */
+    @Query("SELECT EXISTS(SELECT 1 FROM budgets)")
+    suspend fun hasAny(): Boolean
 }

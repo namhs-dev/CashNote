@@ -238,4 +238,6 @@ private class FakeTransactionDao : TransactionDao {
 
     override suspend fun countByCategory(categoryId: Long): Int =
         entities.count { it.categoryId == categoryId }
+
+    override suspend fun hasAny(): Boolean = entities.isNotEmpty()
 }

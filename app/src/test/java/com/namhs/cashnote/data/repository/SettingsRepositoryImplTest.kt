@@ -102,6 +102,23 @@ class SettingsRepositoryImplTest {
         assertEquals(ThemeMode.SYSTEM, repository(dataStore).observeThemeMode().first())
     }
 
+    // 첫 실행 안내
+
+    @Test
+    fun onboardingCompleted_initiallyNull() = runTest {
+        // 1.0에는 이 값이 없으므로 새 설치와 업데이트 모두 null에서 시작한다
+        assertNull(repository().getOnboardingCompleted())
+    }
+
+    @Test
+    fun setOnboardingCompleted_savesTrue() = runTest {
+        val repository = repository()
+
+        repository.setOnboardingCompleted()
+
+        assertEquals(true, repository.getOnboardingCompleted())
+    }
+
     // 알림 설정
 
     @Test
