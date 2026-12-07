@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.namhs.cashnote.domain.model.BudgetLevel
 import com.namhs.cashnote.domain.model.NotificationSettings
+import com.namhs.cashnote.domain.model.ThemeMode
 import com.namhs.cashnote.domain.repository.SettingsRepository
 import java.time.LocalTime
 import java.time.YearMonth
@@ -36,6 +37,15 @@ class SettingsRepositoryImpl @Inject constructor(private val dataStore: DataStor
                 preferences[DEFAULT_CURRENCY] = currencyCode
             }
         }
+    }
+
+    override fun observeThemeMode(): Flow<ThemeMode> = dataStore.data.map { preferences ->
+        // 이후 버전에서 없앤 값처럼 모르는 이름이면 기본값으로 본다
+        ThemeMode.entries.firstOrNull { it.name == preferences[THEME_MODE] } ?: ThemeMode.SYSTEM
+    }.distinctUntilChanged()
+
+    override suspend fun setThemeMode(mode: ThemeMode) {
+        dataStore.edit { it[THEME_MODE] = mode.name }
     }
 
     override fun observeNotificationSettings(): Flow<NotificationSettings> =
@@ -86,6 +96,7 @@ class SettingsRepositoryImpl @Inject constructor(private val dataStore: DataStor
 
     private companion object {
         val DEFAULT_CURRENCY = stringPreferencesKey("default_currency")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
         val REMINDER_ENABLED = booleanPreferencesKey("reminder_enabled")
         val REMINDER_TIME = stringPreferencesKey("reminder_time")
         val BUDGET_ALERT_ENABLED = booleanPreferencesKey("budget_alert_enabled")

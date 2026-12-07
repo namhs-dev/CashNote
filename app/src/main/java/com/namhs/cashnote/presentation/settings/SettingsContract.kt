@@ -3,12 +3,15 @@ package com.namhs.cashnote.presentation.settings
 import androidx.annotation.StringRes
 import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.model.NotificationSettings
+import com.namhs.cashnote.domain.model.ThemeMode
 import java.time.LocalTime
 
 /** 설정 화면 상태 */
 data class SettingsUiState(
     /** 새 거래 입력 화면이 처음 고를 통화 코드. null이면 원화 */
     val defaultCurrency: String? = null,
+    /** 화면 테마 */
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     /** 저장된 환율 목록. 기본 통화 선택지와 통화 이름 표시에 쓴다 */
     val exchangeRates: List<ExchangeRate> = emptyList(),
     /** 기록 리마인더·예산 알림 설정 */
@@ -40,6 +43,9 @@ enum class NotificationTarget { REMINDER, BUDGET_ALERT }
 sealed interface SettingsIntent {
     /** 기본 통화 선택. null이면 원화 */
     data class DefaultCurrencySelected(val currencyCode: String?) : SettingsIntent
+
+    /** 화면 테마 선택. 저장하면 앱 전체에 바로 적용된다 */
+    data class ThemeModeSelected(val mode: ThemeMode) : SettingsIntent
 
     data object CategoryManageClicked : SettingsIntent
 

@@ -14,6 +14,7 @@ import android.text.format.DateFormat
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -71,6 +72,7 @@ import com.namhs.cashnote.BuildConfig
 import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.model.NotificationSettings
+import com.namhs.cashnote.domain.model.ThemeMode
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.math.BigDecimal
 import java.time.Instant
@@ -273,6 +275,7 @@ fun SettingsScreen(
 ) {
     // 다이얼로그 표시 여부는 화면 안에서만 쓰는 UI 상태라 ViewModel에 두지 않는다
     var showCurrencyDialog by rememberSaveable { mutableStateOf(false) }
+    var showThemeDialog by rememberSaveable { mutableStateOf(false) }
     var showTimeDialog by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
@@ -302,6 +305,16 @@ fun SettingsScreen(
                     )
                 },
                 modifier = Modifier.clickable { showCurrencyDialog = true }
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_theme)) },
+                trailingContent = {
+                    Text(
+                        text = stringResource(state.themeMode.labelRes),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                },
+                modifier = Modifier.clickable { showThemeDialog = true }
             )
             ListItem(
                 headlineContent = { Text(stringResource(R.string.category_manage_title)) },
@@ -392,6 +405,17 @@ fun SettingsScreen(
                 showCurrencyDialog = false
             },
             onDismiss = { showCurrencyDialog = false }
+        )
+    }
+
+    if (showThemeDialog) {
+        ThemeModeDialog(
+            selected = state.themeMode,
+            onSelect = { mode ->
+                onIntent(SettingsIntent.ThemeModeSelected(mode))
+                showThemeDialog = false
+            },
+            onDismiss = { showThemeDialog = false }
         )
     }
 }
@@ -530,10 +554,10 @@ private fun DefaultCurrencyDialog(
                     .selectableGroup()
                     .verticalScroll(rememberScrollState())
             ) {
-                CurrencyOption(label = krwLabel, selected = selected == null) { onSelect(null) }
+                RadioOption(label = krwLabel, selected = selected == null) { onSelect(null) }
                 options.forEach { code ->
                     val name = exchangeRates.find { it.currencyCode == code }?.currencyName
-                    CurrencyOption(
+                    RadioOption(
                         label = if (name == null) code else "$code · $name",
                         selected = code == selected
                     ) { onSelect(code) }
@@ -547,8 +571,43 @@ private fun DefaultCurrencyDialog(
     )
 }
 
+/** 시스템·라이트·다크 중 하나를 고르는 다이얼로그. 고르면 바로 적용하고 닫는다 */
 @Composable
-private fun CurrencyOption(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun ThemeModeDialog(
+    selected: ThemeMode,
+    onSelect: (ThemeMode) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_theme)) },
+        text = {
+            Column(modifier = Modifier.selectableGroup()) {
+                ThemeMode.entries.forEach { mode ->
+                    RadioOption(
+                        label = stringResource(mode.labelRes),
+                        selected = mode == selected
+                    ) { onSelect(mode) }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        }
+    )
+}
+
+private val ThemeMode.labelRes: Int
+    @StringRes get() = when (this) {
+        ThemeMode.SYSTEM -> R.string.settings_theme_system
+        ThemeMode.LIGHT -> R.string.settings_theme_light
+        ThemeMode.DARK -> R.string.settings_theme_dark
+    }
+
+/** 다이얼로그 안의 라디오 선택지 한 줄 */
+@Composable
+private fun RadioOption(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -610,5 +669,13 @@ private fun DefaultCurrencyDialogPreview() {
             onSelect = {},
             onDismiss = {}
         )
+    }
+}
+
+@Preview(name = "화면 테마 다이얼로그", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Composable
+private fun ThemeModeDialogPreview() {
+    CashNoteTheme {
+        ThemeModeDialog(selected = ThemeMode.SYSTEM, onSelect = {}, onDismiss = {})
     }
 }
