@@ -189,6 +189,8 @@
     <string name="shortcut_new_transaction_long">새 내역 추가</string>
     <!-- 빠른 설정 패널 타일 -->
     <string name="tile_new_transaction">내역 추가</string>
+    <!-- 타일 이름 아래 작은 글씨(Android 10+). 어느 앱 버튼인지 알 수 있게 앱 이름을 쓴다 -->
+    <string name="tile_new_transaction_subtitle">포켓장부</string>
     <!-- 첫 실행 안내(온보딩) -->
     <!-- 큰 글꼴에서 "끝" 한 글자만 다음 줄로 넘어가지 않게 "넣으면 끝"을 줄바꿈 없는 공백(&#160;)으로 잇는다 -->
     <string name="onboarding_record_title">금액과 카테고리만 넣으면&#160;끝</string>

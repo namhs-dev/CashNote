@@ -7,6 +7,7 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import androidx.annotation.ChecksSdkIntAtLeast
+import com.namhs.cashnote.R
 import com.namhs.cashnote.presentation.navigation.AppLaunchIntents
 import com.namhs.cashnote.presentation.navigation.AppLaunchTarget
 
@@ -17,11 +18,15 @@ import com.namhs.cashnote.presentation.navigation.AppLaunchTarget
  * 잠금 화면에서 누르면 잠금을 해제한 뒤 연다.
  */
 class AddTransactionTileService : TileService() {
-    // 켜짐/꺼짐이 없는 버튼 타일이라 늘 비활성 모양으로 둔다
+    // 켜짐/꺼짐이 없는 버튼 타일이라 늘 비활성 모양으로 둔다.
+    // Android 10+에서는 이름 아래에 앱 이름을 붙여 어느 앱 버튼인지 알 수 있게 한다
     override fun onStartListening() {
         super.onStartListening()
         qsTile?.apply {
             state = Tile.STATE_INACTIVE
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                subtitle = getString(R.string.tile_new_transaction_subtitle)
+            }
             updateTile()
         }
     }
