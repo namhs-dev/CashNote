@@ -50,6 +50,12 @@
     <string name="notification_budget_exceeded_title">이번 달 예산을 넘었습니다</string>
     <!-- %1$s: 이번 달 지출, %2$s: 월 예산 -->
     <string name="notification_budget_text">지출 %1$s원 / 예산 %2$s원</string>
+    <!-- 예산 알림의 잠금화면용 공개 버전. 금액과 예산 단계를 숨긴다 -->
+    <string name="notification_budget_public_title">예산 알림</string>
+    <string name="notification_budget_public_text">잠금을 해제하면 내용을 볼 수 있습니다</string>
+    <string name="notification_action_record">기록하기</string>
+    <string name="notification_action_skip_today">오늘은 없음</string>
+    <string name="notification_action_view_statistics">내역 보기</string>
     <string name="settings_default_currency">기본 통화</string>
     <string name="settings_default_currency_description">새 내역을 입력할 때 처음 선택되는 통화</string>
     <string name="settings_theme">화면 테마</string>

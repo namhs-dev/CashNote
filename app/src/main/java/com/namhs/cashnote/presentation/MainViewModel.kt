@@ -1,26 +1,31 @@
 package com.namhs.cashnote.presentation
 
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.namhs.cashnote.domain.model.ThemeMode
 import com.namhs.cashnote.domain.usecase.GetThemeModeUseCase
+import com.namhs.cashnote.presentation.base.MviViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /**
- * MainActivity가 앱 전체에 적용할 값을 들고 있는다.
+ * MainActivity의 ViewModel. 화면 테마와 앱 밖에서 들어온 화면 열기 요청을 다룬다.
  *
- * 화면이 아니고 사용자 의도(Intent)도 받지 않아서 MviViewModel을 상속하지 않는다.
+ * 화면 ViewModel은 아니지만 Intent를 받고 화면 이동(일회성 이벤트)을 보내므로 MviViewModel 규칙을 따른다.
  */
 @HiltViewModel
-class MainViewModel @Inject constructor(getThemeMode: GetThemeModeUseCase) : ViewModel() {
-    /**
-     * 저장된 화면 테마. 처음 읽기 전에는 null이다.
-     * MainActivity는 null인 동안 첫 화면을 그리지 않아 시스템 테마 화면이 잠깐 보이지 않게 한다
-     */
-    val themeMode: StateFlow<ThemeMode?> = getThemeMode()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+class MainViewModel @Inject constructor(getThemeMode: GetThemeModeUseCase) :
+    MviViewModel<MainUiState, MainIntent, MainSideEffect>(MainUiState()) {
+
+    init {
+        viewModelScope.launch {
+            getThemeMode().collect { mode -> setState { copy(themeMode = mode) } }
+        }
+    }
+
+    override fun onIntent(intent: MainIntent) {
+        when (intent) {
+            is MainIntent.LaunchTargetReceived ->
+                postSideEffect(MainSideEffect.OpenLaunchTarget(intent.target))
+        }
+    }
 }

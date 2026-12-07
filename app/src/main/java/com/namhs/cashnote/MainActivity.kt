@@ -1,5 +1,6 @@
 package com.namhs.cashnote
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.View
@@ -13,13 +14,19 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.namhs.cashnote.presentation.CashNoteApp
+import com.namhs.cashnote.presentation.MainIntent
+import com.namhs.cashnote.presentation.MainSideEffect
 import com.namhs.cashnote.presentation.MainViewModel
+import com.namhs.cashnote.presentation.navigation.AppLaunchIntents
+import com.namhs.cashnote.presentation.navigation.AppLaunchTarget
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import com.namhs.cashnote.presentation.theme.applyAppNightMode
 import com.namhs.cashnote.presentation.theme.isDark
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.map
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -29,10 +36,18 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         keepSplashUntilThemeLoaded()
+        // 화면 회전·프로세스 재생성으로 다시 만들어질 때는 이미 처리한 Intent라 다시 열지 않는다
+        if (savedInstanceState == null) handleLaunchIntent(intent)
+        // 처리할 화면 이동은 일회성 이벤트라, 한 번 받으면 다시 오지 않는다
+        val launchTargets = viewModel.sideEffect.map { effect ->
+            when (effect) {
+                is MainSideEffect.OpenLaunchTarget -> effect.target
+            }
+        }
         setContent {
-            val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
             // 읽기 전(null)에는 아무것도 그리지 않는다. 첫 그리기는 keepSplashUntilThemeLoaded()가 막는다
-            val mode = themeMode ?: return@setContent
+            val mode = state.themeMode ?: return@setContent
             val darkTheme = mode.isDark(systemInDarkTheme = isSystemInDarkTheme())
 
             // enableEdgeToEdge()는 기본으로 시스템 다크 모드를 따른다.
@@ -51,9 +66,29 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(mode) { applyAppNightMode(mode) }
 
             CashNoteTheme(darkTheme = darkTheme) {
-                CashNoteApp()
+                CashNoteApp(launchTargets = launchTargets)
             }
         }
+    }
+
+    // 앱이 켜져 있을 때 알림 버튼 등으로 다시 열리면 Activity를 새로 만들지 않고 여기로 온다
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleLaunchIntent(intent)
+    }
+
+    /** 알림 버튼·바로가기로 특정 화면을 열라는 Intent면 ViewModel에 넘기고, 누른 알림을 닫는다 */
+    private fun handleLaunchIntent(intent: Intent) {
+        val target = AppLaunchTarget.fromAction(
+            action = intent.action,
+            launchedFromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        ) ?: return
+        if (intent.hasExtra(AppLaunchIntents.EXTRA_NOTIFICATION_ID)) {
+            NotificationManagerCompat.from(this)
+                .cancel(intent.getIntExtra(AppLaunchIntents.EXTRA_NOTIFICATION_ID, 0))
+        }
+        viewModel.onIntent(MainIntent.LaunchTargetReceived(target))
     }
 
     /**
@@ -66,7 +101,7 @@ class MainActivity : ComponentActivity() {
         content.viewTreeObserver.addOnPreDrawListener(
             object : ViewTreeObserver.OnPreDrawListener {
                 override fun onPreDraw(): Boolean {
-                    if (viewModel.themeMode.value == null) return false
+                    if (viewModel.uiState.value.themeMode == null) return false
                     content.viewTreeObserver.removeOnPreDrawListener(this)
                     return true
                 }
