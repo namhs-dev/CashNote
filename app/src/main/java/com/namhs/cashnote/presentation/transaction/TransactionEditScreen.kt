@@ -67,6 +67,7 @@ import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.TransactionType
+import com.namhs.cashnote.presentation.component.buttonLabelRes
 import com.namhs.cashnote.presentation.component.labelRes
 import com.namhs.cashnote.presentation.component.withNoBreakSpaces
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
@@ -186,6 +187,7 @@ private fun TransactionEditForm(
         )
 
         PaymentMethodSelector(
+            type = state.type,
             selected = state.paymentMethod,
             onSelect = { onIntent(TransactionEditIntent.PaymentMethodSelected(it)) }
         )
@@ -445,11 +447,23 @@ private fun TypeSelector(selected: TransactionType, onSelect: (TransactionType) 
     }
 }
 
-/** 카드·현금·기타. 자주 쓰는 순서로 카드를 앞에 둔다 */
+/**
+ * 카드·계좌이체·현금·기타. 자주 쓰는 순서로 카드를 앞에 둔다.
+ * 화면에 보이는 라벨은 없고, 스크린리더는 지출이면 "결제수단", 수입이면 "입금 방법"으로 읽는다
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PaymentMethodSelector(selected: PaymentMethod, onSelect: (PaymentMethod) -> Unit) {
-    val label = stringResource(R.string.transaction_payment_method_label)
+private fun PaymentMethodSelector(
+    type: TransactionType,
+    selected: PaymentMethod,
+    onSelect: (PaymentMethod) -> Unit
+) {
+    val label = stringResource(
+        when (type) {
+            TransactionType.EXPENSE -> R.string.transaction_payment_method_label
+            TransactionType.INCOME -> R.string.transaction_payment_method_label_income
+        }
+    )
     SingleChoiceSegmentedButtonRow(
         modifier = Modifier
             .fillMaxWidth()
@@ -464,14 +478,19 @@ private fun PaymentMethodSelector(selected: PaymentMethod, onSelect: (PaymentMet
                     count = PAYMENT_METHOD_OPTIONS.size
                 )
             ) {
-                Text(stringResource(method.labelRes()))
+                // 버튼 4개가 한 줄에 들어가도록 짧은 이름을 쓰고, 스크린리더는 전체 이름으로 읽는다
+                val fullLabel = stringResource(method.labelRes())
+                Text(
+                    text = stringResource(method.buttonLabelRes()),
+                    modifier = Modifier.semantics { contentDescription = fullLabel }
+                )
             }
         }
     }
 }
 
 private val PAYMENT_METHOD_OPTIONS =
-    listOf(PaymentMethod.CARD, PaymentMethod.CASH, PaymentMethod.OTHER)
+    listOf(PaymentMethod.CARD, PaymentMethod.BANK_TRANSFER, PaymentMethod.CASH, PaymentMethod.OTHER)
 
 @Composable
 private fun CategorySelector(

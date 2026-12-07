@@ -140,8 +140,14 @@
     <!-- 스크린리더: "두 번 탭하여 날짜 선택" -->
     <string name="transaction_date_select">날짜 선택</string>
     <string name="transaction_memo_label">메모</string>
+    <!-- 결제수단 버튼 묶음의 스크린리더 설명. 화면에는 보이지 않는다 -->
     <string name="transaction_payment_method_label">결제수단</string>
+    <string name="transaction_payment_method_label_income">입금 방법</string>
     <string name="payment_method_card">카드</string>
+    <!-- 월급·송금·공과금 자동이체 등 -->
+    <string name="payment_method_bank_transfer">계좌이체</string>
+    <!-- 입력 화면 선택 버튼용 짧은 이름. "이체"는 2.0의 내 계좌 간 이동(거래 종류)과 겹칠 수 있어 쓰지 않는다 -->
+    <string name="payment_method_bank_transfer_short">계좌</string>
     <string name="payment_method_cash">현금</string>
     <!-- 상품권·포인트·기프티콘 등 -->
     <string name="payment_method_other">기타</string>
