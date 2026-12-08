@@ -1,7 +1,7 @@
 package com.namhs.cashnote.di
 
 import com.namhs.cashnote.BuildConfig
-import com.namhs.cashnote.data.remote.api.ExchangeRateApi
+import com.namhs.cashnote.data.remote.api.ExchangeRatesApi
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -16,14 +16,17 @@ import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 /**
- * 환율 API 호출에 쓰는 Json, OkHttpClient, Retrofit, [ExchangeRateApi]를 제공한다.
+ * GitHub Pages에서 받는 파일(환율 JSON, 버전 파일)에 쓰는 Json, OkHttpClient, Retrofit, [ExchangeRatesApi]를 제공한다.
  *
- * 로깅 인터셉터는 debug 빌드에서만 붙여 release에 요청·응답(API 키 포함)이 남지 않게 한다.
+ * 로깅 인터셉터는 debug 빌드에서만 붙여 release에 요청·응답이 남지 않게 한다.
  */
 @Module
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
-    private const val BASE_URL = "https://oapi.koreaexim.go.kr/"
+    /** 환율 JSON과 버전 파일(#118)이 함께 올라가는 GitHub Pages 주소 */
+    internal const val PAGES_BASE_URL = "https://namhs-dev.github.io/CashNote/"
+
+    /** 환율은 백그라운드 Worker가 받으므로 버전 파일(3초)보다 넉넉히 둔다 */
     private const val TIMEOUT_SECONDS = 15L
 
     @Provides
@@ -52,7 +55,7 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideRetrofit(okHttpClient: OkHttpClient, json: Json): Retrofit =
-        createRetrofit(BASE_URL, okHttpClient, json)
+        createRetrofit(PAGES_BASE_URL, okHttpClient, json)
 
     /** Retrofit 구성. 테스트에서 MockWebServer 주소로 같은 설정의 Retrofit을 만들 때도 쓴다 */
     internal fun createRetrofit(baseUrl: String, okHttpClient: OkHttpClient, json: Json): Retrofit =
@@ -64,10 +67,6 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideExchangeRateApi(retrofit: Retrofit): ExchangeRateApi =
-        retrofit.create(ExchangeRateApi::class.java)
-
-    @Provides
-    @ExchangeRateApiKey
-    fun provideExchangeRateApiKey(): String = BuildConfig.EXCHANGE_RATE_API_KEY
+    fun provideExchangeRatesApi(retrofit: Retrofit): ExchangeRatesApi =
+        retrofit.create(ExchangeRatesApi::class.java)
 }

@@ -113,12 +113,10 @@ com.namhs.cashnote
 
 ## 빌드 방법
 
-1. [한국수출입은행 Open API](https://www.koreaexim.go.kr)에서 환율 API 인증키를 발급받아 `local.properties`에 추가합니다.
-   ```properties
-   EXCHANGE_RATE_API_KEY=발급받은키
-   ```
-2. Firebase 콘솔에서 받은 `google-services.json`을 `app/`에 둡니다. (저장소에는 포함하지 않습니다.)
-3. 빌드와 테스트
+환율은 GitHub Actions가 하루 두 번 한국수출입은행에서 받아 GitHub Pages(`exchange-rates.json`)로 제공하므로, 앱을 빌드할 때 API 인증키는 필요 없습니다.
+
+1. Firebase 콘솔에서 받은 `google-services.json`을 `app/`에 둡니다. (저장소에는 포함하지 않습니다.)
+2. 빌드와 테스트
    ```bash
    ./gradlew assembleDebug
    ./gradlew testDebugUnitTest

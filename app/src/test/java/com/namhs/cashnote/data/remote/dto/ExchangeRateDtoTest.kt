@@ -12,17 +12,16 @@ class ExchangeRateDtoTest {
     private val json = Json { ignoreUnknownKeys = true }
 
     @Test
-    fun parsesSuccessResponse() {
-        // 실제 API 응답 형식(2026-11-13)
+    fun parsesPagesItem() {
+        // Pages exchange-rates.json의 항목(2026-12-08). API 응답 항목에서 result만 빠졌다
         val body = """
-            [{"result":1,"cur_unit":"BHD","ttb":"3,497.94","tts":"3,568.61",
+            {"cur_unit":"BHD","ttb":"3,497.94","tts":"3,568.61",
             "deal_bas_r":"3,533.28","bkpr":"3,533","yy_efee_r":"0","ten_dd_efee_r":"0",
-            "kftc_bkpr":"3,533","kftc_deal_bas_r":"3,533.28","cur_nm":"바레인 디나르"}]
+            "kftc_bkpr":"3,533","kftc_deal_bas_r":"3,533.28","cur_nm":"바레인 디나르"}
         """.trimIndent()
 
-        val dto = json.decodeFromString<List<ExchangeRateDto>>(body).single()
+        val dto = json.decodeFromString<ExchangeRateDto>(body)
 
-        assertEquals(1, dto.result)
         assertEquals("BHD", dto.currencyUnit)
         assertEquals("바레인 디나르", dto.currencyName)
         assertEquals(BigDecimal("3533.28"), dto.dealBaseRate?.toRateOrNull())
@@ -31,17 +30,19 @@ class ExchangeRateDtoTest {
     }
 
     @Test
-    fun parsesEmptyResponse() {
-        // 영업일이 아니거나 오전 11시 이전에는 빈 배열이 온다
-        assertTrue(json.decodeFromString<List<ExchangeRateDto>>("[]").isEmpty())
+    fun itemWithMissingFields_parsesAsNull() {
+        val dto = json.decodeFromString<ExchangeRateDto>("""{"cur_unit":"USD"}""")
+
+        assertEquals("USD", dto.currencyUnit)
+        assertNull(dto.currencyName)
+        assertNull(dto.dealBaseRate)
     }
 
     @Test
-    fun parsesErrorResponseWithMissingFields() {
-        val dto = json.decodeFromString<List<ExchangeRateDto>>("""[{"result":3}]""").single()
+    fun responseWithoutRates_parsesAsEmptyList() {
+        val response = json.decodeFromString<ExchangeRatesResponseDto>("""{"date":"2026-12-08"}""")
 
-        assertEquals(3, dto.result)
-        assertNull(dto.currencyUnit)
-        assertNull(dto.dealBaseRate)
+        assertEquals("2026-12-08", response.date)
+        assertTrue(response.rates.isEmpty())
     }
 }

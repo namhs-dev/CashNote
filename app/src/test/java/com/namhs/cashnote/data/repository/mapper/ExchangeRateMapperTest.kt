@@ -15,7 +15,7 @@ class ExchangeRateMapperTest {
     private val updatedAt = Instant.parse("2026-11-13T03:00:00Z")
 
     private fun dto(unit: String?, rate: String?, name: String? = "미국 달러") =
-        ExchangeRateDto(result = 1, currencyUnit = unit, currencyName = name, dealBaseRate = rate)
+        ExchangeRateDto(currencyUnit = unit, currencyName = name, dealBaseRate = rate)
 
     @Test
     fun toEntity_plainCurrency() {
