@@ -4,11 +4,7 @@ name: Pages
 # 저장소에 커밋을 남기지 않고 Actions 아티팩트로 배포하므로 dev에 매일 커밋이 쌓이지 않는다.
 # 저장소 설정의 Pages Source가 "GitHub Actions"여야 배포된다
 on:
-  # 환율은 영업일 오전 11시쯤 발표된다. 한국 시간 12:23, 15:23 (cron은 UTC).
-  # 정각은 예약 실행이 몰려 늦어지기 쉬워 피한다. 주말에는 직전 영업일 환율이 다시 올라간다
-  schedule:
-    - cron: '23 3 * * *'
-    - cron: '23 6 * * *'
+  # 예약 실행은 rates-schedule.yml이 이 워크플로를 workflow_dispatch로 호출해 맡는다
   workflow_dispatch:
   # 문서가 바뀌면 바로 배포한다. 환율은 지금 공개된 JSON을 그대로 다시 넣는다
   push:
