@@ -23,13 +23,14 @@ class DefaultCategoryCallback : RoomDatabase.Callback() {
         }
     }
 
-    // 컬럼 이름과 저장 형식은 CategoryEntity, Converters와 같아야 한다.
+    // 컬럼 이름(@ColumnInfo로 바꾼 sort_order 포함)과 저장 형식은 CategoryEntity, Converters와 같아야 한다.
     private fun CategoryEntity.toContentValues() = ContentValues().apply {
         put("id", id)
         put("name", name)
         put("type", converters.fromTransactionType(type))
         put("icon", icon)
         put("color", color)
+        put("sort_order", sortOrder)
     }
 
     private companion object {

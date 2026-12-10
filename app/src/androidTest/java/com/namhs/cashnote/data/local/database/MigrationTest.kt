@@ -8,8 +8,10 @@ import com.namhs.cashnote.data.repository.mapper.toDomain
 import com.namhs.cashnote.data.repository.mapper.toEntity
 import com.namhs.cashnote.domain.model.ForeignAmount
 import com.namhs.cashnote.domain.model.PaymentMethod
+import com.namhs.cashnote.domain.model.TransactionType
 import java.math.BigDecimal
 import java.time.LocalDate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -151,6 +153,54 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate5To6_keepsDataAndOrdersById() {
+        // v5: 기본 카테고리(식비·기타 지출·급여), 사용자가 만든 지출 카테고리(id 11), 그 카테고리를 쓰는 거래
+        helper.createDatabase(TEST_DB, 5).use { db ->
+            db.execSQL(
+                "INSERT INTO categories (id, name, type, icon, color) VALUES " +
+                    "(1, '식비', 'EXPENSE', 'food', 4294937189), " +
+                    "(7, '기타 지출', 'EXPENSE', 'etc', 4287669422), " +
+                    "(8, '급여', 'INCOME', 'salary', 4286695300), " +
+                    "(11, '여행', 'EXPENSE', 'etc', 4283417591)"
+            )
+            db.execSQL(
+                "INSERT INTO transactions " +
+                    "(id, amount, type, category_id, memo, date, created_at, payment_method) " +
+                    "VALUES (1, 32000, 'EXPENSE', 11, '숙소', 20401, 1762657200000, 'CARD')"
+            )
+        }
+
+        // v6으로 올리면서 스키마가 6.json과 같은지 검증한다. 기존 카테고리의 순서는 id 그대로다
+        helper.runMigrationsAndValidate(TEST_DB, 6, true).use { db ->
+            db.query(
+                "SELECT amount, category_id, memo, payment_method FROM transactions WHERE id = 1"
+            ).use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToFirst()
+                assertEquals(32_000L, cursor.getLong(0))
+                assertEquals(11L, cursor.getLong(1))
+                assertEquals("숙소", cursor.getString(2))
+                assertEquals("CARD", cursor.getString(3))
+            }
+            db.query("SELECT COUNT(*) FROM categories WHERE sort_order != id").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+            db.query(
+                "SELECT id FROM categories WHERE type = 'EXPENSE' ORDER BY sort_order, id"
+            ).use { cursor ->
+                val ids = mutableListOf<Long>()
+                while (cursor.moveToNext()) ids += cursor.getLong(0)
+                assertEquals(listOf(1L, 7L, 11L), ids)
+            }
+            db.query("SELECT COUNT(*) FROM categories").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(4, cursor.getInt(0))
+            }
+        }
+    }
+
+    @Test
     fun migrate1ToLatest_allMigrationsInOrder() {
         // v1(첫 출시 스키마)에서 최신 버전까지 한 번에 올리는 실제 업데이트 경로
         helper.createDatabase(TEST_DB, 1).use { db ->
@@ -174,6 +224,10 @@ class MigrationTest {
                 assertEquals(12_500L, cursor.getLong(0))
                 assertTrue(cursor.isNull(1))
                 assertEquals("OTHER", cursor.getString(2))
+            }
+            db.query("SELECT sort_order FROM categories WHERE id = 1").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(1, cursor.getInt(0))
             }
             db.query("SELECT COUNT(*) FROM budgets").use { cursor ->
                 cursor.moveToFirst()
@@ -227,6 +281,11 @@ class MigrationTest {
             val saved = dao.getById(id)?.toDomain()
             assertEquals(usd, saved?.foreign)
             assertEquals(PaymentMethod.CARD, saved?.paymentMethod)
+
+            // v1에서 넘어온 카테고리도 정렬 순서가 채워져 목록에 그대로 나온다
+            val expense = database.categoryDao().observeByType(TransactionType.EXPENSE).first()
+            assertEquals(listOf(1L), expense.map { it.id })
+            assertEquals(1, expense.single().sortOrder)
         } finally {
             database.close()
         }
@@ -236,6 +295,6 @@ class MigrationTest {
         const val TEST_DB = "migration-test"
 
         /** CashNoteDatabase의 version. 올리면 같이 올린다 */
-        const val LATEST_VERSION = 5
+        const val LATEST_VERSION = 6
     }
 }
