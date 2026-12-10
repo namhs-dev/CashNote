@@ -122,6 +122,8 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.aboutlibraries.compose.m3)
     implementation(libs.play.app.update.ktx)
+    // 카테고리 관리 목록을 손잡이로 끌어 순서를 바꾼다 (#147)
+    implementation(libs.reorderable)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.crashlytics)
     implementation(libs.androidx.room.runtime)
