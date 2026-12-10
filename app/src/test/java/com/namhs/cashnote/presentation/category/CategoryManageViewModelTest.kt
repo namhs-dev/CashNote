@@ -8,6 +8,7 @@ import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.domain.usecase.AddCategoryUseCase
 import com.namhs.cashnote.domain.usecase.DeleteCategoryUseCase
 import com.namhs.cashnote.domain.usecase.GetCategoriesUseCase
+import com.namhs.cashnote.domain.usecase.ReorderCategoriesUseCase
 import com.namhs.cashnote.domain.usecase.UpdateCategoryUseCase
 import com.namhs.cashnote.testing.FakeCategoryRepository
 import com.namhs.cashnote.testing.FakeTransactionRepository
@@ -15,6 +16,7 @@ import com.namhs.cashnote.testing.MainDispatcherRule
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,8 +54,91 @@ class CategoryManageViewModelTest {
         getCategories = GetCategoriesUseCase(categoryRepository),
         addCategory = AddCategoryUseCase(categoryRepository),
         updateCategory = UpdateCategoryUseCase(categoryRepository),
-        deleteCategory = DeleteCategoryUseCase(categoryRepository, transactionRepository)
+        deleteCategory = DeleteCategoryUseCase(categoryRepository, transactionRepository),
+        reorderCategories = ReorderCategoriesUseCase(categoryRepository)
     )
+
+    // 순서 변경
+
+    private suspend fun savedExpenseOrder() =
+        categoryRepository.observeCategories(TransactionType.EXPENSE).first()
+
+    @Test
+    fun orderChanged_savesAndUpdatesState() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.onIntent(CategoryManageIntent.OrderChanged(listOf(transport.id, food.id)))
+
+        assertEquals(listOf(transport, food), viewModel.uiState.value.categories)
+        assertEquals(listOf(transport, food), savedExpenseOrder())
+        // 다른 유형은 그대로
+        assertEquals(
+            listOf(salary),
+            categoryRepository.observeCategories(TransactionType.INCOME).first()
+        )
+    }
+
+    @Test
+    fun orderChanged_sameOrder_doesNotSave() = runTest {
+        // 저장을 시도하면 실패 메시지가 나오므로, 아무 일도 없어야 한다
+        categoryRepository.failure = IOException("disk")
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(CategoryManageIntent.OrderChanged(listOf(food.id, transport.id)))
+
+            expectNoEvents()
+        }
+        assertEquals(listOf(food, transport), viewModel.uiState.value.categories)
+    }
+
+    @Test
+    fun orderChanged_failure_restoresOrderAndShowsMessage() = runTest {
+        categoryRepository.failure = IOException("disk")
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(CategoryManageIntent.OrderChanged(listOf(transport.id, food.id)))
+
+            assertEquals(
+                CategoryManageSideEffect.ShowMessage(R.string.category_reorder_failed),
+                awaitItem()
+            )
+        }
+        assertEquals(listOf(food, transport), viewModel.uiState.value.categories)
+        assertEquals(listOf(food, transport), savedExpenseOrder())
+    }
+
+    @Test
+    fun moveDown_movesOneStep() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.onIntent(CategoryManageIntent.MoveDown(food))
+
+        assertEquals(listOf(transport, food), viewModel.uiState.value.categories)
+        assertEquals(listOf(transport, food), savedExpenseOrder())
+    }
+
+    @Test
+    fun moveUp_movesOneStep() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.onIntent(CategoryManageIntent.MoveUp(transport))
+
+        assertEquals(listOf(transport, food), viewModel.uiState.value.categories)
+        assertEquals(listOf(transport, food), savedExpenseOrder())
+    }
+
+    @Test
+    fun moveUp_firstItem_andMoveDown_lastItem_areIgnored() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.onIntent(CategoryManageIntent.MoveUp(food))
+        viewModel.onIntent(CategoryManageIntent.MoveDown(transport))
+
+        assertEquals(listOf(food, transport), viewModel.uiState.value.categories)
+        assertEquals(listOf(food, transport), savedExpenseOrder())
+    }
 
     // 삭제
 

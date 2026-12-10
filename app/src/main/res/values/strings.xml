@@ -62,7 +62,7 @@
     <string name="settings_theme_system">시스템 설정에 따름</string>
     <string name="settings_theme_light">라이트</string>
     <string name="settings_theme_dark">다크</string>
-    <string name="settings_category_manage_description">지출·수입 카테고리 추가, 수정, 삭제</string>
+    <string name="settings_category_manage_description">지출·수입 카테고리 추가, 수정, 삭제, 순서 변경</string>
     <string name="settings_section_general">일반</string>
     <string name="settings_section_notification">알림</string>
     <string name="settings_section_help">도움말</string>
@@ -124,6 +124,10 @@
     <!-- %1$d: 이 카테고리를 쓰는 내역 수 -->
     <string name="category_delete_in_use">%1$d건의 내역이 사용 중이라 삭제할 수 없습니다</string>
     <string name="category_delete_failed">삭제하지 못했습니다. 다시 시도해 주세요</string>
+    <!-- TalkBack 동작 메뉴에서 카테고리 순서를 바꾼다 -->
+    <string name="category_move_up">위로 이동</string>
+    <string name="category_move_down">아래로 이동</string>
+    <string name="category_reorder_failed">순서를 저장하지 못했습니다. 다시 시도해 주세요</string>
     <string name="statistics_chart_description">카테고리별 지출 차트</string>
     <string name="statistics_total_expense">총 지출</string>
     <string name="statistics_empty">이 달의 지출이 없습니다</string>
