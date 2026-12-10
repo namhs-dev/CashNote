@@ -2,6 +2,7 @@ package com.namhs.cashnote.di
 
 import android.content.Context
 import androidx.room.Room
+import com.namhs.cashnote.data.local.dao.BackupDao
 import com.namhs.cashnote.data.local.dao.BudgetDao
 import com.namhs.cashnote.data.local.dao.CategoryDao
 import com.namhs.cashnote.data.local.dao.ExchangeRateDao
@@ -44,4 +45,7 @@ object DatabaseModule {
     @Provides
     fun provideExchangeRateDao(database: CashNoteDatabase): ExchangeRateDao =
         database.exchangeRateDao()
+
+    @Provides
+    fun provideBackupDao(database: CashNoteDatabase): BackupDao = database.backupDao()
 }

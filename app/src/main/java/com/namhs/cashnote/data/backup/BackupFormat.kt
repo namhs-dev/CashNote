@@ -1,0 +1,134 @@
+package com.namhs.cashnote.data.backup
+
+import com.namhs.cashnote.data.repository.mapper.toBackupDto
+import com.namhs.cashnote.data.repository.mapper.toBackupSettings
+import com.namhs.cashnote.data.repository.mapper.toEntity
+import java.time.Instant
+import java.time.format.DateTimeParseException
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
+
+/**
+ * 백업 파일(JSON)을 만들고 읽는다 (#124). Android에 의존하지 않는 순수 함수라 JVM 단위 테스트로 검증한다.
+ *
+ * 읽을 때는 검증까지 모두 끝낸 뒤에만 [BackupDecodeResult.Success]를 돌려준다.
+ * 그래서 복원하는 쪽은 결과가 Success일 때만 기존 데이터를 지우면 된다.
+ */
+object BackupFormat {
+    /** 이 앱의 백업 파일임을 나타내는 값. 다른 JSON이 복원되지 않게 한다 */
+    const val APP_ID = "pocketjangbu"
+
+    /** 이 앱이 쓰고 읽을 수 있는 가장 새 형식 버전. DB 스키마 버전과 따로 올린다 */
+    const val CURRENT_VERSION = 1
+
+    private val json = Json {
+        // 나중 버전이 추가한 필드가 있어도 읽는다
+        ignoreUnknownKeys = true
+        // 기본값과 같은 값(빈 메모 등)도 빠짐없이 쓴다
+        encodeDefaults = true
+    }
+
+    fun encode(
+        content: BackupContent,
+        appVersionName: String,
+        appVersionCode: Int,
+        databaseVersion: Int,
+        createdAt: Instant
+    ): String = json.encodeToString(
+        BackupFileV1Dto.serializer(),
+        BackupFileV1Dto(
+            app = APP_ID,
+            formatVersion = CURRENT_VERSION,
+            appVersionName = appVersionName,
+            appVersionCode = appVersionCode,
+            databaseVersion = databaseVersion,
+            createdAt = createdAt.toString(),
+            settings = content.settings.toBackupDto(),
+            categories = content.categories.map { it.toBackupDto() },
+            transactions = content.transactions.map { it.toBackupDto() },
+            budgets = content.budgets.map { it.toBackupDto() }
+        )
+    )
+
+    /**
+     * 백업 파일을 읽고 검증한다. 예외를 던지지 않고 결과로 돌려준다.
+     *
+     * 형식 버전별로 읽는 곳은 여기 한 곳이다. 형식 2가 생기면 1을 읽어 2로 바꾸는 단계를 when에 더한다.
+     */
+    fun decode(text: String): BackupDecodeResult {
+        val root = try {
+            json.parseToJsonElement(text) as? JsonObject
+        } catch (e: SerializationException) {
+            null
+        } ?: return BackupDecodeResult.NotBackupFile
+
+        val app = (root["app"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        if (app != APP_ID) return BackupDecodeResult.NotBackupFile
+        val version = (root["formatVersion"] as? JsonPrimitive)?.intOrNull
+            ?: return BackupDecodeResult.NotBackupFile
+        if (version > CURRENT_VERSION) return BackupDecodeResult.NewerFormat(version)
+
+        val content = try {
+            when (version) {
+                1 -> json.decodeFromJsonElement(BackupFileV1Dto.serializer(), root).toContent()
+                else -> return BackupDecodeResult.NotBackupFile
+            }
+        } catch (e: IllegalArgumentException) {
+            // SerializationException(필드 누락·타입 오류), 숫자 형식, 모르는 거래 유형
+            return BackupDecodeResult.InvalidData("값 형식 오류: ${e.message}")
+        } catch (e: DateTimeParseException) {
+            return BackupDecodeResult.InvalidData("날짜 형식 오류: ${e.parsedString}")
+        }
+
+        return validate(content)?.let { BackupDecodeResult.InvalidData(it) }
+            ?: BackupDecodeResult.Success(content)
+    }
+
+    private fun BackupFileV1Dto.toContent() = BackupContent(
+        categories = categories.map { it.toEntity() },
+        transactions = transactions.map { it.toEntity() },
+        budgets = budgets.map { it.toEntity() },
+        settings = settings.toBackupSettings()
+    )
+
+    /** DB에 넣기 전에 확인할 수 있는 문제를 찾는다. 문제가 없으면 null */
+    internal fun validate(content: BackupContent): String? {
+        content.categories.map { it.id }.firstDuplicate()?.let { return "카테고리 id 중복: $it" }
+        content.transactions.map { it.id }.firstDuplicate()?.let { return "거래 id 중복: $it" }
+        content.budgets.map { it.startMonth }.firstDuplicate()?.let { return "예산 월 중복: $it" }
+
+        val categoryById = content.categories.associateBy { it.id }
+        content.transactions.forEach { transaction ->
+            val category = categoryById[transaction.categoryId]
+                ?: return "거래 ${transaction.id}의 카테고리 ${transaction.categoryId}가 없음"
+            if (category.type != transaction.type) {
+                return "거래 ${transaction.id}의 유형(${transaction.type})이 " +
+                    "카테고리 유형(${category.type})과 다름"
+            }
+        }
+        return null
+    }
+
+    private fun <T> List<T>.firstDuplicate(): T? {
+        val seen = HashSet<T>()
+        return firstOrNull { !seen.add(it) }
+    }
+}
+
+/** 백업 파일을 읽은 결과 */
+sealed interface BackupDecodeResult {
+    /** 검증까지 통과했다. 이 내용으로 복원해도 된다 */
+    data class Success(val content: BackupContent) : BackupDecodeResult
+
+    /** JSON이 아니거나 이 앱의 백업 파일이 아니다 */
+    data object NotBackupFile : BackupDecodeResult
+
+    /** 이 앱보다 새 버전이 만든 형식이다. 앱을 업데이트해야 읽을 수 있다 */
+    data class NewerFormat(val formatVersion: Int) : BackupDecodeResult
+
+    /** 이 앱의 백업 파일이지만 내용이 맞지 않는다. [reason]은 로그·테스트용이며 화면에 보이지 않는다 */
+    data class InvalidData(val reason: String) : BackupDecodeResult
+}
