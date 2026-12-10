@@ -8,6 +8,8 @@ import com.namhs.cashnote.data.backup.BackupSettings
 import com.namhs.cashnote.data.local.dao.BackupDao
 import com.namhs.cashnote.data.local.database.CashNoteDatabase
 import com.namhs.cashnote.domain.model.BackupFile
+import com.namhs.cashnote.domain.model.BackupSummary
+import com.namhs.cashnote.domain.model.InspectBackupResult
 import com.namhs.cashnote.domain.model.RestoreBackupResult
 import com.namhs.cashnote.domain.repository.BackupRepository
 import com.namhs.cashnote.domain.repository.SettingsRepository
@@ -54,6 +56,26 @@ class BackupRepositoryImpl @Inject constructor(
         }
         val fileName = "pocketjangbu-backup-${LocalDate.now(clock)}.json"
         return BackupFile(fileName = fileName, content = json)
+    }
+
+    override suspend fun inspectBackup(content: String): InspectBackupResult {
+        // 큰 파일도 있을 수 있어 JSON 해석은 메인 스레드 밖에서 한다
+        val decoded = withContext(Dispatchers.Default) { BackupFormat.decode(content) }
+        return when (decoded) {
+            is BackupDecodeResult.Success -> InspectBackupResult.Valid(
+                BackupSummary(
+                    createdAt = decoded.createdAt,
+                    transactionCount = decoded.content.transactions.size,
+                    categoryCount = decoded.content.categories.size
+                )
+            )
+
+            BackupDecodeResult.NotBackupFile -> InspectBackupResult.NotBackupFile
+
+            is BackupDecodeResult.NewerFormat -> InspectBackupResult.NewerFormat
+
+            is BackupDecodeResult.InvalidData -> InspectBackupResult.InvalidData
+        }
     }
 
     override suspend fun restoreBackup(content: String): RestoreBackupResult {

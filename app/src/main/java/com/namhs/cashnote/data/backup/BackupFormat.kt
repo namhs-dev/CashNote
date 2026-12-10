@@ -71,9 +71,11 @@ object BackupFormat {
             ?: return BackupDecodeResult.NotBackupFile
         if (version > CURRENT_VERSION) return BackupDecodeResult.NewerFormat(version)
 
-        val content = try {
+        val (content, createdAt) = try {
             when (version) {
-                1 -> json.decodeFromJsonElement(BackupFileV1Dto.serializer(), root).toContent()
+                1 -> json.decodeFromJsonElement(BackupFileV1Dto.serializer(), root)
+                    .let { it.toContent() to it.createdAt.toInstantOrNull() }
+
                 else -> return BackupDecodeResult.NotBackupFile
             }
         } catch (e: IllegalArgumentException) {
@@ -84,7 +86,14 @@ object BackupFormat {
         }
 
         return validate(content)?.let { BackupDecodeResult.InvalidData(it) }
-            ?: BackupDecodeResult.Success(content)
+            ?: BackupDecodeResult.Success(content, createdAt)
+    }
+
+    /** 만든 시각은 참고용이라 없거나 형식이 틀려도 복원을 막지 않고 null로 둔다 */
+    private fun String.toInstantOrNull(): Instant? = try {
+        Instant.parse(this)
+    } catch (e: DateTimeParseException) {
+        null
     }
 
     private fun BackupFileV1Dto.toContent() = BackupContent(
@@ -120,8 +129,12 @@ object BackupFormat {
 
 /** 백업 파일을 읽은 결과 */
 sealed interface BackupDecodeResult {
-    /** 검증까지 통과했다. 이 내용으로 복원해도 된다 */
-    data class Success(val content: BackupContent) : BackupDecodeResult
+    /**
+     * 검증까지 통과했다. 이 내용으로 복원해도 된다.
+     * [createdAt]은 파일을 만든 시각이며, 없거나 형식이 틀리면 null이다
+     */
+    data class Success(val content: BackupContent, val createdAt: Instant? = null) :
+        BackupDecodeResult
 
     /** JSON이 아니거나 이 앱의 백업 파일이 아니다 */
     data object NotBackupFile : BackupDecodeResult

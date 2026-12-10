@@ -14,6 +14,8 @@ import com.namhs.cashnote.data.local.entity.BudgetEntity
 import com.namhs.cashnote.data.local.entity.CategoryEntity
 import com.namhs.cashnote.data.local.entity.ExchangeRateEntity
 import com.namhs.cashnote.data.local.entity.TransactionEntity
+import com.namhs.cashnote.domain.model.BackupSummary
+import com.namhs.cashnote.domain.model.InspectBackupResult
 import com.namhs.cashnote.domain.model.NotificationSettings
 import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.RestoreBackupResult
@@ -201,6 +203,29 @@ class BackupRepositoryImplTest {
 
         assertEquals("pocketjangbu-backup-2026-12-11.json", backup.fileName)
         assertTrue(result is RestoreBackupResult.Restored)
+        assertEquals(before, database.backupDao().snapshot())
+        assertEquals(beforeSettings, currentSettings())
+    }
+
+    @Test
+    fun inspect_returnsSummaryWithoutChangingData() = runBlocking {
+        putExistingData()
+        val before = database.backupDao().snapshot()
+        val beforeSettings = currentSettings()
+
+        val result = repository.inspectBackup(backupJson())
+
+        assertEquals(
+            InspectBackupResult.Valid(
+                BackupSummary(
+                    createdAt = Instant.parse("2026-12-10T12:00:00Z"),
+                    transactionCount = 2,
+                    categoryCount = 3
+                )
+            ),
+            result
+        )
+        assertEquals(InspectBackupResult.NotBackupFile, repository.inspectBackup("{}"))
         assertEquals(before, database.backupDao().snapshot())
         assertEquals(beforeSettings, currentSettings())
     }
