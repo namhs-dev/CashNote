@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.namhs.cashnote.data.local.database.CashNoteDatabase
 import com.namhs.cashnote.data.local.database.DefaultCategories
 import com.namhs.cashnote.data.local.database.DefaultCategoryCallback
+import com.namhs.cashnote.data.local.entity.CategoryEntity
 import com.namhs.cashnote.data.local.entity.TransactionEntity
 import com.namhs.cashnote.domain.model.TransactionType
 import java.time.Instant
@@ -56,6 +57,107 @@ class CategoryDaoTest {
         assertTrue(expense.all { it.type == TransactionType.EXPENSE })
         assertEquals(3, income.size)
         assertTrue(income.all { it.type == TransactionType.INCOME })
+    }
+
+    // 정렬 순서
+
+    @Test
+    fun observeByType_followsSortOrder() = runBlocking {
+        // 기타 지출(7)을 맨 앞으로, 식비(1)를 맨 뒤로
+        setSortOrder(id = 7, sortOrder = 0)
+        setSortOrder(id = 1, sortOrder = 100)
+
+        val ids = dao.observeByType(TransactionType.EXPENSE).first().map { it.id }
+
+        assertEquals(listOf(7L, 2L, 3L, 4L, 5L, 6L, 1L), ids)
+    }
+
+    @Test
+    fun observeAll_sameSortOrder_ordersById() = runBlocking {
+        // 교통(2)과 급여(8)를 식비(1)와 같은 순서로 두면 셋은 id 순으로 나온다
+        setSortOrder(id = 8, sortOrder = 1)
+        setSortOrder(id = 2, sortOrder = 1)
+
+        val ids = dao.observeAll().first().map { it.id }
+
+        assertEquals(listOf(1L, 2L, 8L, 3L, 4L, 5L, 6L, 7L, 9L, 10L), ids)
+    }
+
+    @Test
+    fun insertAtEnd_goesToEndOfSameType() = runBlocking {
+        val id = dao.insertAtEnd(travelCategory())
+
+        val expense = dao.observeByType(TransactionType.EXPENSE).first()
+        assertEquals(id, expense.last().id)
+        // 기본 지출의 마지막(기타 지출 7) 다음 값
+        assertEquals(8, expense.last().sortOrder)
+        assertEquals(
+            listOf(8L, 9L, 10L),
+            dao.observeByType(TransactionType.INCOME).first().map { it.id }
+        )
+    }
+
+    @Test
+    fun updateDetails_keepsSortOrder() = runBlocking {
+        setSortOrder(id = 7, sortOrder = 0)
+
+        dao.updateDetails(id = 7, name = "기타", icon = "etc", color = 0xFF000000)
+
+        val first = dao.observeByType(TransactionType.EXPENSE).first().first()
+        assertEquals(7L, first.id)
+        assertEquals("기타", first.name)
+        assertEquals(0xFF000000, first.color)
+        assertEquals(0, first.sortOrder)
+    }
+
+    @Test
+    fun reorder_savesOrder() = runBlocking {
+        val travel = dao.insertAtEnd(travelCategory())
+        val newOrder = listOf(travel, 1L, 2L, 3L, 4L, 5L, 6L, 7L)
+
+        dao.reorder(TransactionType.EXPENSE, newOrder)
+
+        val expense = dao.observeByType(TransactionType.EXPENSE).first()
+        assertEquals(newOrder, expense.map { it.id })
+        assertEquals((0..7).toList(), expense.map { it.sortOrder })
+        // 다른 유형은 그대로
+        assertEquals(
+            listOf(8, 9, 10),
+            dao.observeByType(TransactionType.INCOME).first().map { it.sortOrder }
+        )
+    }
+
+    @Test
+    fun reorder_invalidIds_throwsAndKeepsOrder() = runBlocking {
+        val before = dao.observeAll().first()
+        val invalidLists = listOf(
+            // 수입(8)이 섞임
+            listOf(7L, 1L, 2L, 3L, 4L, 5L, 6L, 8L),
+            // 6이 빠짐
+            listOf(7L, 1L, 2L, 3L, 4L, 5L),
+            // 1이 중복
+            listOf(7L, 1L, 1L, 2L, 3L, 4L, 5L, 6L)
+        )
+
+        invalidLists.forEach { ids ->
+            val result = runCatching { dao.reorder(TransactionType.EXPENSE, ids) }
+            assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+        }
+
+        assertEquals(before, dao.observeAll().first())
+    }
+
+    /** 사용자가 새로 만드는 지출 카테고리. 정렬 순서는 insertAtEnd가 정한다 */
+    private fun travelCategory() = CategoryEntity(
+        name = "여행",
+        type = TransactionType.EXPENSE,
+        icon = "etc",
+        color = 0xFF4FC3F7
+    )
+
+    private fun setSortOrder(id: Long, sortOrder: Int) {
+        database.openHelper.writableDatabase
+            .execSQL("UPDATE categories SET sort_order = $sortOrder WHERE id = $id")
     }
 
     // 외래 키 RESTRICT

@@ -19,10 +19,14 @@ class CategoryRepositoryImpl @Inject constructor(private val categoryDao: Catego
         categoryDao.observeByType(type).map { entities -> entities.map { it.toDomain() } }
 
     override suspend fun add(category: Category): Long =
-        categoryDao.insert(category.copy(id = 0).toEntity())
+        categoryDao.insertAtEnd(category.copy(id = 0).toEntity())
 
     override suspend fun update(category: Category) {
-        categoryDao.update(category.toEntity())
+        categoryDao.updateDetails(category.id, category.name, category.icon, category.color)
+    }
+
+    override suspend fun reorder(type: TransactionType, orderedIds: List<Long>) {
+        categoryDao.reorder(type, orderedIds)
     }
 
     override suspend fun delete(category: Category) {

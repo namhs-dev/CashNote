@@ -26,7 +26,7 @@ import com.namhs.cashnote.data.local.entity.TransactionEntity
         BudgetEntity::class,
         ExchangeRateEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
     autoMigrations = [
         // 2: budgets 테이블 추가. 테이블만 늘어나므로 자동 migration으로 충분하다
@@ -36,7 +36,9 @@ import com.namhs.cashnote.data.local.entity.TransactionEntity
         // 4: transactions에 외화 컬럼 3개 추가. nullable 컬럼 추가라 기존 행은 null(원화 거래)이 된다
         AutoMigration(from = 3, to = 4),
         // 5: transactions에 payment_method 추가. NOT NULL이지만 기본값('OTHER')이 있어 기존 행이 채워진다
-        AutoMigration(from = 4, to = 5)
+        AutoMigration(from = 4, to = 5),
+        // 6: categories에 sort_order 추가. 기존 카테고리는 지금 보이는 순서(id)를 그대로 넣는다
+        AutoMigration(from = 5, to = 6, spec = CategorySortOrderMigration::class)
     ]
 )
 @TypeConverters(Converters::class)
