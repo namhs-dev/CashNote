@@ -12,6 +12,10 @@ import com.namhs.cashnote.domain.model.TransactionType
  *
  * 마지막 값은 정렬 순서(sort_order)다. v5 → v6 migration과 같은 규칙으로 id와 같게 둔다.
  * 순서는 같은 유형 안에서만 비교하므로, 나중에 끼워 넣을 카테고리는 앞뒤 값을 함께 조정한다.
+ * (#146: 생활용품(id 11)을 기타 지출 앞에 끼우려고 기타 지출을 8로 옮겼다. 수입과 값이 겹쳐도 상관없다)
+ * 목록도 정렬 순서대로 둔다. observeAll(정렬 순서, id 순)과 같은 순서여야 한다.
+ *
+ * 기본 카테고리는 새 설치에서만 들어간다. 기존 사용자 DB에는 넣지 않는다.
  */
 object DefaultCategories {
     val all: List<CategoryEntity> = listOf(
@@ -22,7 +26,8 @@ object DefaultCategories {
         CategoryEntity(4, "주거·통신", TransactionType.EXPENSE, "housing", 0xFF7986CB, 4),
         CategoryEntity(5, "의료·건강", TransactionType.EXPENSE, "health", 0xFFE57373, 5),
         CategoryEntity(6, "문화·여가", TransactionType.EXPENSE, "leisure", 0xFFFFD54F, 6),
-        CategoryEntity(7, "기타 지출", TransactionType.EXPENSE, "etc", 0xFF90A4AE, 7),
+        CategoryEntity(11, "생활용품", TransactionType.EXPENSE, "household", 0xFFAED581, 7),
+        CategoryEntity(7, "기타 지출", TransactionType.EXPENSE, "etc", 0xFF90A4AE, 8),
         // 수입
         CategoryEntity(8, "급여", TransactionType.INCOME, "salary", 0xFF81C784, 8),
         CategoryEntity(9, "용돈", TransactionType.INCOME, "allowance", 0xFF4DB6AC, 9),

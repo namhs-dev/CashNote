@@ -49,11 +49,21 @@ class CategoryDaoTest {
     }
 
     @Test
+    fun onCreate_householdComesBeforeEtcExpense() = runBlocking {
+        val names = dao.observeByType(TransactionType.EXPENSE).first().map { it.name }
+
+        assertEquals(
+            listOf("식비", "교통", "쇼핑", "주거·통신", "의료·건강", "문화·여가", "생활용품", "기타 지출"),
+            names
+        )
+    }
+
+    @Test
     fun observeByType_returnsOnlyMatchingType() = runBlocking {
         val expense = dao.observeByType(TransactionType.EXPENSE).first()
         val income = dao.observeByType(TransactionType.INCOME).first()
 
-        assertEquals(7, expense.size)
+        assertEquals(8, expense.size)
         assertTrue(expense.all { it.type == TransactionType.EXPENSE })
         assertEquals(3, income.size)
         assertTrue(income.all { it.type == TransactionType.INCOME })
@@ -69,7 +79,7 @@ class CategoryDaoTest {
 
         val ids = dao.observeByType(TransactionType.EXPENSE).first().map { it.id }
 
-        assertEquals(listOf(7L, 2L, 3L, 4L, 5L, 6L, 1L), ids)
+        assertEquals(listOf(7L, 2L, 3L, 4L, 5L, 6L, 11L, 1L), ids)
     }
 
     @Test
@@ -80,7 +90,7 @@ class CategoryDaoTest {
 
         val ids = dao.observeAll().first().map { it.id }
 
-        assertEquals(listOf(1L, 2L, 8L, 3L, 4L, 5L, 6L, 7L, 9L, 10L), ids)
+        assertEquals(listOf(1L, 2L, 8L, 3L, 4L, 5L, 6L, 11L, 7L, 9L, 10L), ids)
     }
 
     @Test
@@ -89,8 +99,8 @@ class CategoryDaoTest {
 
         val expense = dao.observeByType(TransactionType.EXPENSE).first()
         assertEquals(id, expense.last().id)
-        // 기본 지출의 마지막(기타 지출 7) 다음 값
-        assertEquals(8, expense.last().sortOrder)
+        // 기본 지출의 마지막(기타 지출, 정렬 순서 8) 다음 값
+        assertEquals(9, expense.last().sortOrder)
         assertEquals(
             listOf(8L, 9L, 10L),
             dao.observeByType(TransactionType.INCOME).first().map { it.id }
@@ -113,13 +123,13 @@ class CategoryDaoTest {
     @Test
     fun reorder_savesOrder() = runBlocking {
         val travel = dao.insertAtEnd(travelCategory())
-        val newOrder = listOf(travel, 1L, 2L, 3L, 4L, 5L, 6L, 7L)
+        val newOrder = listOf(travel, 1L, 2L, 3L, 4L, 5L, 6L, 11L, 7L)
 
         dao.reorder(TransactionType.EXPENSE, newOrder)
 
         val expense = dao.observeByType(TransactionType.EXPENSE).first()
         assertEquals(newOrder, expense.map { it.id })
-        assertEquals((0..7).toList(), expense.map { it.sortOrder })
+        assertEquals((0..8).toList(), expense.map { it.sortOrder })
         // 다른 유형은 그대로
         assertEquals(
             listOf(8, 9, 10),
@@ -132,11 +142,11 @@ class CategoryDaoTest {
         val before = dao.observeAll().first()
         val invalidLists = listOf(
             // 수입(8)이 섞임
-            listOf(7L, 1L, 2L, 3L, 4L, 5L, 6L, 8L),
+            listOf(7L, 1L, 2L, 3L, 4L, 5L, 6L, 11L, 8L),
             // 6이 빠짐
-            listOf(7L, 1L, 2L, 3L, 4L, 5L),
+            listOf(7L, 1L, 2L, 3L, 4L, 5L, 11L),
             // 1이 중복
-            listOf(7L, 1L, 1L, 2L, 3L, 4L, 5L, 6L)
+            listOf(7L, 1L, 1L, 2L, 3L, 4L, 5L, 6L, 11L)
         )
 
         invalidLists.forEach { ids ->
@@ -179,7 +189,8 @@ class CategoryDaoTest {
         deleteCategory(10)
 
         val ids = dao.observeAll().first().map { it.id }
-        assertEquals((1L..9L).toList(), ids)
+        // 정렬 순서대로: 생활용품(11)은 기타 지출(7) 앞
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L, 6L, 11L, 7L, 8L, 9L), ids)
     }
 
     private fun deleteCategory(id: Long) {
