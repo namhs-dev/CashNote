@@ -7,9 +7,9 @@ import com.namhs.cashnote.data.repository.mapper.toEntityOrNull
 import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.repository.ExchangeRateRepository
 import java.time.Clock
-import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /**
@@ -26,8 +26,11 @@ class ExchangeRateRepositoryImpl @Inject constructor(
         exchangeRateDao.observeAll().map { entities -> entities.map { it.toDomain() } }
 
     override suspend fun refresh() {
-        // 조회 기간 안에 고시된 환율이 없으면 기존 캐시를 그대로 둔다
-        val fetched = remoteDataSource.fetchLatest(LocalDate.now(clock)) ?: return
+        val fetched = remoteDataSource.fetchLatest()
+        // 저장된 환율보다 오래된 날짜면 덮어쓰지 않는다. 예약 실행이 실패해 Pages가 며칠 전 JSON에 머물러 있거나,
+        // 1.0이 API로 직접 받은 더 최근 환율이 남아 있는 경우 환율이 과거로 돌아가지 않게 한다
+        val savedDate = exchangeRateDao.observeAll().first().maxOfOrNull { it.rateDate }
+        if (savedDate != null && fetched.date < savedDate) return
         val updatedAt = clock.instant()
         val entities = fetched.rates.mapNotNull { it.toEntityOrNull(fetched.date, updatedAt) }
         // 쓸 수 있는 항목이 하나도 없으면 캐시를 비우지 않는다

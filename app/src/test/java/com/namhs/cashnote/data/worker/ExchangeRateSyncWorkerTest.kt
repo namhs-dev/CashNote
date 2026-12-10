@@ -1,12 +1,11 @@
 package com.namhs.cashnote.data.worker
 
 import androidx.work.ListenableWorker.Result
-import com.namhs.cashnote.data.remote.ExchangeRateApiException
-import com.namhs.cashnote.data.remote.ExchangeRateRemoteDataSource
 import com.namhs.cashnote.data.worker.ExchangeRateSyncWorker.Companion.MAX_RETRY_COUNT
 import com.namhs.cashnote.data.worker.ExchangeRateSyncWorker.Companion.resultOnError
 import java.io.IOException
 import java.net.SocketTimeoutException
+import java.time.format.DateTimeParseException
 import kotlinx.serialization.SerializationException
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
@@ -48,15 +47,15 @@ class ExchangeRateSyncWorkerTest {
     }
 
     @Test
-    fun apiException_failsWithoutRetry() {
-        val invalidAuth = ExchangeRateApiException(ExchangeRateRemoteDataSource.RESULT_INVALID_AUTH)
+    fun malformedResponse_failsWithoutRetry() {
+        val error = SerializationException("bad json")
 
-        assertEquals(Result.failure(), resultOnError(invalidAuth, runAttemptCount = 0))
+        assertEquals(Result.failure(), resultOnError(error, runAttemptCount = 0))
     }
 
     @Test
-    fun malformedResponse_failsWithoutRetry() {
-        val error = SerializationException("bad json")
+    fun invalidDate_failsWithoutRetry() {
+        val error = DateTimeParseException("bad date", "20261208", 0)
 
         assertEquals(Result.failure(), resultOnError(error, runAttemptCount = 0))
     }
