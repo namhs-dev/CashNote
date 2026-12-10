@@ -103,14 +103,24 @@ class BackupFormatTest {
     fun roundTrip_keepsAllData() {
         val decoded = BackupFormat.decode(encode())
 
-        assertEquals(BackupDecodeResult.Success(content), decoded)
+        assertEquals(BackupDecodeResult.Success(content, createdAt), decoded)
     }
 
     @Test
     fun roundTrip_emptyData() {
         val empty = BackupContent(emptyList(), emptyList(), emptyList(), BackupSettings())
 
-        assertEquals(BackupDecodeResult.Success(empty), BackupFormat.decode(encode(empty)))
+        val decoded = BackupFormat.decode(encode(empty))
+
+        assertEquals(BackupDecodeResult.Success(empty, createdAt), decoded)
+    }
+
+    @Test
+    fun badCreatedAt_isNullButStillRestorable() {
+        // 만든 시각은 참고용이라 형식이 틀려도 내용은 읽는다
+        val text = encode().replace("2026-12-11T03:15:30.123Z", "어제")
+
+        assertEquals(BackupDecodeResult.Success(content, null), BackupFormat.decode(text))
     }
 
     @Test
@@ -213,7 +223,7 @@ class BackupFormatTest {
             .replace("\"formatVersion\":1,", "\"formatVersion\":1,\"deviceModel\":\"SM-S911N\",")
             .replace("\"memo\":\"\",", "\"memo\":\"\",\"tags\":[\"여행\"],")
 
-        assertEquals(BackupDecodeResult.Success(content), BackupFormat.decode(text))
+        assertEquals(BackupDecodeResult.Success(content, createdAt), BackupFormat.decode(text))
     }
 
     @Test
@@ -241,6 +251,7 @@ class BackupFormatTest {
         assertEquals(0, result.content.categories.single().sortOrder)
         assertEquals(emptyList<BudgetEntity>(), result.content.budgets)
         assertEquals(BackupSettings(), result.content.settings)
+        assertEquals(null, result.createdAt)
     }
 
     @Test

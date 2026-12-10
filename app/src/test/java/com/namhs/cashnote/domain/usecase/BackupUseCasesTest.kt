@@ -1,14 +1,22 @@
 package com.namhs.cashnote.domain.usecase
 
 import com.namhs.cashnote.domain.model.BackupFile
+import com.namhs.cashnote.domain.model.BackupSummary
+import com.namhs.cashnote.domain.model.InspectBackupResult
 import com.namhs.cashnote.domain.model.NotificationSettings
+import com.namhs.cashnote.domain.model.ReadBackupFileResult
 import com.namhs.cashnote.domain.model.RestoreBackupResult
+import com.namhs.cashnote.testing.FakeBackupFileRepository
 import com.namhs.cashnote.testing.FakeBackupRepository
 import com.namhs.cashnote.testing.FakeReminderScheduler
 import com.namhs.cashnote.testing.FakeSettingsRepository
+import java.io.IOException
+import java.time.Instant
 import java.time.LocalTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BackupUseCasesTest {
@@ -25,6 +33,45 @@ class BackupUseCasesTest {
         backupRepository.backupFile = file
 
         assertEquals(file, CreateBackupUseCase(backupRepository)())
+    }
+
+    @Test
+    fun inspectBackup_returnsRepositoryResult() = runTest {
+        val valid = InspectBackupResult.Valid(
+            BackupSummary(Instant.parse("2026-12-10T12:00:00Z"), 120, 11)
+        )
+        backupRepository.inspectResult = valid
+
+        assertEquals(valid, InspectBackupUseCase(backupRepository)("backup"))
+        assertEquals(listOf("backup"), backupRepository.inspectedContents)
+    }
+
+    @Test
+    fun saveBackupFile_writesContent() = runTest {
+        val files = FakeBackupFileRepository()
+
+        val saved = SaveBackupFileUseCase(files)("content://drive/1", "{}")
+
+        assertTrue(saved)
+        assertEquals(mapOf("content://drive/1" to "{}"), files.files)
+    }
+
+    @Test
+    fun saveBackupFile_failure_returnsFalse() = runTest {
+        val files = FakeBackupFileRepository().apply { writeFailure = IOException("disk") }
+
+        assertFalse(SaveBackupFileUseCase(files)("content://drive/1", "{}"))
+    }
+
+    @Test
+    fun readBackupFile_returnsRepositoryResult() = runTest {
+        val files = FakeBackupFileRepository()
+        files.files["content://drive/1"] = "{}"
+        val read = ReadBackupFileUseCase(files)
+
+        assertEquals(ReadBackupFileResult.Success("{}"), read("content://drive/1"))
+        files.readResult = ReadBackupFileResult.TooLarge
+        assertEquals(ReadBackupFileResult.TooLarge, read("content://drive/1"))
     }
 
     @Test

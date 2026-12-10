@@ -3,25 +3,39 @@ package com.namhs.cashnote.presentation.settings
 import app.cash.turbine.test
 import com.namhs.cashnote.BuildConfig
 import com.namhs.cashnote.R
+import com.namhs.cashnote.domain.model.BackupFile
+import com.namhs.cashnote.domain.model.BackupSummary
 import com.namhs.cashnote.domain.model.ExchangeRate
+import com.namhs.cashnote.domain.model.InspectBackupResult
 import com.namhs.cashnote.domain.model.NotificationSettings
+import com.namhs.cashnote.domain.model.ReadBackupFileResult
+import com.namhs.cashnote.domain.model.RestoreBackupResult
 import com.namhs.cashnote.domain.model.ThemeMode
+import com.namhs.cashnote.domain.usecase.CreateBackupUseCase
 import com.namhs.cashnote.domain.usecase.GetDefaultCurrencyUseCase
 import com.namhs.cashnote.domain.usecase.GetExchangeRatesUseCase
 import com.namhs.cashnote.domain.usecase.GetNotificationSettingsUseCase
 import com.namhs.cashnote.domain.usecase.GetThemeModeUseCase
+import com.namhs.cashnote.domain.usecase.InspectBackupUseCase
+import com.namhs.cashnote.domain.usecase.ReadBackupFileUseCase
+import com.namhs.cashnote.domain.usecase.RestoreBackupUseCase
+import com.namhs.cashnote.domain.usecase.SaveBackupFileUseCase
 import com.namhs.cashnote.domain.usecase.SetBudgetAlertEnabledUseCase
 import com.namhs.cashnote.domain.usecase.SetDefaultCurrencyUseCase
 import com.namhs.cashnote.domain.usecase.SetReminderUseCase
 import com.namhs.cashnote.domain.usecase.SetThemeModeUseCase
+import com.namhs.cashnote.testing.FakeBackupFileRepository
+import com.namhs.cashnote.testing.FakeBackupRepository
 import com.namhs.cashnote.testing.FakeExchangeRateRepository
 import com.namhs.cashnote.testing.FakeReminderScheduler
 import com.namhs.cashnote.testing.FakeSettingsRepository
 import com.namhs.cashnote.testing.MainDispatcherRule
+import java.io.IOException
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,6 +56,8 @@ class SettingsViewModelTest {
     private val settingsRepository = FakeSettingsRepository()
     private val exchangeRateRepository = FakeExchangeRateRepository()
     private val reminderScheduler = FakeReminderScheduler()
+    private val backupRepository = FakeBackupRepository()
+    private val backupFiles = FakeBackupFileRepository()
 
     @Test
     fun init_defaultCurrencyIsKrw() {
@@ -419,6 +435,231 @@ class SettingsViewModelTest {
         getExchangeRates = GetExchangeRatesUseCase(exchangeRateRepository),
         getNotificationSettings = GetNotificationSettingsUseCase(settingsRepository),
         setReminder = SetReminderUseCase(settingsRepository, reminderScheduler),
-        setBudgetAlertEnabled = SetBudgetAlertEnabledUseCase(settingsRepository)
+        setBudgetAlertEnabled = SetBudgetAlertEnabledUseCase(settingsRepository),
+        createBackup = CreateBackupUseCase(backupRepository),
+        saveBackupFile = SaveBackupFileUseCase(backupFiles),
+        readBackupFile = ReadBackupFileUseCase(backupFiles),
+        inspectBackup = InspectBackupUseCase(backupRepository),
+        restoreBackup = RestoreBackupUseCase(
+            backupRepository,
+            settingsRepository,
+            reminderScheduler
+        )
     )
+
+    // 백업 파일 만들기
+
+    private val backupFile = BackupFile("pocketjangbu-backup-2026-12-11.json", "{\"app\":1}")
+    private val driveUri = "content://com.google.android.apps.docs.storage/document/1"
+
+    @Test
+    fun createBackup_asksLocationThenSaves() = runTest {
+        backupRepository.backupFile = backupFile
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(SettingsIntent.CreateBackupClicked)
+            assertEquals(
+                SettingsSideEffect.PickBackupSaveLocation(backupFile.fileName),
+                awaitItem()
+            )
+
+            viewModel.onIntent(SettingsIntent.BackupSaveLocationPicked(driveUri))
+            assertEquals(SettingsSideEffect.ShowMessage(R.string.backup_saved), awaitItem())
+        }
+        assertEquals(mapOf(driveUri to backupFile.content), backupFiles.files)
+        assertEquals(1, backupRepository.createCount)
+        assertFalse(viewModel.uiState.value.isBackupWorking)
+    }
+
+    @Test
+    fun createBackup_locationCancelled_doesNothing() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(SettingsIntent.CreateBackupClicked)
+            awaitItem()
+
+            viewModel.onIntent(SettingsIntent.BackupSaveLocationPicked(null))
+            expectNoEvents()
+        }
+        assertTrue(backupFiles.files.isEmpty())
+    }
+
+    @Test
+    fun createBackup_writeFailure_showsMessage() = runTest {
+        backupFiles.writeFailure = IOException("disk")
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(SettingsIntent.CreateBackupClicked)
+            awaitItem()
+
+            viewModel.onIntent(SettingsIntent.BackupSaveLocationPicked(driveUri))
+            assertEquals(SettingsSideEffect.ShowMessage(R.string.backup_save_failed), awaitItem())
+        }
+        assertFalse(viewModel.uiState.value.isBackupWorking)
+    }
+
+    @Test
+    fun saveLocationPicked_afterProcessRecreated_createsBackupAgain() = runTest {
+        // 위치를 고르는 동안 프로세스가 종료돼 새 ViewModel이 결과를 받았다
+        backupRepository.backupFile = backupFile
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(SettingsIntent.BackupSaveLocationPicked(driveUri))
+            assertEquals(SettingsSideEffect.ShowMessage(R.string.backup_saved), awaitItem())
+        }
+        assertEquals(mapOf(driveUri to backupFile.content), backupFiles.files)
+    }
+
+    // 백업에서 복원
+
+    private val summary = BackupSummary(Instant.parse("2026-12-10T12:00:00Z"), 120, 11)
+
+    /** 검증을 통과하는 백업 파일을 고른 상태까지 진행한다 */
+    private fun viewModelWithPickedBackup(): SettingsViewModel {
+        backupFiles.files[driveUri] = "backup-content"
+        backupRepository.inspectResult = InspectBackupResult.Valid(summary)
+        return viewModel().apply { onIntent(SettingsIntent.BackupFilePicked(driveUri)) }
+    }
+
+    @Test
+    fun restoreClicked_opensFilePicker() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(SettingsIntent.RestoreBackupClicked)
+            assertEquals(SettingsSideEffect.PickBackupFile, awaitItem())
+
+            // 파일을 고르지 않고 닫으면 아무 일도 없다
+            viewModel.onIntent(SettingsIntent.BackupFilePicked(null))
+            expectNoEvents()
+        }
+        assertTrue(backupFiles.readUris.isEmpty())
+    }
+
+    @Test
+    fun pickedFile_cannotRead_showsNotBackupFile() = runTest {
+        listOf(ReadBackupFileResult.TooLarge, ReadBackupFileResult.Unreadable).forEach { read ->
+            backupFiles.readResult = read
+            val viewModel = viewModel()
+
+            viewModel.sideEffect.test {
+                viewModel.onIntent(SettingsIntent.BackupFilePicked(driveUri))
+                assertEquals(
+                    SettingsSideEffect.ShowMessage(R.string.backup_not_backup_file),
+                    awaitItem()
+                )
+            }
+            assertNull(viewModel.uiState.value.restoreConfirm)
+        }
+        assertTrue(backupRepository.inspectedContents.isEmpty())
+    }
+
+    @Test
+    fun pickedFile_invalid_showsReasonWithoutConfirm() = runTest {
+        backupFiles.files[driveUri] = "backup-content"
+        mapOf(
+            InspectBackupResult.NotBackupFile to R.string.backup_not_backup_file,
+            InspectBackupResult.NewerFormat to R.string.backup_newer_format,
+            InspectBackupResult.InvalidData to R.string.backup_invalid
+        ).forEach { (inspected, message) ->
+            backupRepository.inspectResult = inspected
+            val viewModel = viewModel()
+
+            viewModel.sideEffect.test {
+                viewModel.onIntent(SettingsIntent.BackupFilePicked(driveUri))
+                assertEquals(SettingsSideEffect.ShowMessage(message), awaitItem())
+            }
+            assertNull(viewModel.uiState.value.restoreConfirm)
+        }
+        assertTrue(backupRepository.restoredContents.isEmpty())
+    }
+
+    @Test
+    fun pickedFile_valid_showsConfirm() {
+        val viewModel = viewModelWithPickedBackup()
+
+        assertEquals(summary, viewModel.uiState.value.restoreConfirm)
+        assertFalse(viewModel.uiState.value.isBackupWorking)
+        assertTrue(backupRepository.restoredContents.isEmpty())
+    }
+
+    @Test
+    fun restoreConfirmed_restoresReadContentWithoutReadingAgain() = runTest {
+        backupRepository.restoreResult = RestoreBackupResult.Restored(120, 11)
+        val viewModel = viewModelWithPickedBackup()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(SettingsIntent.RestoreConfirmed)
+            assertEquals(SettingsSideEffect.ShowRestored(120), awaitItem())
+        }
+        assertEquals(listOf("backup-content"), backupRepository.restoredContents)
+        // 확인 때 파일을 다시 읽지 않는다
+        assertEquals(listOf(driveUri), backupFiles.readUris)
+        assertNull(viewModel.uiState.value.restoreConfirm)
+        assertFalse(viewModel.uiState.value.isBackupWorking)
+    }
+
+    @Test
+    fun restoreConfirmed_failure_showsMessage() = runTest {
+        backupRepository.restoreResult = RestoreBackupResult.Failed
+        val viewModel = viewModelWithPickedBackup()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(SettingsIntent.RestoreConfirmed)
+            assertEquals(
+                SettingsSideEffect.ShowMessage(R.string.backup_restore_failed),
+                awaitItem()
+            )
+        }
+        assertNull(viewModel.uiState.value.restoreConfirm)
+    }
+
+    @Test
+    fun restoreCancelled_closesWithoutRestoring() {
+        val viewModel = viewModelWithPickedBackup()
+
+        viewModel.onIntent(SettingsIntent.RestoreCancelled)
+        viewModel.onIntent(SettingsIntent.RestoreConfirmed)
+
+        assertNull(viewModel.uiState.value.restoreConfirm)
+        assertTrue(backupRepository.restoredContents.isEmpty())
+    }
+
+    @Test
+    fun whileRestoring_secondConfirmAndCancelAreIgnored() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        backupRepository.restoreGate = gate
+        val viewModel = viewModelWithPickedBackup()
+
+        viewModel.onIntent(SettingsIntent.RestoreConfirmed)
+        // 복원 중: 대화상자는 그대로 두고 버튼은 막혀 있다
+        assertTrue(viewModel.uiState.value.isBackupWorking)
+        viewModel.onIntent(SettingsIntent.RestoreConfirmed)
+        viewModel.onIntent(SettingsIntent.RestoreCancelled)
+        viewModel.onIntent(SettingsIntent.CreateBackupClicked)
+        assertEquals(summary, viewModel.uiState.value.restoreConfirm)
+
+        gate.complete(Unit)
+
+        assertEquals(listOf("backup-content"), backupRepository.restoredContents)
+        assertEquals(0, backupRepository.createCount)
+        assertNull(viewModel.uiState.value.restoreConfirm)
+        assertFalse(viewModel.uiState.value.isBackupWorking)
+    }
+
+    @Test
+    fun restored_withReminderOn_reschedules() = runTest {
+        // 복원이 기록 알림을 켠 설정을 썼다
+        settingsRepository.notificationSettings.value =
+            NotificationSettings(reminderEnabled = true, reminderTime = LocalTime.of(22, 0))
+        val viewModel = viewModelWithPickedBackup()
+
+        viewModel.onIntent(SettingsIntent.RestoreConfirmed)
+
+        assertEquals(LocalTime.of(22, 0), reminderScheduler.scheduledTime)
+    }
 }

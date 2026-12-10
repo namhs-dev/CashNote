@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -72,6 +73,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.namhs.cashnote.BuildConfig
 import com.namhs.cashnote.R
+import com.namhs.cashnote.domain.model.BackupSummary
 import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.model.NotificationSettings
 import com.namhs.cashnote.domain.model.ThemeMode
@@ -80,6 +82,7 @@ import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlinx.coroutines.launch
@@ -111,6 +114,14 @@ fun SettingsRoute(
             SettingsIntent.NotificationPermissionResult(target, granted, canAskAgain)
         )
     }
+
+    // 백업 파일 저장 위치와 복원할 파일을 시스템 파일 선택창(기기, 구글 드라이브 등)으로 고른다 (#124)
+    val saveLocationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(BACKUP_MIME_TYPE)
+    ) { uri -> viewModel.onIntent(SettingsIntent.BackupSaveLocationPicked(uri?.toString())) }
+    val backupFileLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> viewModel.onIntent(SettingsIntent.BackupFilePicked(uri?.toString())) }
 
     // 설정 앱에서 알림을 바꾸고 돌아올 수 있으므로 화면이 보일 때마다 다시 확인한다
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -193,6 +204,32 @@ fun SettingsRoute(
                 is SettingsSideEffect.ShowMessage -> launch {
                     snackbarHostState.showSnackbar(resources.getString(effect.messageRes))
                 }
+
+                is SettingsSideEffect.PickBackupSaveLocation ->
+                    if (!launchSafely { saveLocationLauncher.launch(effect.fileName) }) {
+                        launch {
+                            snackbarHostState.showSnackbar(
+                                resources.getString(R.string.backup_save_failed)
+                            )
+                        }
+                    }
+
+                // 구글 드라이브 등은 JSON을 다른 형식으로 알리기도 해서 형식을 거르지 않는다.
+                // 잘못 고른 파일은 검증에서 걸러 안내한다
+                SettingsSideEffect.PickBackupFile ->
+                    if (!launchSafely { backupFileLauncher.launch(arrayOf("*/*")) }) {
+                        launch {
+                            snackbarHostState.showSnackbar(
+                                resources.getString(R.string.backup_restore_failed)
+                            )
+                        }
+                    }
+
+                is SettingsSideEffect.ShowRestored -> launch {
+                    snackbarHostState.showSnackbar(
+                        resources.getString(R.string.backup_restored, effect.transactionCount)
+                    )
+                }
             }
         }
     }
@@ -268,7 +305,18 @@ private fun copyToClipboard(context: Context, label: String, text: String) {
     clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
 }
 
+/** 시스템 파일 선택창을 연다. 열 수 있는 앱이 없으면(일부 기기에서 문서 UI를 끈 경우) false */
+private inline fun launchSafely(launch: () -> Unit): Boolean = try {
+    launch()
+    true
+} catch (e: ActivityNotFoundException) {
+    false
+}
+
 private const val POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
+
+/** 백업 파일 형식. 저장 위치 선택창이 파일 이름 확장자를 .json으로 맞춘다 */
+private const val BACKUP_MIME_TYPE = "application/json"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -314,6 +362,9 @@ fun SettingsScreen(
                 onIntent = onIntent,
                 onTimeClick = { showTimeDialog = true }
             )
+            SettingsSection(title = stringResource(R.string.settings_section_data)) {
+                DataItems(isWorking = state.isBackupWorking, onIntent = onIntent)
+            }
             SettingsSection(title = stringResource(R.string.settings_section_help)) {
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.settings_replay_onboarding)) },
@@ -373,6 +424,14 @@ fun SettingsScreen(
                     Text(stringResource(R.string.action_cancel))
                 }
             }
+        )
+    }
+
+    state.restoreConfirm?.let { summary ->
+        RestoreConfirmDialog(
+            summary = summary,
+            isWorking = state.isBackupWorking,
+            onIntent = onIntent
         )
     }
 
@@ -450,6 +509,96 @@ private fun GeneralItems(
             )
         },
         modifier = Modifier.clickable(onClick = onThemeClick)
+    )
+}
+
+/**
+ * 데이터 묶음: 백업 파일 만들기, 백업에서 복원 (#124).
+ *
+ * 만들기·읽기·복원 중에는 두 항목을 누를 수 없게 하고 아래에 진행 막대를 보여 준다.
+ */
+@Composable
+private fun DataItems(isWorking: Boolean, onIntent: (SettingsIntent) -> Unit) {
+    // 누를 수 없는 동안은 비활성 항목처럼 흐리게 보인다
+    val itemModifier = Modifier.alpha(if (isWorking) DISABLED_ALPHA else 1f)
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.settings_backup_create)) },
+        supportingContent = { Text(stringResource(R.string.settings_backup_create_description)) },
+        modifier = Modifier
+            .clickable(enabled = !isWorking) { onIntent(SettingsIntent.CreateBackupClicked) }
+            .then(itemModifier)
+    )
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.settings_backup_restore)) },
+        supportingContent = { Text(stringResource(R.string.settings_backup_restore_description)) },
+        modifier = Modifier
+            .clickable(enabled = !isWorking) { onIntent(SettingsIntent.RestoreBackupClicked) }
+            .then(itemModifier)
+    )
+    if (isWorking) {
+        LinearProgressIndicator(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+        )
+    }
+}
+
+/**
+ * 백업으로 바꾸기 전에 묻는 대화상자. 카테고리 삭제 확인처럼 위험한 동작 버튼은 오류 색으로 쓴다.
+ *
+ * 복원 중에는 두 버튼을 막고 바깥을 눌러도 닫히지 않는다(두 번 눌러 복원이 두 번 도는 일 방지).
+ */
+@Composable
+private fun RestoreConfirmDialog(
+    summary: BackupSummary,
+    isWorking: Boolean,
+    onIntent: (SettingsIntent) -> Unit
+) {
+    val message = summary.createdAt?.let { createdAt ->
+        // 백업을 만든 날짜는 이 기기의 시간대와 언어 형식으로 보여 준다
+        val date = createdAt.atZone(ZoneId.systemDefault()).toLocalDate()
+            .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG))
+        stringResource(R.string.backup_restore_confirm_message, date, summary.transactionCount)
+    } ?: stringResource(R.string.backup_restore_confirm_message_no_date, summary.transactionCount)
+
+    AlertDialog(
+        onDismissRequest = { if (!isWorking) onIntent(SettingsIntent.RestoreCancelled) },
+        title = { Text(stringResource(R.string.backup_restore_confirm_title)) },
+        text = {
+            Column {
+                Text(message)
+                if (isWorking) {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 16.dp)
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onIntent(SettingsIntent.RestoreConfirmed) },
+                enabled = !isWorking
+            ) {
+                Text(
+                    text = stringResource(R.string.backup_restore_action),
+                    // 글자색을 직접 주면 비활성 색이 적용되지 않으므로 같은 오류 색을 흐리게 쓴다
+                    color = MaterialTheme.colorScheme.error.copy(
+                        alpha = if (isWorking) DISABLED_ALPHA else 1f
+                    )
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = { onIntent(SettingsIntent.RestoreCancelled) },
+                enabled = !isWorking
+            ) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
     )
 }
 
@@ -715,6 +864,31 @@ private fun SettingsScreenPreview() {
                 ),
                 appVersion = "1.0"
             ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview(name = "복원 확인 다이얼로그", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Preview(name = "복원 확인 다이얼로그 · 다크", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun RestoreConfirmDialogPreview() {
+    CashNoteTheme {
+        RestoreConfirmDialog(
+            summary = BackupSummary(Instant.parse("2026-12-10T12:00:00Z"), 120, 11),
+            isWorking = false,
+            onIntent = {}
+        )
+    }
+}
+
+@Preview(name = "복원 확인 다이얼로그 · 복원 중", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Composable
+private fun RestoreConfirmDialogWorkingPreview() {
+    CashNoteTheme {
+        RestoreConfirmDialog(
+            summary = BackupSummary(null, 120, 11),
+            isWorking = true,
             onIntent = {}
         )
     }
