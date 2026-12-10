@@ -38,9 +38,9 @@ class ExchangeRateSyncWorker @AssistedInject constructor(
         /**
          * 동기화 실패 시 재시도 여부를 정한다.
          *
-         * 연결 끊김·서버 오류(5xx)처럼 잠시 뒤 풀릴 수 있는 오류만 재시도한다.
-         * 인증키 없음·일일 한도 초과([com.namhs.cashnote.data.remote.ExchangeRateApiException])나
-         * 응답 형식 오류는 재시도해도 같으므로 바로 실패로 끝낸다.
+         * 연결 끊김·타임아웃(IOException)과 서버 오류(5xx)처럼 잠시 뒤 풀릴 수 있는 오류만 재시도한다.
+         * 파일 없음(404 등 4xx), JSON 형식 오류(SerializationException), 날짜 형식 오류(DateTimeParseException)는
+         * 재시도해도 같으므로 바로 실패로 끝낸다. 다음 날 실행에서 다시 받는다.
          *
          * @param runAttemptCount 이번 실행 전까지 시도한 횟수 (첫 실행은 0)
          */

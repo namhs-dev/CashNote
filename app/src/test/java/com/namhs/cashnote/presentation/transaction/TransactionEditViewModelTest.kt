@@ -496,6 +496,26 @@ class TransactionEditViewModelTest {
     }
 
     @Test
+    fun saveClicked_newTransaction_savesBankTransfer() = runTest {
+        val viewModel = viewModel()
+        viewModel.onIntent(TransactionEditIntent.AmountChanged("3000000"))
+        viewModel.onIntent(TransactionEditIntent.CategorySelected(food.id))
+        viewModel.onIntent(
+            TransactionEditIntent.PaymentMethodSelected(PaymentMethod.BANK_TRANSFER)
+        )
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(TransactionEditIntent.SaveClicked)
+
+            assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
+        }
+        assertEquals(
+            PaymentMethod.BANK_TRANSFER,
+            transactionRepository.added.single().paymentMethod
+        )
+    }
+
+    @Test
     fun saveClicked_editMode_updatesPaymentMethod() = runTest {
         val viewModel = viewModel(transactionId = existing.id)
         viewModel.onIntent(TransactionEditIntent.PaymentMethodSelected(PaymentMethod.CASH))

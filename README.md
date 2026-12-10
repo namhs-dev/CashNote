@@ -26,12 +26,15 @@
 
 ## 주요 기능
 
-- **내역 기록**: 금액, 카테고리, 결제수단(현금·카드·기타), 날짜, 메모. 월 수입·지출 합계, 밀어서 삭제와 실행 취소
+- **내역 기록**: 금액, 카테고리, 결제수단(현금·카드·계좌이체·기타), 날짜, 메모. 월 수입·지출 합계, 밀어서 삭제와 실행 취소
 - **외화 지출 자동 환산**: 통화와 외화 금액을 입력하면 저장 시점 환율로 원화 환산, 원금액·적용 환율을 함께 보관
-- **환율 동기화**: WorkManager로 하루 한 번 갱신, 오프라인이면 마지막 환율과 갱신 시각 표시
+- **환율 동기화**: WorkManager로 하루 한 번 갱신, 오프라인이면 마지막 환율과 갱신 시각 표시, 설정에서 환율 출처(한국수출입은행) 표시
 - **통계**: 카테고리별 지출 도넛 차트와 비율
 - **예산과 알림**: 월 예산 80%·초과 알림, 매일 기록 리마인더
-- **카테고리 관리**, **CSV 내보내기**, **다크 모드**, **오픈소스 라이선스 화면**
+- **빠른 기록**: 앱 아이콘 바로가기, 빠른 설정 타일, 기록 알림의 "바로 기록" 버튼으로 입력 화면 바로 열기
+- **첫 실행 안내**: 주요 기능을 소개하는 온보딩, 설정에서 다시 보기
+- **앱 업데이트 안내**: Play 인앱 업데이트로 새 버전 권장, 지원이 끝난 버전은 업데이트 후 사용
+- **카테고리 관리**, **CSV 내보내기**, **화면 테마**(라이트·다크·시스템 설정), **오픈소스 라이선스 화면**
 - 회원가입·광고 없음. 가계부 데이터는 앱 자체 서버로 보내지 않음 (Android 자동 백업은 아래 참고)
 
 ## 기술 스택
@@ -46,9 +49,10 @@
 | 비동기 | Coroutines, Flow |
 | 백그라운드 | WorkManager |
 | 모니터링 | Firebase Crashlytics |
+| 앱 업데이트 | Play In-App Updates (app-update-ktx) |
 | 라이선스 고지 | AboutLibraries |
 | 테스트 | JUnit, kotlinx-coroutines-test, Turbine, Room 계측 테스트, Robolectric, Roborazzi |
-| 품질·CI | ktlint, GitHub Actions (ktlint·빌드·단위 테스트, PR 제목 규칙 검사) |
+| 품질·CI | ktlint, GitHub Actions (ktlint·빌드·단위 테스트, PR 제목 규칙 검사, 환율 JSON·문서 GitHub Pages 배포) |
 
 minSdk 26 · targetSdk 37
 
@@ -68,7 +72,7 @@ flowchart LR
     subgraph data
         RepoImpl["Repository 구현"]
         Room[(Room)]
-        API["환율 API"]
+        API["환율 JSON (GitHub Pages)"]
         Worker["WorkManager"]
     end
     ViewModel --> UseCase --> RepoIF
@@ -111,14 +115,21 @@ com.namhs.cashnote
 **edge-to-edge와 키보드**
 `enableEdgeToEdge()` 환경에서는 `adjustResize`가 화면 크기를 줄이지 않아, 입력 화면에 `imePadding()`을 적용해 메모 입력창이 키보드에 가려지지 않게 했습니다.
 
+**환율 API 키를 앱에서 빼고 GitHub Pages로 제공**
+1.0은 앱이 한국수출입은행 API를 직접 호출해 인증키가 APK에 들어 있었습니다. 1.1부터는 GitHub Actions가 Secret에 둔 키로 하루 두 번 환율을 받아 GitHub Pages에 `exchange-rates.json`으로 올리고, 앱은 이 파일만 읽습니다. 그래서 키가 APK에 들어가지 않고, API 호출은 사용자 수와 관계없이 하루 몇 번으로 고정됩니다. 받은 파일의 날짜가 저장된 환율보다 오래되면 덮어쓰지 않으므로, 예약 실행이 멈춰도 환율이 과거로 돌아가지 않습니다.
+
+**GitHub 예약 실행이 돌지 않을 때**
+워크플로의 `schedule`(cron)이 며칠 동안 한 번도 실행되지 않았습니다. 그래서 예약 전용 워크플로를 따로 두고, 외부 예약 서비스(cron-job.org)가 매일 12:50, 15:50에 이 워크플로를 `workflow_dispatch`로 호출하게 했습니다. GitHub 예약(12:41, 15:41)은 보조로 남겨 두었습니다. 호출에 쓰는 토큰은 이 저장소의 Actions 권한만 갖고 1년 뒤 만료됩니다. 환율 받기가 실패하면 배포 전에 멈추므로 이전 환율이 그대로 남습니다.
+
+**강제 업데이트 기준은 GitHub Pages의 `app-version.json`**
+앱을 시작할 때 `minVersionCode`·`latestVersionCode`만 담은 파일을 받아, 지원이 끝난 버전이면 닫을 수 없는 즉시 업데이트를, 최신이 아니면 닫을 수 있는 유연 업데이트를 Play 인앱 업데이트로 띄웁니다. Firebase Remote Config 대신 정적 파일을 써서 새 SDK와 수집 데이터가 늘지 않았습니다. 타임아웃은 3초로 짧게 두고, 실패하거나 오프라인이면 앱을 그대로 실행합니다.
+
 ## 빌드 방법
 
-1. [한국수출입은행 Open API](https://www.koreaexim.go.kr)에서 환율 API 인증키를 발급받아 `local.properties`에 추가합니다.
-   ```properties
-   EXCHANGE_RATE_API_KEY=발급받은키
-   ```
-2. Firebase 콘솔에서 받은 `google-services.json`을 `app/`에 둡니다. (저장소에는 포함하지 않습니다.)
-3. 빌드와 테스트
+환율은 GitHub Actions가 하루 두 번 한국수출입은행에서 받아 GitHub Pages(`exchange-rates.json`)로 제공하므로, 앱을 빌드할 때 API 인증키는 필요 없습니다.
+
+1. Firebase 콘솔에서 받은 `google-services.json`을 `app/`에 둡니다. (저장소에는 포함하지 않습니다.)
+2. 빌드와 테스트
    ```bash
    ./gradlew assembleDebug
    ./gradlew testDebugUnitTest

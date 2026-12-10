@@ -85,4 +85,6 @@ class FakeTransactionRepository(initial: List<Transaction> = emptyList()) : Tran
 
     override suspend fun countByCategory(categoryId: Long): Int =
         transactions.value.count { it.categoryId == categoryId }
+
+    override suspend fun hasAny(): Boolean = transactions.value.isNotEmpty()
 }

@@ -67,7 +67,9 @@ import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.TransactionType
+import com.namhs.cashnote.presentation.component.buttonLabelRes
 import com.namhs.cashnote.presentation.component.labelRes
+import com.namhs.cashnote.presentation.component.withNoBreakSpaces
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.math.BigDecimal
 import java.text.NumberFormat
@@ -185,6 +187,7 @@ private fun TransactionEditForm(
         )
 
         PaymentMethodSelector(
+            type = state.type,
             selected = state.paymentMethod,
             onSelect = { onIntent(TransactionEditIntent.PaymentMethodSelected(it)) }
         )
@@ -368,7 +371,10 @@ private fun AmountSupportingText(state: TransactionEditUiState, modifier: Modifi
 
 /**
  * "≈ 18,131원 · 1 USD = 1,450.5원 · 2026. 11. 13. 기준" 형식의 안내 문구.
- * 최신 환율이면 다음 줄에 "2026. 11. 16. 오후 2:30 갱신"처럼 받아 저장한 시각을 붙인다.
+ *
+ * 다음 줄에는 환율 출처를 붙인다. 첫 줄은 이미 길어 작은 화면에서 어색하게 꺾이므로 둘째 줄에 둔다.
+ * 최신 환율이면 "2026. 11. 16. 오후 2:30 갱신 · 출처: 한국수출입은행"처럼 받아 저장한 시각과 함께,
+ * 저장 당시 환율이면 "출처: 한국수출입은행"만 둔다.
  */
 @Composable
 private fun conversionText(
@@ -379,12 +385,18 @@ private fun conversionText(
     convertedKrw: Long?
 ): String {
     val conversionLine = conversionLine(code, rate, rateDate, convertedKrw)
-    if (rateUpdatedAt == null) return conversionLine
+    val sourceText = stringResource(
+        R.string.transaction_rate_source,
+        stringResource(R.string.rate_source_name)
+    )
+    if (rateUpdatedAt == null) return "$conversionLine\n$sourceText"
     val updatedAtText = remember(rateUpdatedAt) {
         rateUpdatedAt.atZone(ZoneId.systemDefault())
             .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
+            .withNoBreakSpaces()
     }
-    val updatedAtLine = stringResource(R.string.transaction_rate_updated_at, updatedAtText)
+    val updatedAtLine =
+        stringResource(R.string.transaction_rate_updated_at, updatedAtText, sourceText)
     return "$conversionLine\n$updatedAtLine"
 }
 
@@ -399,7 +411,9 @@ private fun conversionLine(
     val rateLine = if (rateDate == null) {
         stringResource(R.string.transaction_rate_saved, code, rateText)
     } else {
+        // 큰 글꼴에서 날짜 중간("2026. 12." / "4.")에서 줄이 바뀌지 않게 한 덩어리로 만든다
         val dateText = rateDate.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+            .withNoBreakSpaces()
         stringResource(R.string.transaction_rate_latest, code, rateText, dateText)
     }
     if (convertedKrw == null) return rateLine
@@ -433,11 +447,23 @@ private fun TypeSelector(selected: TransactionType, onSelect: (TransactionType) 
     }
 }
 
-/** 카드·현금·기타. 자주 쓰는 순서로 카드를 앞에 둔다 */
+/**
+ * 카드·계좌이체·현금·기타. 자주 쓰는 순서로 카드를 앞에 둔다.
+ * 화면에 보이는 라벨은 없고, 스크린리더는 지출이면 "결제수단", 수입이면 "입금 방법"으로 읽는다
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PaymentMethodSelector(selected: PaymentMethod, onSelect: (PaymentMethod) -> Unit) {
-    val label = stringResource(R.string.transaction_payment_method_label)
+private fun PaymentMethodSelector(
+    type: TransactionType,
+    selected: PaymentMethod,
+    onSelect: (PaymentMethod) -> Unit
+) {
+    val label = stringResource(
+        when (type) {
+            TransactionType.EXPENSE -> R.string.transaction_payment_method_label
+            TransactionType.INCOME -> R.string.transaction_payment_method_label_income
+        }
+    )
     SingleChoiceSegmentedButtonRow(
         modifier = Modifier
             .fillMaxWidth()
@@ -452,14 +478,19 @@ private fun PaymentMethodSelector(selected: PaymentMethod, onSelect: (PaymentMet
                     count = PAYMENT_METHOD_OPTIONS.size
                 )
             ) {
-                Text(stringResource(method.labelRes()))
+                // 버튼 4개가 한 줄에 들어가도록 짧은 이름을 쓰고, 스크린리더는 전체 이름으로 읽는다
+                val fullLabel = stringResource(method.labelRes())
+                Text(
+                    text = stringResource(method.buttonLabelRes()),
+                    modifier = Modifier.semantics { contentDescription = fullLabel }
+                )
             }
         }
     }
 }
 
 private val PAYMENT_METHOD_OPTIONS =
-    listOf(PaymentMethod.CARD, PaymentMethod.CASH, PaymentMethod.OTHER)
+    listOf(PaymentMethod.CARD, PaymentMethod.BANK_TRANSFER, PaymentMethod.CASH, PaymentMethod.OTHER)
 
 @Composable
 private fun CategorySelector(
@@ -609,6 +640,26 @@ private fun TransactionEditScreenForeignPreview() {
                 selectedCategoryId = 1,
                 date = LocalDate.of(2026, 11, 13),
                 memo = "커피"
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+// 기존 외화 거래 수정: 기준일·갱신 시각 대신 출처만 둘째 줄에 둔다
+@Preview(name = "저장 당시 환율", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Composable
+private fun TransactionEditScreenSavedRatePreview() {
+    CashNoteTheme {
+        TransactionEditScreen(
+            state = TransactionEditUiState(
+                amountInput = "12.5",
+                currencyCode = "USD",
+                exchangeRates = listOf(previewUsd),
+                appliedRate = previewUsd.ratePerUnit,
+                categories = previewCategories,
+                selectedCategoryId = 1,
+                date = LocalDate.of(2026, 11, 13)
             ),
             onIntent = {}
         )

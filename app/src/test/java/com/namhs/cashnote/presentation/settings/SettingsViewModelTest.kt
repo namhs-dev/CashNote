@@ -5,12 +5,15 @@ import com.namhs.cashnote.BuildConfig
 import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.model.NotificationSettings
+import com.namhs.cashnote.domain.model.ThemeMode
 import com.namhs.cashnote.domain.usecase.GetDefaultCurrencyUseCase
 import com.namhs.cashnote.domain.usecase.GetExchangeRatesUseCase
 import com.namhs.cashnote.domain.usecase.GetNotificationSettingsUseCase
+import com.namhs.cashnote.domain.usecase.GetThemeModeUseCase
 import com.namhs.cashnote.domain.usecase.SetBudgetAlertEnabledUseCase
 import com.namhs.cashnote.domain.usecase.SetDefaultCurrencyUseCase
 import com.namhs.cashnote.domain.usecase.SetReminderUseCase
+import com.namhs.cashnote.domain.usecase.SetThemeModeUseCase
 import com.namhs.cashnote.testing.FakeExchangeRateRepository
 import com.namhs.cashnote.testing.FakeReminderScheduler
 import com.namhs.cashnote.testing.FakeSettingsRepository
@@ -87,6 +90,30 @@ class SettingsViewModelTest {
         assertNull(viewModel.uiState.value.defaultCurrency)
     }
 
+    // 화면 테마
+
+    @Test
+    fun init_themeModeIsSystem() {
+        assertEquals(ThemeMode.SYSTEM, viewModel().uiState.value.themeMode)
+    }
+
+    @Test
+    fun init_loadsSavedThemeMode() {
+        settingsRepository.themeMode.value = ThemeMode.DARK
+
+        assertEquals(ThemeMode.DARK, viewModel().uiState.value.themeMode)
+    }
+
+    @Test
+    fun themeModeSelected_savesAndUpdatesState() {
+        val viewModel = viewModel()
+
+        viewModel.onIntent(SettingsIntent.ThemeModeSelected(ThemeMode.LIGHT))
+
+        assertEquals(ThemeMode.LIGHT, settingsRepository.themeMode.value)
+        assertEquals(ThemeMode.LIGHT, viewModel.uiState.value.themeMode)
+    }
+
     @Test
     fun categoryManageClicked_navigatesToCategoryManage() = runTest {
         val viewModel = viewModel()
@@ -158,6 +185,17 @@ class SettingsViewModelTest {
             viewModel.onIntent(SettingsIntent.OssLicensesClicked)
 
             assertEquals(SettingsSideEffect.NavigateToOssLicenses, awaitItem())
+        }
+    }
+
+    @Test
+    fun replayOnboardingClicked_navigatesToOnboarding() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(SettingsIntent.ReplayOnboardingClicked)
+
+            assertEquals(SettingsSideEffect.NavigateToOnboarding, awaitItem())
         }
     }
 
@@ -376,6 +414,8 @@ class SettingsViewModelTest {
     private fun viewModel() = SettingsViewModel(
         getDefaultCurrency = GetDefaultCurrencyUseCase(settingsRepository),
         setDefaultCurrency = SetDefaultCurrencyUseCase(settingsRepository),
+        getThemeMode = GetThemeModeUseCase(settingsRepository),
+        setThemeMode = SetThemeModeUseCase(settingsRepository),
         getExchangeRates = GetExchangeRatesUseCase(exchangeRateRepository),
         getNotificationSettings = GetNotificationSettingsUseCase(settingsRepository),
         setReminder = SetReminderUseCase(settingsRepository, reminderScheduler),

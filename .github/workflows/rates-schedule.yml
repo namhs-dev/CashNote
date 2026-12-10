@@ -1,0 +1,30 @@
+name: Rates Schedule
+
+# 환율 JSON을 새로 받는 예약 실행. pages.yml을 workflow_dispatch로 호출한다 (#141)
+# pages.yml에 둔 schedule이 GitHub에 등록되지 않아(실행 기록 0건) 새 이름의 파일로 예약을 다시 등록한다.
+# GITHUB_TOKEN으로 만든 이벤트는 보통 다른 워크플로를 실행하지 않지만 workflow_dispatch는 예외라 호출할 수 있다.
+# 호출된 pages.yml은 event가 workflow_dispatch라 수동 실행과 똑같이 API에서 새 환율을 받아 배포한다
+on:
+  # 환율은 영업일 오전 11시쯤 발표된다. 한국 시간 12:41, 15:41 (timezone 키로 한국 시간을 그대로 적는다).
+  # 정각과 기존 :23을 피한다. 주말에는 직전 영업일 환율이 다시 올라간다
+  schedule:
+    - cron: '41 12 * * *'
+      timezone: 'Asia/Seoul'
+    - cron: '41 15 * * *'
+      timezone: 'Asia/Seoul'
+  # 이 연결이 동작하는지 수동으로 확인할 때 쓴다
+  workflow_dispatch:
+
+# pages.yml 실행 요청에 필요한 권한만 준다
+permissions:
+  actions: write
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      # 배포 순서는 pages.yml의 concurrency(pages 그룹)가 맡으므로 여기서는 따로 두지 않는다
+      - name: Pages 워크플로 실행
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref dev

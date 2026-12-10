@@ -2,6 +2,7 @@ package com.namhs.cashnote.testing
 
 import com.namhs.cashnote.domain.model.BudgetLevel
 import com.namhs.cashnote.domain.model.NotificationSettings
+import com.namhs.cashnote.domain.model.ThemeMode
 import com.namhs.cashnote.domain.repository.SettingsRepository
 import java.time.LocalTime
 import java.time.YearMonth
@@ -9,10 +10,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
-/** 설정을 메모리에 두는 가짜 Repository. 기본 통화는 원화(null), 알림은 기본값(모두 꺼짐)으로 시작한다 */
+/**
+ * 설정을 메모리에 두는 가짜 Repository.
+ * 기본 통화는 원화(null), 테마는 SYSTEM, 알림은 기본값(모두 꺼짐)으로 시작한다
+ */
 class FakeSettingsRepository(initialDefaultCurrency: String? = null) : SettingsRepository {
     val defaultCurrency = MutableStateFlow(initialDefaultCurrency)
     val notificationSettings = MutableStateFlow(NotificationSettings())
+    val themeMode = MutableStateFlow(ThemeMode.SYSTEM)
 
     /** 마지막으로 기록한 예산 알림 (월, 단계) */
     var budgetAlerted: Pair<YearMonth, BudgetLevel>? = null
@@ -21,6 +26,21 @@ class FakeSettingsRepository(initialDefaultCurrency: String? = null) : SettingsR
 
     override suspend fun setDefaultCurrency(currencyCode: String?) {
         defaultCurrency.value = currencyCode
+    }
+
+    override fun observeThemeMode(): Flow<ThemeMode> = themeMode
+
+    override suspend fun setThemeMode(mode: ThemeMode) {
+        themeMode.value = mode
+    }
+
+    /** 온보딩을 봤는지. null이면 저장한 적 없음(새 설치 또는 1.0에서 업데이트) */
+    var onboardingCompleted: Boolean? = null
+
+    override suspend fun getOnboardingCompleted(): Boolean? = onboardingCompleted
+
+    override suspend fun setOnboardingCompleted() {
+        onboardingCompleted = true
     }
 
     override fun observeNotificationSettings(): Flow<NotificationSettings> = notificationSettings

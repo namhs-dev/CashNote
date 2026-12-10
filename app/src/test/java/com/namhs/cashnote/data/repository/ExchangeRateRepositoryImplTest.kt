@@ -2,10 +2,10 @@ package com.namhs.cashnote.data.repository
 
 import com.namhs.cashnote.data.local.dao.ExchangeRateDao
 import com.namhs.cashnote.data.local.entity.ExchangeRateEntity
-import com.namhs.cashnote.data.remote.ExchangeRateApiException
 import com.namhs.cashnote.data.remote.ExchangeRateRemoteDataSource
-import com.namhs.cashnote.data.remote.api.ExchangeRateApi
+import com.namhs.cashnote.data.remote.api.ExchangeRatesApi
 import com.namhs.cashnote.data.remote.dto.ExchangeRateDto
+import com.namhs.cashnote.data.remote.dto.ExchangeRatesResponseDto
 import com.namhs.cashnote.domain.model.ExchangeRate
 import java.io.IOException
 import java.math.BigDecimal
@@ -23,61 +23,66 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 class ExchangeRateRepositoryImplTest {
-    // 한국 시간 2026-11-15(일) 12:00
-    private val now = Instant.parse("2026-11-15T03:00:00Z")
+    // 한국 시간 2026-12-08(화) 20:00
+    private val now = Instant.parse("2026-12-08T11:00:00Z")
     private val clock = Clock.fixed(now, ZoneId.of("Asia/Seoul"))
 
-    private val friday = LocalDate.of(2026, 11, 13)
-    private val oldUpdatedAt = Instant.parse("2026-11-12T03:00:00Z")
+    private val today = LocalDate.of(2026, 12, 8)
+    private val yesterday = today.minusDays(1)
+    private val oldUpdatedAt = Instant.parse("2026-12-07T03:00:00Z")
     private val cachedUsd =
-        ExchangeRateEntity("USD", "미국 달러", 1, BigDecimal("1440"), friday.minusDays(1), oldUpdatedAt)
+        ExchangeRateEntity("USD", "미국 달러", 1, BigDecimal("1440"), yesterday, oldUpdatedAt)
 
     private val dao = FakeExchangeRateDao(listOf(cachedUsd))
-    private val api = FakeExchangeRateApi()
-    private val repository = ExchangeRateRepositoryImpl(
-        dao,
-        ExchangeRateRemoteDataSource(api, authKey = "key"),
-        clock
-    )
+    private val api = FakeExchangeRatesApi()
+    private val repository =
+        ExchangeRateRepositoryImpl(dao, ExchangeRateRemoteDataSource(api), clock)
 
     private fun dto(unit: String, rate: String, name: String = unit) =
-        ExchangeRateDto(result = 1, currencyUnit = unit, currencyName = name, dealBaseRate = rate)
+        ExchangeRateDto(currencyUnit = unit, currencyName = name, dealBaseRate = rate)
 
     @Test
     fun observeExchangeRates_mapsEntitiesToDomain() = runBlocking {
         val expected =
-            ExchangeRate("USD", "미국 달러", 1, BigDecimal("1440"), friday.minusDays(1), oldUpdatedAt)
+            ExchangeRate("USD", "미국 달러", 1, BigDecimal("1440"), yesterday, oldUpdatedAt)
 
         assertEquals(listOf(expected), repository.observeExchangeRates().first())
     }
 
     @Test
-    fun refresh_replacesCacheWithLatestBusinessDay() = runBlocking {
-        // 일요일 기준 → 토요일 빈 응답 → 금요일 데이터
-        api.responses["20261113"] = listOf(dto("USD", "1,450.5"), dto("JPY(100)", "935.12"))
+    fun refresh_replacesCacheWithPublishedRates() = runBlocking {
+        api.response = ExchangeRatesResponseDto(
+            date = today.toString(),
+            rates = listOf(dto("USD", "1,450.5"), dto("JPY(100)", "935.12"))
+        )
 
         repository.refresh()
 
-        assertEquals(listOf("20261115", "20261114", "20261113"), api.requestedDates)
         val stored = repository.observeExchangeRates().first()
         assertEquals(listOf("USD", "JPY"), stored.map { it.currencyCode })
-        assertTrue(stored.all { it.rateDate == friday && it.updatedAt == now })
+        assertTrue(stored.all { it.rateDate == today && it.updatedAt == now })
         assertEquals(BigDecimal("1450.5"), stored[0].baseRate)
+        // "JPY(100)"은 100엔 기준 환율이다
         assertEquals(100, stored[1].unit)
+        assertEquals(BigDecimal("935.12"), stored[1].baseRate)
     }
 
     @Test
     fun refresh_skipsInvalidItems() = runBlocking {
-        api.responses["20261115"] = listOf(dto("USD", "1450.5"), dto("???", "1"), dto("EUR", "-"))
+        api.response = ExchangeRatesResponseDto(
+            date = today.toString(),
+            rates = listOf(dto("USD", "1450.5"), dto("???", "1"), dto("EUR", "-"))
+        )
 
         repository.refresh()
 
         assertEquals(listOf("USD"), dao.rates.value.map { it.currencyCode })
-        assertEquals(BigDecimal("1450.5"), dao.rates.value.single().dealBaseRate)
     }
 
     @Test
-    fun refresh_noDataWithinLookback_keepsCache() = runBlocking {
+    fun refresh_emptyRates_keepsCache() = runBlocking {
+        api.response = ExchangeRatesResponseDto(date = today.toString(), rates = emptyList())
+
         repository.refresh()
 
         assertEquals(listOf(cachedUsd), dao.rates.value)
@@ -86,7 +91,8 @@ class ExchangeRateRepositoryImplTest {
 
     @Test
     fun refresh_onlyInvalidItems_keepsCache() = runBlocking {
-        api.responses["20261115"] = listOf(dto("USD", "-"))
+        api.response =
+            ExchangeRatesResponseDto(date = today.toString(), rates = listOf(dto("USD", "-")))
 
         repository.refresh()
 
@@ -95,16 +101,44 @@ class ExchangeRateRepositoryImplTest {
     }
 
     @Test
-    fun refresh_apiError_throwsAndKeepsCache() = runBlocking {
-        api.responses["20261115"] = listOf(ExchangeRateDto(result = 4))
+    fun refresh_olderThanSaved_keepsCache() = runBlocking {
+        // 예약 실행이 실패해 Pages가 며칠 전 JSON에 머물러 있으면 저장된 환율이 과거로 돌아가지 않게 한다
+        api.response = ExchangeRatesResponseDto(
+            date = yesterday.minusDays(3).toString(),
+            rates = listOf(dto("USD", "1,400"))
+        )
 
-        try {
-            repository.refresh()
-            fail("예외가 발생해야 한다")
-        } catch (e: ExchangeRateApiException) {
-            assertEquals(4, e.resultCode)
-        }
+        repository.refresh()
+
         assertEquals(listOf(cachedUsd), dao.rates.value)
+        assertEquals(0, dao.replaceCount)
+    }
+
+    @Test
+    fun refresh_sameDateAsSaved_overwrites() = runBlocking {
+        // 같은 날짜면 갱신 시각을 새로 기록한다
+        api.response = ExchangeRatesResponseDto(
+            date = yesterday.toString(),
+            rates = listOf(dto("USD", "1,440"))
+        )
+
+        repository.refresh()
+
+        assertEquals(1, dao.replaceCount)
+        assertEquals(now, dao.rates.value.single().updatedAt)
+    }
+
+    @Test
+    fun refresh_emptyCache_savesAnyDate() = runBlocking {
+        dao.rates.value = emptyList()
+        api.response = ExchangeRatesResponseDto(
+            date = yesterday.minusDays(3).toString(),
+            rates = listOf(dto("USD", "1,400"))
+        )
+
+        repository.refresh()
+
+        assertEquals(listOf("USD"), dao.rates.value.map { it.currencyCode })
     }
 
     @Test
@@ -142,19 +176,13 @@ private class FakeExchangeRateDao(initial: List<ExchangeRateEntity>) : ExchangeR
     }
 }
 
-/** 날짜(yyyyMMdd)별 응답을 돌려주는 가짜 API. 없는 날짜는 빈 배열 */
-private class FakeExchangeRateApi : ExchangeRateApi {
-    val responses = mutableMapOf<String, List<ExchangeRateDto>>()
-    val requestedDates = mutableListOf<String?>()
+/** 정해 둔 응답을 돌려주는 가짜 Pages Api */
+private class FakeExchangeRatesApi : ExchangeRatesApi {
+    var response = ExchangeRatesResponseDto(date = "2026-12-08")
     var failure: Exception? = null
 
-    override suspend fun getExchangeRates(
-        authKey: String,
-        searchDate: String?,
-        dataType: String
-    ): List<ExchangeRateDto> {
+    override suspend fun getExchangeRates(): ExchangeRatesResponseDto {
         failure?.let { throw it }
-        requestedDates += searchDate
-        return responses[searchDate].orEmpty()
+        return response
     }
 }

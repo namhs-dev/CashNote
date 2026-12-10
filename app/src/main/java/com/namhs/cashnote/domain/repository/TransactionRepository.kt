@@ -32,4 +32,7 @@ interface TransactionRepository {
 
     /** 카테고리를 쓰는 거래 수 */
     suspend fun countByCategory(categoryId: Long): Int
+
+    /** 거래가 1건이라도 있는지 */
+    suspend fun hasAny(): Boolean
 }

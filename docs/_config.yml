@@ -1,0 +1,5 @@
+title: 포켓장부
+description: 회원가입 없이 바로 쓰는 오프라인 우선 가계부 Android 앱
+exclude:
+  - store/
+  - icon/

@@ -17,15 +17,7 @@ plugins {
     alias(libs.plugins.roborazzi)
 }
 
-// 환율 API 키. CI는 환경 변수(GitHub Secrets), 로컬은 local.properties에서 읽는다.
-// 둘 다 없으면 빈 문자열로 빌드는 되게 하고, API 호출 시점에 처리한다(#36)
-val localProperties = Properties().apply {
-    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
-}
-val exchangeRateApiKey: String =
-    providers.environmentVariable("EXCHANGE_RATE_API_KEY").orNull
-        ?: localProperties.getProperty("EXCHANGE_RATE_API_KEY")
-        ?: ""
+// 환율은 GitHub Actions가 받아 Pages로 제공하므로 앱 빌드에는 인증키가 필요 없다 (#141)
 
 // release 업로드 키 서명 정보. 루트의 keystore.properties(커밋하지 않음)에서 읽는다.
 // 파일이 없으면 서명 없이 빌드되게 둔다(CI는 release를 빌드하지 않는다) (#62)
@@ -43,12 +35,10 @@ android {
         applicationId = "com.namhs.cashnote"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.0.0"
+        versionCode = 3
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        buildConfigField("String", "EXCHANGE_RATE_API_KEY", "\"$exchangeRateApiKey\"")
     }
 
     signingConfigs {
@@ -131,6 +121,7 @@ dependencies {
     ksp(libs.androidx.hilt.compiler)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.aboutlibraries.compose.m3)
+    implementation(libs.play.app.update.ktx)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.crashlytics)
     implementation(libs.androidx.room.runtime)

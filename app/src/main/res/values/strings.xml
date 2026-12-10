@@ -50,12 +50,26 @@
     <string name="notification_budget_exceeded_title">이번 달 예산을 넘었습니다</string>
     <!-- %1$s: 이번 달 지출, %2$s: 월 예산 -->
     <string name="notification_budget_text">지출 %1$s원 / 예산 %2$s원</string>
+    <!-- 예산 알림의 잠금화면용 공개 버전. 금액과 예산 단계를 숨긴다 -->
+    <string name="notification_budget_public_title">예산 알림</string>
+    <string name="notification_budget_public_text">잠금을 해제하면 내용을 볼 수 있습니다</string>
+    <string name="notification_action_record">기록하기</string>
+    <string name="notification_action_skip_today">오늘은 없음</string>
+    <string name="notification_action_view_statistics">내역 보기</string>
     <string name="settings_default_currency">기본 통화</string>
     <string name="settings_default_currency_description">새 내역을 입력할 때 처음 선택되는 통화</string>
+    <string name="settings_theme">화면 테마</string>
+    <string name="settings_theme_system">시스템 설정에 따름</string>
+    <string name="settings_theme_light">라이트</string>
+    <string name="settings_theme_dark">다크</string>
     <string name="settings_category_manage_description">지출·수입 카테고리 추가, 수정, 삭제</string>
+    <string name="settings_section_general">일반</string>
     <string name="settings_section_notification">알림</string>
+    <string name="settings_section_help">도움말</string>
     <string name="settings_section_app_info">앱 정보</string>
     <string name="settings_app_version">앱 버전</string>
+    <string name="settings_replay_onboarding">사용법 다시 보기</string>
+    <string name="settings_rate_source">환율 데이터 출처</string>
     <string name="settings_contact">문의하기</string>
     <!-- 문의 메일 받는 주소. 언어와 상관없이 같으므로 번역하지 않는다 -->
     <string name="support_email" translatable="false">namhs.dev+pocketjangbu@gmail.com</string>
@@ -129,8 +143,14 @@
     <!-- 스크린리더: "두 번 탭하여 날짜 선택" -->
     <string name="transaction_date_select">날짜 선택</string>
     <string name="transaction_memo_label">메모</string>
+    <!-- 결제수단 버튼 묶음의 스크린리더 설명. 화면에는 보이지 않는다 -->
     <string name="transaction_payment_method_label">결제수단</string>
+    <string name="transaction_payment_method_label_income">입금 방법</string>
     <string name="payment_method_card">카드</string>
+    <!-- 월급·송금·공과금 자동이체 등 -->
+    <string name="payment_method_bank_transfer">계좌이체</string>
+    <!-- 입력 화면 선택 버튼용 짧은 이름. "이체"는 2.0의 내 계좌 간 이동(거래 종류)과 겹칠 수 있어 쓰지 않는다 -->
+    <string name="payment_method_bank_transfer_short">계좌</string>
     <string name="payment_method_cash">현금</string>
     <!-- 상품권·포인트·기프티콘 등 -->
     <string name="payment_method_other">기타</string>
@@ -142,14 +162,48 @@
     <string name="transaction_rate_unavailable">환율 정보가 없어 환산할 수 없습니다. 원화로 입력하거나 잠시 후 다시 시도해 주세요</string>
     <string name="transaction_currency_label">통화</string>
     <string name="transaction_currency_krw">KRW</string>
+    <!-- 환산 안내 문구들은 큰 글꼴에서 "2026. 12." / "4. 기준"처럼 덩어리 중간에서 끊기지 않게
+         덩어리 안은 줄바꿈 없는 공백(&#160;)으로 잇고, " · " 구분자에서만 줄이 바뀌게 한다 -->
     <!-- %1$s: 통화 코드, %2$s: 1단위당 원화 환율, %3$s: 환율 기준일 -->
-    <string name="transaction_rate_latest">1 %1$s = %2$s원 · %3$s 기준</string>
+    <string name="transaction_rate_latest">1&#160;%1$s&#160;=&#160;%2$s원 · %3$s&#160;기준</string>
     <!-- 수정 중인 외화 거래의 저장 당시 환율. %1$s: 통화 코드, %2$s: 1단위당 원화 환율 -->
-    <string name="transaction_rate_saved">1 %1$s = %2$s원 · 저장 당시 환율</string>
+    <string name="transaction_rate_saved">1&#160;%1$s&#160;=&#160;%2$s원 · 저장&#160;당시&#160;환율</string>
     <!-- %1$s: 환산한 원화 금액, %2$s: 환율 안내 -->
-    <string name="transaction_converted_krw">≈ %1$s원 · %2$s</string>
-    <!-- 환율을 받아 저장한 시각. %1$s: 날짜와 시각 -->
-    <string name="transaction_rate_updated_at">%1$s 갱신</string>
+    <string name="transaction_converted_krw">≈&#160;%1$s원 · %2$s</string>
+    <!-- 환율을 받아 저장한 시각과 출처. %1$s: 날짜와 시각, %2$s: 출처 문구(transaction_rate_source) -->
+    <string name="transaction_rate_updated_at">%1$s&#160;갱신 · %2$s</string>
+    <!-- 환율 데이터의 출처. %1$s: 출처 기관 이름(rate_source_name).
+         큰 글꼴에서 "출처:"만 윗줄에 남지 않게 줄바꿈 없는 공백(&#160;)으로 잇는다 -->
+    <string name="transaction_rate_source">출처:&#160;%1$s</string>
+    <!-- 환율 데이터를 만든 기관. 받아 오는 방식과 상관없이 원래 데이터의 출처를 적는다 -->
+    <string name="rate_source_name">한국수출입은행</string>
     <string name="transaction_rate_offline_cached">오프라인 상태라 저장된 환율로 환산합니다</string>
     <string name="transaction_rate_unavailable_offline">오프라인 상태라 환율을 받을 수 없습니다. 원화로 입력해 주세요</string>
+    <!-- Play 인앱 업데이트: 새 버전을 다 받은 뒤 띄우는 스낵바 -->
+    <string name="update_downloaded_message">새 버전을 받았습니다. 다시 시작하면 적용됩니다</string>
+    <string name="action_restart">다시 시작</string>
+    <!-- 지원이 끝난 버전에서 띄우는 닫을 수 없는 업데이트 안내 -->
+    <string name="update_required_title">업데이트가 필요합니다</string>
+    <string name="update_required_message">이 버전은 더 이상 지원하지 않습니다. 최신 버전으로 업데이트해 주세요</string>
+    <string name="action_update">업데이트</string>
+    <!-- 앱 아이콘을 길게 눌렀을 때 나오는 바로가기 -->
+    <string name="shortcut_new_transaction_short">내역 추가</string>
+    <string name="shortcut_new_transaction_long">새 내역 추가</string>
+    <!-- 빠른 설정 패널 타일 -->
+    <string name="tile_new_transaction">내역 추가</string>
+    <!-- 타일 이름 아래 작은 글씨(Android 10+). 어느 앱 버튼인지 알 수 있게 앱 이름을 쓴다 -->
+    <string name="tile_new_transaction_subtitle">포켓장부</string>
+    <!-- 첫 실행 안내(온보딩) -->
+    <!-- 큰 글꼴에서 "끝" 한 글자만 다음 줄로 넘어가지 않게 "넣으면 끝"을 줄바꿈 없는 공백(&#160;)으로 잇는다 -->
+    <string name="onboarding_record_title">금액과 카테고리만 넣으면&#160;끝</string>
+    <string name="onboarding_record_body">+ 버튼을 누르고 금액과 카테고리만 고르면 기록이 끝납니다. 가입이나 계좌 연결 없이 바로 쓰고, 기록은 이 휴대폰에 저장됩니다.</string>
+    <string name="onboarding_foreign_title">해외에서 쓴 돈도 원화로</string>
+    <string name="onboarding_foreign_body">통화와 금액을 넣으면 한국수출입은행 환율로 원화 금액을 계산합니다.</string>
+    <string name="onboarding_statistics_title">어디에 썼는지 한눈에</string>
+    <string name="onboarding_statistics_body">통계에서 카테고리별 지출을 보고, 월 예산을 정하면 얼마나 썼는지 바로 보입니다.</string>
+    <string name="onboarding_skip">건너뛰기</string>
+    <string name="onboarding_next">다음</string>
+    <string name="onboarding_start">시작하기</string>
+    <!-- 스크린리더: 페이지 표시 점. %1$d: 지금 장, %2$d: 전체 장 수 -->
+    <string name="onboarding_page_description">%2$d장 중 %1$d장</string>
 </resources>

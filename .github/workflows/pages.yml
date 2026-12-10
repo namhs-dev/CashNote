@@ -1,0 +1,77 @@
+name: Pages
+
+# docs/를 Jekyll로 빌드하고 환율 JSON(exchange-rates.json)을 더해 GitHub Pages에 배포한다 (#141)
+# 저장소에 커밋을 남기지 않고 Actions 아티팩트로 배포하므로 dev에 매일 커밋이 쌓이지 않는다.
+# 저장소 설정의 Pages Source가 "GitHub Actions"여야 배포된다
+on:
+  # 예약 실행은 rates-schedule.yml이 이 워크플로를 workflow_dispatch로 호출해 맡는다
+  workflow_dispatch:
+  # 문서가 바뀌면 바로 배포한다. 환율은 지금 공개된 JSON을 그대로 다시 넣는다
+  push:
+    branches: [dev]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/pages.yml'
+      - '.github/scripts/fetch-exchange-rates.sh'
+  # PR에서는 빌드만 해서 결과(아티팩트)를 확인한다. 배포하지 않는다
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/pages.yml'
+      - '.github/scripts/fetch-exchange-rates.sh'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 배포가 겹치지 않게 하나씩 실행한다. 진행 중인 배포는 취소하지 않는다
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Pages
+        uses: actions/configure-pages@v6
+
+      # 예약·수동 실행은 API에서 새로 받고, 그 외(push·PR)는 공개된 JSON을 다시 쓴다.
+      # 실패하면 여기서 멈춰 배포하지 않으므로 이전 배포(어제 환율)가 그대로 남는다.
+      # Secret 값은 셸에 직접 펼치지 않고 환경 변수로 넘긴다
+      - name: 환율 JSON 준비
+        env:
+          EXCHANGE_RATE_API_KEY: ${{ secrets.EXCHANGE_RATE_API_KEY }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          case "$EVENT_NAME" in
+            schedule | workflow_dispatch) mode=api ;;
+            *) mode=reuse ;;
+          esac
+          bash .github/scripts/fetch-exchange-rates.sh "$mode"
+
+      - name: Jekyll 빌드
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./docs
+          destination: ./_site
+
+      - name: 아티팩트 업로드
+        uses: actions/upload-pages-artifact@v5
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Pages 배포
+        id: deployment
+        uses: actions/deploy-pages@v5

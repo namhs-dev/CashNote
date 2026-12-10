@@ -1,51 +1,35 @@
 package com.namhs.cashnote.data.remote
 
-import com.namhs.cashnote.data.remote.api.ExchangeRateApi
+import com.namhs.cashnote.data.remote.api.ExchangeRatesApi
 import com.namhs.cashnote.di.NetworkModule
 import java.time.LocalDate
+import java.time.format.DateTimeParseException
 import kotlinx.coroutines.runBlocking
-import mockwebserver3.Dispatcher
+import kotlinx.serialization.SerializationException
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
-import mockwebserver3.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import retrofit2.HttpException
 
-/**
- * 빈 응답·오류 응답 처리를 실제 HTTP(MockWebServer)를 거쳐 검증한다.
- * 서버는 searchdate별로 정해 둔 응답을 돌려주고, 정하지 않은 날짜는 빈 배열(비영업일)을 돌려준다.
- */
+/** Pages 환율 JSON을 실제 HTTP(MockWebServer)와 앱과 같은 Json 설정으로 받아 본다 */
 class ExchangeRateRemoteDataSourceHttpTest {
     private lateinit var server: MockWebServer
     private lateinit var dataSource: ExchangeRateRemoteDataSource
 
-    /** searchdate(yyyyMMdd) → 응답 */
-    private val responses = mutableMapOf<String, MockResponse>()
-
-    private val sunday = LocalDate.of(2026, 11, 15)
-
     @Before
     fun setUp() {
         server = MockWebServer()
-        server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse =
-                responses[request.url.queryParameter("searchdate")] ?: json("[]")
-        }
         server.start()
         val retrofit = NetworkModule.createRetrofit(
-            baseUrl = server.url("/").toString(),
+            baseUrl = server.url("/CashNote/").toString(),
             okHttpClient = NetworkModule.provideOkHttpClient(),
             json = NetworkModule.provideJson()
         )
-        dataSource = ExchangeRateRemoteDataSource(
-            api = retrofit.create(ExchangeRateApi::class.java),
-            authKey = "test-key"
-        )
+        dataSource = ExchangeRateRemoteDataSource(retrofit.create(ExchangeRatesApi::class.java))
     }
 
     @After
@@ -53,64 +37,97 @@ class ExchangeRateRemoteDataSourceHttpTest {
         server.close()
     }
 
-    private fun json(body: String, code: Int = 200) =
-        MockResponse.Builder().code(code).body(body).build()
-
-    private fun requestedDates(): List<String?> =
-        List(server.requestCount) { server.takeRequest().url.queryParameter("searchdate") }
+    private fun enqueue(body: String, code: Int = 200) {
+        server.enqueue(MockResponse.Builder().code(code).body(body).build())
+    }
 
     @Test
-    fun weekend_fallsBackToFridayOverHttp() = runBlocking {
-        responses["20261113"] = json(
-            """[{"result":1,"cur_unit":"USD","deal_bas_r":"1,450.5","cur_nm":"미국 달러"}]"""
+    fun publishedJson_isParsed() = runBlocking {
+        // 실제 공개 파일과 같은 모양(2026-12-08). 앱이 쓰지 않는 필드도 그대로 둔다
+        enqueue(
+            """
+            {
+              "date": "2026-12-08",
+              "generatedAt": "2026-12-08T11:17:22Z",
+              "source": "한국수출입은행",
+              "rates": [
+                {"cur_unit": "AED", "ttb": "354.49", "tts": "361.66", "deal_bas_r": "358.08",
+                 "bkpr": "358", "yy_efee_r": "0", "ten_dd_efee_r": "0", "kftc_bkpr": "358",
+                 "kftc_deal_bas_r": "358.08", "cur_nm": "아랍에미리트 디르함"},
+                {"cur_unit": "JPY(100)", "deal_bas_r": "935.12", "cur_nm": "일본 옌"},
+                {"cur_unit": "USD", "deal_bas_r": "1,450.5", "cur_nm": "미국 달러"}
+              ]
+            }
+            """.trimIndent()
         )
 
-        val result = dataSource.fetchLatest(sunday)
+        val result = dataSource.fetchLatest()
 
-        assertEquals(LocalDate.of(2026, 11, 13), result?.date)
-        assertEquals("USD", result?.rates?.single()?.currencyUnit)
-        assertEquals(listOf("20261115", "20261114", "20261113"), requestedDates())
+        assertEquals(LocalDate.of(2026, 12, 8), result.date)
+        assertEquals(listOf("AED", "JPY(100)", "USD"), result.rates.map { it.currencyUnit })
+        assertEquals("1,450.5", result.rates[2].dealBaseRate)
+        assertEquals("/CashNote/exchange-rates.json", server.takeRequest().url.encodedPath)
     }
 
     @Test
-    fun allEmptyWithinLookback_returnsNull() = runBlocking {
-        val result = dataSource.fetchLatest(sunday)
+    fun unknownFields_areIgnored() = runBlocking {
+        // 워크플로가 나중에 필드를 더해도 앱이 깨지지 않는다
+        enqueue(
+            """{"date": "2026-12-08", "version": 2, "rates": [{"cur_unit": "USD", "deal_bas_r": "1", "new_field": true}]}"""
+        )
 
-        assertNull(result)
-        assertEquals(ExchangeRateRemoteDataSource.MAX_LOOKBACK_DAYS, server.requestCount)
+        assertEquals("USD", dataSource.fetchLatest().rates.single().currencyUnit)
     }
 
     @Test
-    fun errorResult_throwsAndStopsLookback() = runBlocking {
-        // 토요일 빈 응답 뒤 금요일에 일일 제한 초과(result=4)
-        responses["20261113"] = json("""[{"result":4}]""")
+    fun emptyRates_returnsEmptyList() = runBlocking {
+        enqueue("""{"date": "2026-12-08", "rates": []}""")
 
-        val error = runCatching { dataSource.fetchLatest(sunday) }.exceptionOrNull()
-
-        assertTrue(error is ExchangeRateApiException)
-        assertEquals(4, (error as ExchangeRateApiException).resultCode)
-        // 오류가 나면 더 이전 날짜는 조회하지 않는다
-        assertEquals(listOf("20261115", "20261114", "20261113"), requestedDates())
+        assertTrue(dataSource.fetchLatest().rates.isEmpty())
     }
 
     @Test
-    fun invalidAuthKey_throwsResultThree() = runBlocking {
-        responses["20261115"] = json("""[{"result":3}]""")
+    fun notFound_throwsHttpException() = runBlocking {
+        enqueue("Not Found", code = 404)
 
-        val error = runCatching { dataSource.fetchLatest(sunday) }.exceptionOrNull()
+        val error = runCatching { dataSource.fetchLatest() }.exceptionOrNull()
 
-        assertEquals(3, (error as ExchangeRateApiException).resultCode)
-        assertEquals(1, server.requestCount)
+        assertEquals(404, (error as HttpException).code())
     }
 
     @Test
-    fun httpError_propagatesHttpException() = runBlocking {
-        responses["20261114"] = json("Service Unavailable", code = 503)
+    fun serverError_throwsHttpException() = runBlocking {
+        enqueue("Service Unavailable", code = 503)
 
-        val error = runCatching { dataSource.fetchLatest(sunday) }.exceptionOrNull()
+        val error = runCatching { dataSource.fetchLatest() }.exceptionOrNull()
 
-        assertTrue(error is HttpException)
         assertEquals(503, (error as HttpException).code())
-        assertEquals(listOf("20261115", "20261114"), requestedDates())
+    }
+
+    @Test
+    fun brokenJson_throwsSerializationException() = runBlocking {
+        enqueue("<html>Page not found</html>")
+
+        val error = runCatching { dataSource.fetchLatest() }.exceptionOrNull()
+
+        assertTrue(error is SerializationException)
+    }
+
+    @Test
+    fun missingDate_throwsSerializationException() = runBlocking {
+        enqueue("""{"rates": []}""")
+
+        val error = runCatching { dataSource.fetchLatest() }.exceptionOrNull()
+
+        assertTrue(error is SerializationException)
+    }
+
+    @Test
+    fun invalidDate_throwsDateTimeParseException() = runBlocking {
+        enqueue("""{"date": "20261208", "rates": []}""")
+
+        val error = runCatching { dataSource.fetchLatest() }.exceptionOrNull()
+
+        assertTrue(error is DateTimeParseException)
     }
 }

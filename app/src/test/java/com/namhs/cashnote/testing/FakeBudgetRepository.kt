@@ -29,4 +29,6 @@ class FakeBudgetRepository(initial: Map<YearMonth, Long> = emptyMap()) : BudgetR
         saved += startMonth to amount
         budgets.update { it + (startMonth to amount) }
     }
+
+    override suspend fun hasAny(): Boolean = budgets.value.isNotEmpty()
 }

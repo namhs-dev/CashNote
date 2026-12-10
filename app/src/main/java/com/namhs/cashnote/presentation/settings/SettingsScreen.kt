@@ -14,8 +14,10 @@ import android.text.format.DateFormat
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +29,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -71,6 +74,7 @@ import com.namhs.cashnote.BuildConfig
 import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.model.NotificationSettings
+import com.namhs.cashnote.domain.model.ThemeMode
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.math.BigDecimal
 import java.time.Instant
@@ -84,6 +88,7 @@ import kotlinx.coroutines.launch
 fun SettingsRoute(
     onNavigateToCategoryManage: () -> Unit,
     onNavigateToOssLicenses: () -> Unit,
+    onNavigateToOnboarding: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -120,6 +125,8 @@ fun SettingsRoute(
                 SettingsSideEffect.NavigateToCategoryManage -> onNavigateToCategoryManage()
 
                 SettingsSideEffect.NavigateToOssLicenses -> onNavigateToOssLicenses()
+
+                SettingsSideEffect.NavigateToOnboarding -> onNavigateToOnboarding()
 
                 is SettingsSideEffect.RequestNotificationPermission -> when {
                     // 그새 허용됐으면 바로 켠다
@@ -273,6 +280,7 @@ fun SettingsScreen(
 ) {
     // 다이얼로그 표시 여부는 화면 안에서만 쓰는 UI 상태라 ViewModel에 두지 않는다
     var showCurrencyDialog by rememberSaveable { mutableStateOf(false) }
+    var showThemeDialog by rememberSaveable { mutableStateOf(false) }
     var showTimeDialog by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
@@ -282,62 +290,69 @@ fun SettingsScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
-        // 설정 항목(기본 통화, 카테고리 관리 등)을 위에서부터 쌓는다
+        // 설정 묶음(일반·알림·도움말·앱 정보)을 위에서부터 쌓는다. 묶음 사이에만 구분선을 둔다
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
         ) {
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_default_currency)) },
-                supportingContent = {
-                    Text(stringResource(R.string.settings_default_currency_description))
-                },
-                trailingContent = {
-                    Text(
-                        text = state.defaultCurrency
-                            ?: stringResource(R.string.transaction_currency_krw),
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                },
-                modifier = Modifier.clickable { showCurrencyDialog = true }
-            )
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.category_manage_title)) },
-                supportingContent = {
-                    Text(stringResource(R.string.settings_category_manage_description))
-                },
-                modifier = Modifier.clickable {
-                    onIntent(SettingsIntent.CategoryManageClicked)
-                }
-            )
+            SettingsSection(
+                title = stringResource(R.string.settings_section_general),
+                showDivider = false
+            ) {
+                GeneralItems(
+                    state = state,
+                    onIntent = onIntent,
+                    onCurrencyClick = { showCurrencyDialog = true },
+                    onThemeClick = { showThemeDialog = true }
+                )
+            }
             NotificationSection(
                 settings = state.notification,
                 isBlocked = state.isNotificationBlocked,
                 onIntent = onIntent,
                 onTimeClick = { showTimeDialog = true }
             )
-            SectionHeader(stringResource(R.string.settings_section_app_info))
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_app_version)) },
-                trailingContent = {
-                    Text(text = state.appVersion, style = MaterialTheme.typography.bodyLarge)
-                }
-            )
-            // 주소는 메일 작성 화면에 채워지므로 목록에는 보이지 않는다. 메일 앱이 없을 때만 스낵바로 알려 준다
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_contact)) },
-                modifier = Modifier.clickable { onIntent(SettingsIntent.ContactClicked) }
-            )
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_privacy_policy)) },
-                modifier = Modifier.clickable { onIntent(SettingsIntent.PrivacyPolicyClicked) }
-            )
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.oss_licenses_title)) },
-                modifier = Modifier.clickable { onIntent(SettingsIntent.OssLicensesClicked) }
-            )
+            SettingsSection(title = stringResource(R.string.settings_section_help)) {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_replay_onboarding)) },
+                    modifier = Modifier.clickable {
+                        onIntent(SettingsIntent.ReplayOnboardingClicked)
+                    }
+                )
+                // 주소는 메일 작성 화면에 채워지므로 목록에는 보이지 않는다. 메일 앱이 없을 때만 스낵바로 알려 준다
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_contact)) },
+                    modifier = Modifier.clickable { onIntent(SettingsIntent.ContactClicked) }
+                )
+            }
+            SettingsSection(title = stringResource(R.string.settings_section_app_info)) {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_app_version)) },
+                    trailingContent = {
+                        Text(text = state.appVersion, style = MaterialTheme.typography.bodyLarge)
+                    }
+                )
+                // 출처를 밝히는 정보 항목이라 누를 수 없다(안내 페이지 주소가 바뀌면 링크가 깨지므로 연결하지 않음)
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_rate_source)) },
+                    trailingContent = {
+                        Text(
+                            text = stringResource(R.string.rate_source_name),
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                    }
+                )
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_privacy_policy)) },
+                    modifier = Modifier.clickable { onIntent(SettingsIntent.PrivacyPolicyClicked) }
+                )
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.oss_licenses_title)) },
+                    modifier = Modifier.clickable { onIntent(SettingsIntent.OssLicensesClicked) }
+                )
+            }
         }
     }
 
@@ -384,6 +399,83 @@ fun SettingsScreen(
             onDismiss = { showCurrencyDialog = false }
         )
     }
+
+    if (showThemeDialog) {
+        ThemeModeDialog(
+            selected = state.themeMode,
+            onSelect = { mode ->
+                onIntent(SettingsIntent.ThemeModeSelected(mode))
+                showThemeDialog = false
+            },
+            onDismiss = { showThemeDialog = false }
+        )
+    }
+}
+
+/** 일반 묶음: 카테고리 관리, 기본 통화, 화면 테마 */
+@Composable
+private fun GeneralItems(
+    state: SettingsUiState,
+    onIntent: (SettingsIntent) -> Unit,
+    onCurrencyClick: () -> Unit,
+    onThemeClick: () -> Unit
+) {
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.category_manage_title)) },
+        supportingContent = {
+            Text(stringResource(R.string.settings_category_manage_description))
+        },
+        modifier = Modifier.clickable { onIntent(SettingsIntent.CategoryManageClicked) }
+    )
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.settings_default_currency)) },
+        supportingContent = {
+            Text(stringResource(R.string.settings_default_currency_description))
+        },
+        trailingContent = {
+            Text(
+                text = state.defaultCurrency
+                    ?: stringResource(R.string.transaction_currency_krw),
+                style = MaterialTheme.typography.bodyLarge
+            )
+        },
+        modifier = Modifier.clickable(onClick = onCurrencyClick)
+    )
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.settings_theme)) },
+        trailingContent = {
+            Text(
+                text = stringResource(state.themeMode.labelRes),
+                style = MaterialTheme.typography.bodyLarge
+            )
+        },
+        modifier = Modifier.clickable(onClick = onThemeClick)
+    )
+}
+
+/**
+ * 설정 묶음 하나: 구분선 → 제목 → 항목.
+ *
+ * 구분선은 묶음 사이에만 두므로 첫 묶음은 [showDivider]를 false로 준다. 마지막 묶음 아래에는 그리지 않는다.
+ * 여백은 앞 묶음 마지막 항목 → 구분선 8dp, 구분선 → 제목 16dp, 제목 → 첫 항목 8dp다
+ */
+@Composable
+private fun SettingsSection(
+    title: String,
+    showDivider: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column {
+        if (showDivider) {
+            // 색은 직접 정하지 않고 테마 색을 써서 라이트·다크 모두 흐린 선으로 보이게 한다
+            HorizontalDivider(
+                modifier = Modifier.padding(top = 8.dp),
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+        }
+        SectionHeader(title)
+        content()
+    }
 }
 
 /** 설정 묶음 제목 */
@@ -394,7 +486,7 @@ private fun SectionHeader(text: String) {
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier
-            .padding(start = 16.dp, top = 24.dp, bottom = 8.dp)
+            .padding(start = 16.dp, top = 16.dp, bottom = 8.dp)
             // 스크린리더가 묶음 단위로 건너뛸 수 있게 제목으로 표시한다
             .semantics { heading() }
     )
@@ -408,7 +500,18 @@ private fun NotificationSection(
     onIntent: (SettingsIntent) -> Unit,
     onTimeClick: () -> Unit
 ) {
-    SectionHeader(stringResource(R.string.settings_section_notification))
+    SettingsSection(title = stringResource(R.string.settings_section_notification)) {
+        NotificationItems(settings, isBlocked, onIntent, onTimeClick)
+    }
+}
+
+@Composable
+private fun NotificationItems(
+    settings: NotificationSettings,
+    isBlocked: Boolean,
+    onIntent: (SettingsIntent) -> Unit,
+    onTimeClick: () -> Unit
+) {
     // 켜 두었는데 시스템에서 막혀 있으면 눌러서 설정 앱으로 갈 수 있게 알린다
     if (isBlocked) {
         Text(
@@ -520,10 +623,10 @@ private fun DefaultCurrencyDialog(
                     .selectableGroup()
                     .verticalScroll(rememberScrollState())
             ) {
-                CurrencyOption(label = krwLabel, selected = selected == null) { onSelect(null) }
+                RadioOption(label = krwLabel, selected = selected == null) { onSelect(null) }
                 options.forEach { code ->
                     val name = exchangeRates.find { it.currencyCode == code }?.currencyName
-                    CurrencyOption(
+                    RadioOption(
                         label = if (name == null) code else "$code · $name",
                         selected = code == selected
                     ) { onSelect(code) }
@@ -537,8 +640,43 @@ private fun DefaultCurrencyDialog(
     )
 }
 
+/** 시스템·라이트·다크 중 하나를 고르는 다이얼로그. 고르면 바로 적용하고 닫는다 */
 @Composable
-private fun CurrencyOption(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun ThemeModeDialog(
+    selected: ThemeMode,
+    onSelect: (ThemeMode) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_theme)) },
+        text = {
+            Column(modifier = Modifier.selectableGroup()) {
+                ThemeMode.entries.forEach { mode ->
+                    RadioOption(
+                        label = stringResource(mode.labelRes),
+                        selected = mode == selected
+                    ) { onSelect(mode) }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        }
+    )
+}
+
+private val ThemeMode.labelRes: Int
+    @StringRes get() = when (this) {
+        ThemeMode.SYSTEM -> R.string.settings_theme_system
+        ThemeMode.LIGHT -> R.string.settings_theme_light
+        ThemeMode.DARK -> R.string.settings_theme_dark
+    }
+
+/** 다이얼로그 안의 라디오 선택지 한 줄 */
+@Composable
+private fun RadioOption(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -561,7 +699,8 @@ private val previewUsd = ExchangeRate(
     updatedAt = Instant.parse("2026-11-13T03:00:00Z")
 )
 
-@Preview(name = "설정", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Preview(name = "설정", uiMode = Configuration.UI_MODE_NIGHT_NO, heightDp = 1400)
+@Preview(name = "설정 · 다크", uiMode = Configuration.UI_MODE_NIGHT_YES, heightDp = 1400)
 @Preview(name = "설정 · 글꼴 2배", fontScale = 2f)
 @Composable
 private fun SettingsScreenPreview() {
@@ -600,5 +739,13 @@ private fun DefaultCurrencyDialogPreview() {
             onSelect = {},
             onDismiss = {}
         )
+    }
+}
+
+@Preview(name = "화면 테마 다이얼로그", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Composable
+private fun ThemeModeDialogPreview() {
+    CashNoteTheme {
+        ThemeModeDialog(selected = ThemeMode.SYSTEM, onSelect = {}, onDismiss = {})
     }
 }

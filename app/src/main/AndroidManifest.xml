@@ -36,6 +36,25 @@
             </intent-filter>
         </activity>
 
+        <!-- 빠른 설정 패널의 "내역 추가" 타일. 시스템(SystemUI)이 바인딩하므로 exported여야 하고,
+             BIND_QUICK_SETTINGS_TILE은 시스템만 가진 권한이라 다른 앱은 바인딩할 수 없다.
+             아이콘은 일반 "+" 대신 앱 아이콘 모양을 써서 패널의 다른 버튼들 사이에서 알아보게 한다 -->
+        <service
+            android:name=".presentation.tile.AddTransactionTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_app"
+            android:label="@string/tile_new_transaction"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- 앱을 열지 않는 알림 버튼(리마인더의 [오늘은 없음]). 이 앱의 알림에서만 부르므로 공개하지 않는다 -->
+        <receiver
+            android:name=".data.notification.NotificationActionReceiver"
+            android:exported="false" />
+
         <!-- WorkManager 기본 초기화를 끄고 CashNoteApplication의 HiltWorkerFactory 설정으로 초기화한다 -->
         <provider
             android:name="androidx.startup.InitializationProvider"
