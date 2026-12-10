@@ -5,6 +5,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import com.namhs.cashnote.data.local.converter.Converters
+import com.namhs.cashnote.data.local.dao.BackupDao
 import com.namhs.cashnote.data.local.dao.BudgetDao
 import com.namhs.cashnote.data.local.dao.CategoryDao
 import com.namhs.cashnote.data.local.dao.ExchangeRateDao
@@ -26,7 +27,7 @@ import com.namhs.cashnote.data.local.entity.TransactionEntity
         BudgetEntity::class,
         ExchangeRateEntity::class
     ],
-    version = 6,
+    version = CashNoteDatabase.VERSION,
     exportSchema = true,
     autoMigrations = [
         // 2: budgets 테이블 추가. 테이블만 늘어나므로 자동 migration으로 충분하다
@@ -51,8 +52,13 @@ abstract class CashNoteDatabase : RoomDatabase() {
 
     abstract fun exchangeRateDao(): ExchangeRateDao
 
+    abstract fun backupDao(): BackupDao
+
     companion object {
         /** DB 파일 이름 */
         const val NAME = "cashnote.db"
+
+        /** DB 스키마 버전. 백업 파일에 참고용으로도 남긴다(#124) */
+        const val VERSION = 6
     }
 }
