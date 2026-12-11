@@ -1,6 +1,7 @@
 package com.namhs.cashnote.domain.usecase
 
 import com.namhs.cashnote.domain.model.CsvExport
+import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.domain.model.TransactionWithCategory
 import com.namhs.cashnote.domain.repository.CategoryRepository
@@ -12,7 +13,7 @@ import kotlinx.coroutines.flow.first
 /**
  * [month]의 거래를 CSV로 만든다.
  *
- * 머리글·유형 이름은 화면 문자열이 아니라 파일 형식의 일부라 strings.xml이 아닌 코드에 둔다.
+ * 머리글·유형 이름·결제수단 이름은 화면 문자열이 아니라 파일 형식의 일부라 strings.xml이 아닌 코드에 둔다.
  */
 class ExportMonthlyCsvUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
@@ -42,6 +43,8 @@ class ExportMonthlyCsvUseCase @Inject constructor(
             "날짜",
             "유형",
             "카테고리",
+            // 수입이면 화면에서는 "입금 방법"이라 부르지만 머리글은 하나라 결제수단으로 쓴다
+            "결제수단",
             "금액(원)",
             "통화",
             "외화 금액",
@@ -72,12 +75,25 @@ class ExportMonthlyCsvUseCase @Inject constructor(
                     TransactionType.INCOME -> "수입"
                 },
                 category.name.neutralizeFormula(),
+                transaction.paymentMethod.csvName(),
                 transaction.amount.toString(),
                 foreign?.currencyCode ?: "KRW",
                 foreign?.amount?.toPlainString().orEmpty(),
                 foreign?.appliedRate?.stripTrailingZeros()?.toPlainString().orEmpty(),
                 transaction.memo.neutralizeFormula()
             )
+        }
+
+        /**
+         * 결제수단 이름. 화면 문자열 payment_method_card·payment_method_bank_transfer·payment_method_cash·
+         * payment_method_other와 같은 이름이어야 한다. 계좌이체는 짧은 이름("계좌")이 아닌 긴 이름을 쓴다.
+         * else를 두지 않아 결제수단이 늘면 여기서 컴파일 오류가 난다
+         */
+        private fun PaymentMethod.csvName(): String = when (this) {
+            PaymentMethod.CARD -> "카드"
+            PaymentMethod.BANK_TRANSFER -> "계좌이체"
+            PaymentMethod.CASH -> "현금"
+            PaymentMethod.OTHER -> "기타"
         }
 
         /**
