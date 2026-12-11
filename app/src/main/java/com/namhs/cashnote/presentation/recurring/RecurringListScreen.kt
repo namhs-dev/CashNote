@@ -181,7 +181,8 @@ private fun RecurringRow(
             )
             // 큰 글꼴에서 줄이 바뀌어도 "매월 25일"·카테고리·결제수단이 중간에 끊기지 않고,
             // 다음 줄이 "·"로 시작하지 않도록 "·" 뒤에서만 줄이 바뀌게 한다.
-            // 한글은 음절 사이에서도 줄이 바뀌므로("계좌이" / "체") 공백뿐 아니라 글자 사이도 막는다
+            // 한글은 음절 사이에서도 줄이 바뀌므로("계좌이" / "체") 공백뿐 아니라 글자 사이도 막는다.
+            // 큰 글꼴에서 금액이 길면 3줄이 될 수 있어 줄 수를 제한하지 않는다(결제수단이 잘리지 않게)
             Text(
                 text = stringResource(
                     R.string.recurring_row_detail,
@@ -191,9 +192,7 @@ private fun RecurringRow(
                     stringResource(recurring.paymentMethod.labelRes()).withNoLineBreaks()
                 ),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         Spacer(Modifier.width(8.dp))
