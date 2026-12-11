@@ -97,7 +97,9 @@ data class RecurringTransactionBackupDto(
     val startDate: String,
     val enabled: Boolean = true,
     /** 처리한 마지막 결제일. yyyy-MM-dd, 없으면 null. 복원 뒤 같은 달이 다시 기록되지 않게 그대로 옮긴다 */
-    val lastRecordedDate: String? = null
+    val lastRecordedDate: String? = null,
+    /** 금액이 매달 바뀌는지(#104). 이 필드가 없는 예전 파일은 false(금액 고정)로 읽는다 */
+    val amountVaries: Boolean = false
 )
 
 @Serializable

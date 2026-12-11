@@ -15,7 +15,12 @@ data class RecurringEditUiState(
     val type: TransactionType = TransactionType.EXPENSE,
     /** 결제수단. 새 반복 거래는 거래 입력과 같이 카드로 시작한다 */
     val paymentMethod: PaymentMethod = PaymentMethod.CARD,
-    /** 금액 입력값. 원화만 다루므로 숫자만 담는다 */
+    /**
+     * 금액이 매달 바뀌는지. 켜면 결제일에 기록하지 않고 금액 입력을 요청하며,
+     * 금액 칸은 비워도 되는 예상 금액이 된다
+     */
+    val amountVaries: Boolean = false,
+    /** 금액 입력값. 원화만 다루므로 숫자만 담는다. 금액 변동이면 예상 금액이고 비워도 된다 */
     val amountInput: String = "",
     /** 현재 유형에 해당하는 카테고리 목록 */
     val categories: List<Category> = emptyList(),
@@ -53,6 +58,9 @@ sealed interface RecurringEditIntent {
     data class TypeChanged(val type: TransactionType) : RecurringEditIntent
 
     data class PaymentMethodSelected(val paymentMethod: PaymentMethod) : RecurringEditIntent
+
+    /** "금액이 매번 달라요" 스위치 */
+    data class AmountVariesChanged(val amountVaries: Boolean) : RecurringEditIntent
 
     data class AmountChanged(val input: String) : RecurringEditIntent
 

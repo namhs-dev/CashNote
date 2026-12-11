@@ -60,6 +60,10 @@ class RecurringEditViewModel @Inject constructor(
             is RecurringEditIntent.PaymentMethodSelected ->
                 setState { copy(paymentMethod = intent.paymentMethod) }
 
+            // 금액 변동이면 금액을 비워도 되므로, 바꿀 때 남아 있던 금액 오류를 지운다
+            is RecurringEditIntent.AmountVariesChanged ->
+                setState { copy(amountVaries = intent.amountVaries, isAmountError = false) }
+
             is RecurringEditIntent.AmountChanged -> {
                 val amount =
                     TransactionEditViewModel.sanitizeAmount(intent.input, isForeign = false)
@@ -123,7 +127,13 @@ class RecurringEditViewModel @Inject constructor(
                     isLoading = false,
                     type = recurring.type,
                     paymentMethod = recurring.paymentMethod,
-                    amountInput = recurring.amount.toString(),
+                    amountVaries = recurring.amountVaries,
+                    // 금액 변동에서 0은 예상 금액을 비워 둔 것이라 빈 칸으로 보여 준다
+                    amountInput = if (recurring.amountVaries && recurring.amount == 0L) {
+                        ""
+                    } else {
+                        recurring.amount.toString()
+                    },
                     selectedCategoryId = recurring.categoryId,
                     name = recurring.name,
                     dayOfMonth = recurring.dayOfMonth,
@@ -137,7 +147,9 @@ class RecurringEditViewModel @Inject constructor(
         val state = currentState
         if (!state.isSaveEnabled) return
 
-        val amount = state.amountInput.toLongOrNull()?.takeIf { it > 0 }
+        val entered = state.amountInput.toLongOrNull()?.takeIf { it > 0 }
+        // 금액 고정은 0보다 커야 한다. 금액 변동의 예상 금액은 비워도 되고, 비우거나 0이면 0으로 저장한다
+        val amount = if (state.amountVaries) entered ?: 0L else entered
         val categoryId = state.selectedCategoryId
         val name = state.name.trim()
         if (amount == null || categoryId == null || name.isEmpty()) {
@@ -166,7 +178,8 @@ class RecurringEditViewModel @Inject constructor(
                     startDate = state.startDate,
                     // 켜짐 여부와 마지막 기록일은 수정으로 바뀌지 않는다
                     enabled = base?.enabled ?: true,
-                    lastRecordedDate = base?.lastRecordedDate
+                    lastRecordedDate = base?.lastRecordedDate,
+                    amountVaries = state.amountVaries
                 )
                 if (base == null) {
                     addRecurringTransaction(edited)

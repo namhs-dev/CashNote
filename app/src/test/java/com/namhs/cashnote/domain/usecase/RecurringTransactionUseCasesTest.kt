@@ -2,6 +2,7 @@ package com.namhs.cashnote.domain.usecase
 
 import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.PaymentMethod
+import com.namhs.cashnote.domain.model.RecurringAmountRequest
 import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
@@ -66,7 +67,7 @@ class RecurringTransactionUseCasesTest {
     fun recordDue_recordsEachMissedMonthWithDueDateAndNow() = runTest {
         stored(recurring(id = 1))
 
-        val recorded = recordDue()
+        val recorded = recordDue().recorded
 
         assertEquals(
             listOf(
@@ -98,8 +99,8 @@ class RecurringTransactionUseCasesTest {
     fun recordDue_twice_doesNotDuplicate() = runTest {
         stored(recurring(id = 1), recurring(id = 2, dayOfMonth = 11))
 
-        val first = recordDue()
-        val second = recordDue()
+        val first = recordDue().recorded
+        val second = recordDue().recorded
 
         assertEquals(6, first.size)
         assertTrue(second.isEmpty())
@@ -114,7 +115,7 @@ class RecurringTransactionUseCasesTest {
     fun recordDue_skipsDisabled() = runTest {
         stored(recurring(id = 1, enabled = false), recurring(id = 2, dayOfMonth = 11))
 
-        val recorded = recordDue()
+        val recorded = recordDue().recorded
 
         assertEquals(3, recorded.size)
         assertNull(repository.get(1)?.lastRecordedDate)
@@ -124,7 +125,85 @@ class RecurringTransactionUseCasesTest {
     fun recordDue_nothingDue_returnsEmpty() = runTest {
         stored(recurring(id = 1, lastRecordedDate = LocalDate.of(2026, 12, 5)))
 
-        assertTrue(recordDue().isEmpty())
+        assertTrue(recordDue().recorded.isEmpty())
+    }
+
+    // 금액 변동: 거래 없이 금액 입력이 필요한 결제로 돌려준다
+
+    @Test
+    fun recordDue_amountVaries_returnsRequestWithoutTransaction() = runTest {
+        stored(
+            recurring(id = 1, lastRecordedDate = LocalDate.of(2026, 11, 5))
+                .copy(amountVaries = true)
+        )
+
+        val result = recordDue()
+
+        assertTrue(result.recorded.isEmpty())
+        assertEquals(
+            listOf(RecurringAmountRequest(recurringId = 1, dueDate = LocalDate.of(2026, 12, 5))),
+            result.needsAmount
+        )
+        assertTrue(repository.recordedTransactions.isEmpty())
+        assertEquals(LocalDate.of(2026, 12, 5), repository.get(1)?.lastRecordedDate)
+    }
+
+    @Test
+    fun recordDue_amountVaries_twice_doesNotDuplicate() = runTest {
+        stored(recurring(id = 1).copy(amountVaries = true))
+
+        val first = recordDue()
+        val second = recordDue()
+
+        assertEquals(3, first.needsAmount.size)
+        assertTrue(second.needsAmount.isEmpty())
+        assertTrue(second.recorded.isEmpty())
+    }
+
+    @Test
+    fun recordDue_amountVaries_missedMonths_onePerMonth() = runTest {
+        // 9월 5일까지 처리했고 오늘은 12월 11일: 10·11·12월 5일이 빠졌다
+        stored(
+            recurring(id = 1, lastRecordedDate = LocalDate.of(2026, 9, 5)).copy(amountVaries = true)
+        )
+
+        assertEquals(
+            listOf(LocalDate.of(2026, 10, 5), LocalDate.of(2026, 11, 5), LocalDate.of(2026, 12, 5)),
+            recordDue().needsAmount.map { it.dueDate }
+        )
+    }
+
+    @Test
+    fun recordDue_mixedFixedAndVaries_splitsResult() = runTest {
+        stored(
+            recurring(id = 1, lastRecordedDate = LocalDate.of(2026, 11, 5)),
+            recurring(id = 2, dayOfMonth = 10, lastRecordedDate = LocalDate.of(2026, 11, 10))
+                .copy(amountVaries = true),
+            // 꺼진 금액 변동은 처리하지 않는다
+            recurring(id = 3, enabled = false).copy(amountVaries = true)
+        )
+
+        val result = recordDue()
+
+        assertEquals(listOf(LocalDate.of(2026, 12, 5)), result.recorded.map { it.date })
+        assertEquals(
+            listOf(RecurringAmountRequest(recurringId = 2, dueDate = LocalDate.of(2026, 12, 10))),
+            result.needsAmount
+        )
+        assertNull(repository.get(3)?.lastRecordedDate)
+    }
+
+    @Test
+    fun recordDue_amountVaries_processedByOtherRun_isSkipped() = runTest {
+        val stale = recurring(id = 1, lastRecordedDate = LocalDate.of(2026, 11, 5))
+            .copy(amountVaries = true)
+        stored(stale)
+        // 다른 실행이 먼저 12월 5일을 처리했다
+        assertTrue(repository.markProcessed(stale, listOf(LocalDate.of(2026, 12, 5))))
+
+        // 같은 옛 값으로 다시 처리하려 하면 거절된다
+        assertFalse(repository.markProcessed(stale, listOf(LocalDate.of(2026, 12, 5))))
+        assertTrue(recordDue().needsAmount.isEmpty())
     }
 
     // 추가: 등록하기 전 결제일은 소급하지 않는다
@@ -134,7 +213,7 @@ class RecurringTransactionUseCasesTest {
         val id = add(recurring(dayOfMonth = 11, startDate = today))
 
         assertNull(repository.get(id)?.lastRecordedDate)
-        assertEquals(listOf(today), recordDue().map { it.date })
+        assertEquals(listOf(today), recordDue().recorded.map { it.date })
     }
 
     @Test
@@ -142,7 +221,7 @@ class RecurringTransactionUseCasesTest {
         val id = add(recurring(dayOfMonth = 5, startDate = LocalDate.of(2026, 1, 1)))
 
         assertEquals(LocalDate.of(2026, 12, 5), repository.get(id)?.lastRecordedDate)
-        assertTrue(recordDue().isEmpty())
+        assertTrue(recordDue().recorded.isEmpty())
     }
 
     @Test
@@ -150,7 +229,7 @@ class RecurringTransactionUseCasesTest {
         val id = add(recurring(dayOfMonth = 25, startDate = today))
 
         assertNull(repository.get(id)?.lastRecordedDate)
-        assertTrue(recordDue().isEmpty())
+        assertTrue(recordDue().recorded.isEmpty())
     }
 
     // 켜고 끄기: 꺼져 있던 동안의 결제일은 소급하지 않는다
@@ -163,7 +242,7 @@ class RecurringTransactionUseCasesTest {
 
         assertTrue(repository.get(1)!!.enabled)
         assertEquals(LocalDate.of(2026, 12, 5), repository.get(1)?.lastRecordedDate)
-        assertTrue(recordDue().isEmpty())
+        assertTrue(recordDue().recorded.isEmpty())
     }
 
     @Test
@@ -179,7 +258,7 @@ class RecurringTransactionUseCasesTest {
 
         setEnabled(1, true)
 
-        assertEquals(listOf(today), recordDue().map { it.date })
+        assertEquals(listOf(today), recordDue().recorded.map { it.date })
     }
 
     @Test
@@ -202,7 +281,7 @@ class RecurringTransactionUseCasesTest {
 
         assertEquals(5, repository.get(1)?.dayOfMonth)
         assertEquals(LocalDate.of(2026, 12, 5), repository.get(1)?.lastRecordedDate)
-        assertTrue(recordDue().isEmpty())
+        assertTrue(recordDue().recorded.isEmpty())
     }
 
     @Test
@@ -214,7 +293,7 @@ class RecurringTransactionUseCasesTest {
         )
 
         assertEquals(LocalDate.of(2026, 10, 5), repository.get(1)?.lastRecordedDate)
-        val recorded = recordDue()
+        val recorded = recordDue().recorded
         assertEquals(
             listOf(LocalDate.of(2026, 11, 5), LocalDate.of(2026, 12, 5)),
             recorded.map { it.date }
@@ -261,7 +340,7 @@ class RecurringTransactionUseCasesTest {
     @Test
     fun delete_keepsRecordedTransactions() = runTest {
         stored(recurring(id = 1))
-        val recorded = recordDue()
+        val recorded = recordDue().recorded
 
         delete(repository.get(1)!!)
 

@@ -32,7 +32,7 @@ data class RecurringTransactionEntity(
     val id: Long = 0,
     /** 이름. 기록한 거래의 메모로 들어간다 */
     val name: String,
-    /** 금액. 원 단위 정수 */
+    /** 금액. 원 단위 정수. 금액 변동([amountVaries])이면 예상 금액이고, 0이면 비워 둔 것이다 */
     val amount: Long,
     /** 수입/지출 구분 */
     val type: TransactionType,
@@ -54,5 +54,11 @@ data class RecurringTransactionEntity(
      * 이 날짜가 있는 달까지는 다시 기록하지 않는다
      */
     @ColumnInfo(name = "last_recorded_date")
-    val lastRecordedDate: LocalDate? = null
+    val lastRecordedDate: LocalDate? = null,
+    /**
+     * 금액이 매달 바뀌는지. true면 결제일에 거래를 기록하지 않고 금액 입력을 요청한다.
+     * v8에서 추가했고, 그 전에 등록한 반복 거래는 false(금액 고정)로 채운다
+     */
+    @ColumnInfo(name = "amount_varies", defaultValue = "0")
+    val amountVaries: Boolean = false
 )

@@ -65,6 +65,35 @@ class RecurringListScreenTest {
         )
     )
 
+    private fun varying(id: Long, name: String, expectedAmount: Long) =
+        item(id = id, name = name, dayOfMonth = 20, enabled = true).let {
+            it.copy(recurring = it.recurring.copy(amountVaries = true, amount = expectedAmount))
+        }
+
+    @Test
+    fun amountVaries_showsLabelInsteadOfAmount() {
+        setScreen(
+            RecurringListUiState(isLoading = false, items = listOf(varying(3, "가스비", 0)))
+        )
+
+        // 줄 전체가 한 노드로 합쳐지므로 스크린리더도 이름과 함께 "금액 변동"을 읽는다
+        composeRule.onNodeWithText("금액 변동").assertExists()
+        composeRule.onNodeWithText("가스비").assertExists()
+        composeRule.onNodeWithText("-0원").assertDoesNotExist()
+        composeRule.onNodeWithText("예상", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun amountVaries_withExpectedAmount_showsIt() {
+        setScreen(
+            RecurringListUiState(isLoading = false, items = listOf(varying(3, "전기세", 52_000)))
+        )
+
+        composeRule.onNodeWithText("금액 변동").assertExists()
+        composeRule.onNodeWithText("예상 52,000원").assertExists()
+        composeRule.onNodeWithText("-52,000원").assertDoesNotExist()
+    }
+
     @Test
     fun empty_showsGuide() {
         setScreen(RecurringListUiState(isLoading = false))

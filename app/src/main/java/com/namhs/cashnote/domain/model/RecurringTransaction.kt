@@ -13,7 +13,7 @@ data class RecurringTransaction(
     val id: Long = 0,
     /** 이름. 기록한 거래의 메모로 들어간다 */
     val name: String,
-    /** 금액. 원 단위 정수 */
+    /** 금액. 원 단위 정수. 금액 변동([amountVaries])이면 예상 금액이고, 0이면 없다 */
     val amount: Long,
     val type: TransactionType,
     val categoryId: Long,
@@ -28,7 +28,9 @@ data class RecurringTransaction(
      * 처리한 마지막 결제일. 기록했거나, 소급하지 않으려고 건너뛴 날이다. 아직 없으면 null.
      * 이 날짜가 있는 달까지는 다시 기록하지 않는다
      */
-    val lastRecordedDate: LocalDate? = null
+    val lastRecordedDate: LocalDate? = null,
+    /** 금액이 매달 바뀌는지. true면 결제일에 거래를 기록하지 않고 금액 입력을 요청한다 */
+    val amountVaries: Boolean = false
 ) {
     init {
         require(dayOfMonth in 1..31) { "결제일은 1~31이어야 한다: $dayOfMonth" }

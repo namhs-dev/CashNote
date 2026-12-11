@@ -9,6 +9,7 @@ import com.namhs.cashnote.data.local.database.DefaultCategories
 import com.namhs.cashnote.data.local.database.DefaultCategoryCallback
 import com.namhs.cashnote.data.local.entity.RecurringTransactionEntity
 import com.namhs.cashnote.data.local.entity.TransactionEntity
+import com.namhs.cashnote.data.repository.RecurringTransactionRepositoryImpl
 import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.TransactionType
 import java.time.Instant
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -102,10 +104,12 @@ class RecurringTransactionDaoTest {
             categoryId = 2,
             paymentMethod = PaymentMethod.BANK_TRANSFER,
             dayOfMonth = 1,
-            startDate = LocalDate.of(2026, 12, 1)
+            startDate = LocalDate.of(2026, 12, 1),
+            amountVaries = true
         )
 
         val updated = dao.getById(id)!!
+        assertEquals(true, updated.amountVaries)
         assertEquals("월세", updated.name)
         assertEquals(500_000L, updated.amount)
         assertEquals(2L, updated.categoryId)
@@ -164,6 +168,29 @@ class RecurringTransactionDaoTest {
         assertTrue(ids.isEmpty())
         assertNull(dao.getById(id)?.lastRecordedDate)
         assertEquals(0, database.transactionDao().countByCategory(1))
+    }
+
+    @Test
+    fun markProcessed_advancesWithoutTransactions_onlyOnce() = runBlocking {
+        val repository = RecurringTransactionRepositoryImpl(dao)
+        val id = dao.insert(recurring(lastRecordedDate = nov25).copy(amountVaries = true))
+        val stale = repository.get(id)!!
+
+        assertTrue(repository.markProcessed(stale, listOf(dec25)))
+        // 같은 옛 값으로 다시 처리하려 하면 다른 실행이 먼저 처리한 것이라 거절된다
+        assertFalse(repository.markProcessed(stale, listOf(dec25)))
+
+        assertEquals(dec25, dao.getById(id)?.lastRecordedDate)
+        assertEquals(0, database.transactionDao().countByCategory(1))
+    }
+
+    @Test
+    fun markProcessed_disabled_returnsFalse() = runBlocking {
+        val repository = RecurringTransactionRepositoryImpl(dao)
+        val id = dao.insert(recurring(enabled = false).copy(amountVaries = true))
+
+        assertFalse(repository.markProcessed(repository.get(id)!!, listOf(dec25)))
+        assertNull(dao.getById(id)?.lastRecordedDate)
     }
 
     @Test

@@ -14,6 +14,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -98,6 +99,20 @@ class BackupFormatTest {
             startDate = LocalDate.of(2026, 12, 5),
             enabled = false,
             lastRecordedDate = null
+        ),
+        // 예상 금액을 비워 둔(0) 금액 변동 반복 거래
+        RecurringTransactionEntity(
+            id = 9,
+            name = "가스비",
+            amount = 0,
+            type = TransactionType.EXPENSE,
+            categoryId = food.id,
+            paymentMethod = PaymentMethod.BANK_TRANSFER,
+            dayOfMonth = 20,
+            startDate = LocalDate.of(2026, 6, 1),
+            enabled = true,
+            lastRecordedDate = LocalDate.of(2026, 11, 20),
+            amountVaries = true
         )
     )
 
@@ -357,6 +372,19 @@ class BackupFormatTest {
         assertEquals(PaymentMethod.OTHER, recurring.paymentMethod)
         assertTrue(recurring.enabled)
         assertEquals(null, recurring.lastRecordedDate)
+        // 금액 변동 옵션(#104) 전에 만든 백업은 금액 고정으로 읽는다
+        assertFalse(recurring.amountVaries)
+    }
+
+    @Test
+    fun recurring_amountVaries_isWrittenAndRead() {
+        val text = encode()
+
+        assertTrue(text.contains("\"amountVaries\":true"))
+        val result = BackupFormat.decode(text) as BackupDecodeResult.Success
+        val gas = result.content.recurringTransactions.single { it.id == 9L }
+        assertTrue(gas.amountVaries)
+        assertEquals(0L, gas.amount)
     }
 
     @Test

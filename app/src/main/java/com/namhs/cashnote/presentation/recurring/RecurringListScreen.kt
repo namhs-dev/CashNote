@@ -196,11 +196,18 @@ private fun RecurringRow(
             )
         }
         Spacer(Modifier.width(8.dp))
-        AmountText(
-            amount = recurring.amount,
-            type = recurring.type,
-            modifier = Modifier.alpha(contentAlpha)
-        )
+        if (recurring.amountVaries) {
+            VariableAmountText(
+                expectedAmount = recurring.amount,
+                modifier = Modifier.alpha(contentAlpha)
+            )
+        } else {
+            AmountText(
+                amount = recurring.amount,
+                type = recurring.type,
+                modifier = Modifier.alpha(contentAlpha)
+            )
+        }
         Spacer(Modifier.width(8.dp))
         Switch(
             checked = recurring.enabled,
@@ -208,6 +215,29 @@ private fun RecurringRow(
             // 스크린리더가 어떤 반복 거래의 스위치인지 알 수 있게 이름을 붙인다
             modifier = Modifier.semantics { contentDescription = switchDescription }
         )
+    }
+}
+
+/**
+ * 금액 변동 반복 거래의 금액 자리: "금액 변동", 예상 금액이 있으면 그 아래 "예상 52,000원".
+ * 결제일마다 금액이 정해지지 않았으므로 수입·지출 색을 쓰지 않는다
+ */
+@Composable
+private fun VariableAmountText(expectedAmount: Long, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.End) {
+        Text(
+            text = stringResource(R.string.recurring_amount_varies),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (expectedAmount > 0) {
+            val formatted = remember(expectedAmount) { formatAmount(expectedAmount) }
+            Text(
+                text = stringResource(R.string.recurring_expected_amount, formatted),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -279,6 +309,9 @@ private fun previewRecurring(
 
 private val previewItems = listOf(
     previewRecurring(1, "월세", 500_000, previewHome, PaymentMethod.BANK_TRANSFER, 1),
+    previewRecurring(4, "가스비", 52_000, previewHome, PaymentMethod.BANK_TRANSFER, 20).let {
+        it.copy(recurring = it.recurring.copy(amountVaries = true))
+    },
     previewRecurring(2, "급여", 3_000_000, previewSalary, PaymentMethod.BANK_TRANSFER, 25),
     previewRecurring(3, "넷플릭스", 17_000, previewFood, PaymentMethod.CARD, 31, enabled = false)
 )

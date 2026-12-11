@@ -99,6 +99,17 @@ class FakeRecurringTransactionRepository(initial: List<RecurringTransaction> = e
         return transactions
     }
 
+    override suspend fun markProcessed(
+        recurring: RecurringTransaction,
+        dueDates: List<LocalDate>
+    ): Boolean {
+        val current = get(recurring.id) ?: return false
+        val newLast = dueDates.maxOrNull() ?: return false
+        if (!current.enabled || current.lastRecordedDate != recurring.lastRecordedDate) return false
+        modify(recurring.id) { it.copy(lastRecordedDate = newLast) }
+        return true
+    }
+
     private fun modify(id: Long, transform: (RecurringTransaction) -> RecurringTransaction) {
         items.update { list -> list.map { if (it.id == id) transform(it) else it } }
     }
