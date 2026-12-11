@@ -244,7 +244,7 @@ class BackupRepositoryImplTest {
         )
 
         // 오늘(12월 11일) 기준: 여행 적금은 12월 10일까지 기록했으므로 없음, 용돈은 빠진 12월 1일만
-        val recorded = recordDue()
+        val recorded = recordDue().recorded
 
         assertEquals(
             listOf("용돈" to LocalDate.of(2026, 12, 1)),
@@ -255,7 +255,7 @@ class BackupRepositoryImplTest {
             database.recurringTransactionDao().getById(5)?.lastRecordedDate
         )
         // 한 번 더 돌려도 새로 기록되는 것이 없다
-        assertTrue(recordDue().isEmpty())
+        assertTrue(recordDue().recorded.isEmpty())
     }
 
     @Test

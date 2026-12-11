@@ -241,6 +241,39 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate7To8_keepsRecurringAsFixed() {
+        // v7: 카테고리, 11월 25일까지 기록한 반복 거래
+        helper.createDatabase(TEST_DB, 7).use { db ->
+            db.execSQL(
+                "INSERT INTO categories (id, name, type, icon, color, sort_order) " +
+                    "VALUES (4, '주거·통신', 'EXPENSE', 'home', 4288116173, 4)"
+            )
+            db.execSQL(
+                "INSERT INTO recurring_transactions (id, name, amount, type, category_id, " +
+                    "payment_method, day_of_month, start_date, enabled, last_recorded_date) " +
+                    "VALUES (3, '통신비', 55000, 'EXPENSE', 4, 'BANK_TRANSFER', 25, 20362, 1, 20417)"
+            )
+        }
+
+        // v8로 올리면서 스키마가 8.json과 같은지 검증한다. 기존 반복 거래는 금액 고정이 된다
+        helper.runMigrationsAndValidate(TEST_DB, 8, true).use { db ->
+            db.query(
+                "SELECT name, amount, day_of_month, enabled, last_recorded_date, amount_varies " +
+                    "FROM recurring_transactions WHERE id = 3"
+            ).use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToFirst()
+                assertEquals("통신비", cursor.getString(0))
+                assertEquals(55_000L, cursor.getLong(1))
+                assertEquals(25, cursor.getInt(2))
+                assertEquals(1, cursor.getInt(3))
+                assertEquals(20417L, cursor.getLong(4))
+                assertEquals(0, cursor.getInt(5))
+            }
+        }
+    }
+
+    @Test
     fun migrate1ToLatest_allMigrationsInOrder() {
         // v1(첫 출시 스키마)에서 최신 버전까지 한 번에 올리는 실제 업데이트 경로
         helper.createDatabase(TEST_DB, 1).use { db ->
@@ -335,6 +368,6 @@ class MigrationTest {
         const val TEST_DB = "migration-test"
 
         /** CashNoteDatabase의 version. 올리면 같이 올린다 */
-        const val LATEST_VERSION = 7
+        const val LATEST_VERSION = 8
     }
 }

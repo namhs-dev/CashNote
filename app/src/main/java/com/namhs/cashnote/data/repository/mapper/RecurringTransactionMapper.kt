@@ -15,7 +15,8 @@ fun RecurringTransactionEntity.toDomain(): RecurringTransaction = RecurringTrans
     dayOfMonth = dayOfMonth,
     startDate = startDate,
     enabled = enabled,
-    lastRecordedDate = lastRecordedDate
+    lastRecordedDate = lastRecordedDate,
+    amountVaries = amountVaries
 )
 
 fun RecurringTransaction.toEntity(): RecurringTransactionEntity = RecurringTransactionEntity(
@@ -28,5 +29,6 @@ fun RecurringTransaction.toEntity(): RecurringTransactionEntity = RecurringTrans
     dayOfMonth = dayOfMonth,
     startDate = startDate,
     enabled = enabled,
-    lastRecordedDate = lastRecordedDate
+    lastRecordedDate = lastRecordedDate,
+    amountVaries = amountVaries
 )

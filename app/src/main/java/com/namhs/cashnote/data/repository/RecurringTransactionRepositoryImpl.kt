@@ -35,7 +35,8 @@ class RecurringTransactionRepositoryImpl @Inject constructor(
             categoryId = recurring.categoryId,
             paymentMethod = recurring.paymentMethod,
             dayOfMonth = recurring.dayOfMonth,
-            startDate = recurring.startDate
+            startDate = recurring.startDate,
+            amountVaries = recurring.amountVaries
         )
     }
 
@@ -67,5 +68,14 @@ class RecurringTransactionRepositoryImpl @Inject constructor(
             transactions = transactions.map { it.toEntity() }
         )
         return transactions.zip(ids) { transaction, id -> transaction.copy(id = id) }
+    }
+
+    override suspend fun markProcessed(
+        recurring: RecurringTransaction,
+        dueDates: List<LocalDate>
+    ): Boolean {
+        val newLast = dueDates.maxOrNull() ?: return false
+        // 비교 후 갱신 UPDATE 한 문장이라 따로 트랜잭션을 두지 않아도 된다
+        return dao.advanceLastRecorded(recurring.id, recurring.lastRecordedDate, newLast) == 1
     }
 }

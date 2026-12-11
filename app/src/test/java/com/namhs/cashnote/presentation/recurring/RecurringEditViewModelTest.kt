@@ -197,6 +197,107 @@ class RecurringEditViewModelTest {
         assertFalse(viewModel.uiState.value.isSaving)
     }
 
+    // 금액 변동
+
+    @Test
+    fun save_amountVaries_withoutAmount_savesZero() = runTest {
+        val viewModel = viewModel()
+        viewModel.onIntent(RecurringEditIntent.AmountVariesChanged(true))
+        viewModel.onIntent(RecurringEditIntent.CategorySelected(food.id))
+        viewModel.onIntent(RecurringEditIntent.NameChanged("가스비"))
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(RecurringEditIntent.SaveClicked)
+
+            assertEquals(RecurringEditSideEffect.NavigateBack, awaitItem())
+        }
+        val added = recurringRepository.items.value.single { it.id != stored.id }
+        assertTrue(added.amountVaries)
+        assertEquals(0L, added.amount)
+    }
+
+    @Test
+    fun save_amountVaries_zeroTyped_savesZeroWithoutError() = runTest {
+        val viewModel = viewModel()
+        viewModel.fillValidForm()
+        viewModel.onIntent(RecurringEditIntent.AmountVariesChanged(true))
+        viewModel.onIntent(RecurringEditIntent.AmountChanged("0"))
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(RecurringEditIntent.SaveClicked)
+
+            assertEquals(RecurringEditSideEffect.NavigateBack, awaitItem())
+        }
+        assertEquals(0L, recurringRepository.items.value.single { it.id != stored.id }.amount)
+    }
+
+    @Test
+    fun save_amountVaries_withExpectedAmount_keepsIt() = runTest {
+        val viewModel = viewModel()
+        viewModel.fillValidForm()
+        viewModel.onIntent(RecurringEditIntent.AmountVariesChanged(true))
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(RecurringEditIntent.SaveClicked)
+
+            assertEquals(RecurringEditSideEffect.NavigateBack, awaitItem())
+        }
+        val added = recurringRepository.items.value.single { it.id != stored.id }
+        assertTrue(added.amountVaries)
+        assertEquals(17_000L, added.amount)
+    }
+
+    @Test
+    fun save_fixedAfterTurningOff_requiresAmount() {
+        val viewModel = viewModel()
+        viewModel.onIntent(RecurringEditIntent.AmountVariesChanged(true))
+        viewModel.onIntent(RecurringEditIntent.CategorySelected(food.id))
+        viewModel.onIntent(RecurringEditIntent.NameChanged("가스비"))
+        viewModel.onIntent(RecurringEditIntent.AmountVariesChanged(false))
+
+        viewModel.onIntent(RecurringEditIntent.SaveClicked)
+
+        assertTrue(viewModel.uiState.value.isAmountError)
+        assertEquals(listOf(stored), recurringRepository.items.value)
+    }
+
+    @Test
+    fun amountVariesChanged_clearsAmountError() {
+        val viewModel = viewModel()
+        viewModel.onIntent(RecurringEditIntent.SaveClicked)
+        assertTrue(viewModel.uiState.value.isAmountError)
+
+        viewModel.onIntent(RecurringEditIntent.AmountVariesChanged(true))
+
+        assertTrue(viewModel.uiState.value.amountVaries)
+        assertFalse(viewModel.uiState.value.isAmountError)
+    }
+
+    @Test
+    fun edit_amountVariesWithoutAmount_loadsEmptyAmount() {
+        recurringRepository.items.value = listOf(stored.copy(amountVaries = true, amount = 0))
+
+        val state = viewModel(recurringId = stored.id).uiState.value
+
+        assertTrue(state.amountVaries)
+        assertEquals("", state.amountInput)
+    }
+
+    @Test
+    fun edit_turnOnAmountVaries_isSavedAndReloaded() = runTest {
+        val viewModel = viewModel(recurringId = stored.id)
+        viewModel.onIntent(RecurringEditIntent.AmountVariesChanged(true))
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(RecurringEditIntent.SaveClicked)
+
+            assertEquals(RecurringEditSideEffect.NavigateBack, awaitItem())
+        }
+        val reloaded = viewModel(recurringId = stored.id).uiState.value
+        assertTrue(reloaded.amountVaries)
+        assertEquals("55000", reloaded.amountInput)
+    }
+
     // 수정
 
     @Test

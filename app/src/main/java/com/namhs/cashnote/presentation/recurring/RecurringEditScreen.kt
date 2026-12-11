@@ -4,12 +4,16 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -27,6 +31,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -42,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -177,17 +183,38 @@ private fun RecurringEditForm(
             onSelect = { onIntent(RecurringEditIntent.PaymentMethodSelected(it)) }
         )
 
+        AmountVariesSwitch(
+            checked = state.amountVaries,
+            onCheckedChange = { onIntent(RecurringEditIntent.AmountVariesChanged(it)) }
+        )
+
         OutlinedTextField(
             value = state.amountInput,
             onValueChange = { onIntent(RecurringEditIntent.AmountChanged(it)) },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.transaction_amount_label)) },
+            label = {
+                Text(
+                    stringResource(
+                        if (state.amountVaries) {
+                            R.string.recurring_expected_amount_label
+                        } else {
+                            R.string.transaction_amount_label
+                        }
+                    )
+                )
+            },
             suffix = { Text(stringResource(R.string.transaction_amount_suffix)) },
             isError = state.isAmountError,
-            supportingText = if (state.isAmountError) {
-                { Text(stringResource(R.string.transaction_amount_error)) }
-            } else {
-                null
+            supportingText = when {
+                state.isAmountError -> {
+                    { Text(stringResource(R.string.transaction_amount_error)) }
+                }
+
+                state.amountVaries -> {
+                    { Text(stringResource(R.string.recurring_amount_varies_hint)) }
+                }
+
+                else -> null
             },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true
@@ -234,7 +261,13 @@ private fun RecurringEditForm(
         )
 
         Text(
-            text = stringResource(R.string.recurring_edit_guide),
+            text = stringResource(
+                if (state.amountVaries) {
+                    R.string.recurring_edit_guide_varies
+                } else {
+                    R.string.recurring_edit_guide
+                }
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -246,6 +279,29 @@ private fun RecurringEditForm(
         ) {
             Text(stringResource(R.string.action_save))
         }
+    }
+}
+
+/**
+ * "금액이 매번 달라요" 스위치 줄. 줄 전체를 눌러도 바뀌고, 스크린리더는 문구와 켜짐 상태를 함께 읽는다
+ */
+@Composable
+private fun AmountVariesSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = stringResource(R.string.recurring_amount_varies_label),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(16.dp))
+        // 줄이 눌림을 받으므로 스위치 자체는 누를 수 없게 둔다
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -344,6 +400,25 @@ private fun RecurringEditScreenPreview() {
             state = RecurringEditUiState(
                 categories = previewCategories,
                 dayOfMonth = 31,
+                startDate = LocalDate.of(2026, 12, 11)
+            ),
+            onIntent = {}
+        )
+    }
+}
+
+@Preview(name = "금액 변동", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Preview(name = "금액 변동 다크", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun RecurringEditScreenAmountVariesPreview() {
+    CashNoteTheme {
+        RecurringEditScreen(
+            state = RecurringEditUiState(
+                categories = previewCategories,
+                amountVaries = true,
+                selectedCategoryId = 4,
+                name = "가스비",
+                dayOfMonth = 20,
                 startDate = LocalDate.of(2026, 12, 11)
             ),
             onIntent = {}

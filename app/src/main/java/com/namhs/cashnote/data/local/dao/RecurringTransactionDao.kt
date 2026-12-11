@@ -37,7 +37,8 @@ interface RecurringTransactionDao {
         """
         UPDATE recurring_transactions SET
             name = :name, amount = :amount, type = :type, category_id = :categoryId,
-            payment_method = :paymentMethod, day_of_month = :dayOfMonth, start_date = :startDate
+            payment_method = :paymentMethod, day_of_month = :dayOfMonth, start_date = :startDate,
+            amount_varies = :amountVaries
         WHERE id = :id
         """
     )
@@ -49,7 +50,8 @@ interface RecurringTransactionDao {
         categoryId: Long,
         paymentMethod: PaymentMethod,
         dayOfMonth: Int,
-        startDate: LocalDate
+        startDate: LocalDate,
+        amountVaries: Boolean
     )
 
     @Query("UPDATE recurring_transactions SET enabled = :enabled WHERE id = :id")

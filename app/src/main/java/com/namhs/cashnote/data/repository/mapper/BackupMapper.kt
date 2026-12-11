@@ -93,7 +93,8 @@ fun RecurringTransactionEntity.toBackupDto(): RecurringTransactionBackupDto =
         dayOfMonth = dayOfMonth,
         startDate = startDate.toString(),
         enabled = enabled,
-        lastRecordedDate = lastRecordedDate?.toString()
+        lastRecordedDate = lastRecordedDate?.toString(),
+        amountVaries = amountVaries
     )
 
 fun RecurringTransactionBackupDto.toEntity(): RecurringTransactionEntity =
@@ -109,7 +110,8 @@ fun RecurringTransactionBackupDto.toEntity(): RecurringTransactionEntity =
         dayOfMonth = dayOfMonth,
         startDate = LocalDate.parse(startDate),
         enabled = enabled,
-        lastRecordedDate = lastRecordedDate?.let(LocalDate::parse)
+        lastRecordedDate = lastRecordedDate?.let(LocalDate::parse),
+        amountVaries = amountVaries
     )
 
 fun BudgetEntity.toBackupDto(): BudgetBackupDto =

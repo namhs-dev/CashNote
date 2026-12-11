@@ -45,4 +45,11 @@ interface RecurringTransactionRepository {
         dueDates: List<LocalDate>,
         createdAt: Instant
     ): List<Transaction>
+
+    /**
+     * 거래는 기록하지 않고 [dueDates]까지 처리한 것으로만 표시한다. 금액 변동 반복 거래에 쓴다.
+     *
+     * [record]와 같이, [recurring]을 읽은 뒤 다른 실행이 먼저 처리했거나 꺼졌으면 바꾸지 않고 false를 반환한다.
+     */
+    suspend fun markProcessed(recurring: RecurringTransaction, dueDates: List<LocalDate>): Boolean
 }
