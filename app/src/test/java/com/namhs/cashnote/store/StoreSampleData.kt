@@ -7,6 +7,7 @@ import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.model.ForeignAmount
 import com.namhs.cashnote.domain.model.MonthlySummary
 import com.namhs.cashnote.domain.model.PaymentMethod
+import com.namhs.cashnote.domain.model.PercentRounding
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.domain.model.TransactionWithCategory
@@ -100,19 +101,30 @@ object StoreSampleData {
         paymentMethod = PaymentMethod.CARD
     )
 
+    private val statisticsAmounts = listOf(
+        food to 412_000L,
+        housing to 350_000L,
+        shopping to 186_300L,
+        transport to 98_000L,
+        leisure to 84_000L,
+        health to 32_000L,
+        etcExpense to 22_000L
+    )
+
+    // 앱과 같은 방식으로 정수 퍼센트를 나눠 범례 합이 100%가 되게 한다 (#174)
+    private val statisticsPercents =
+        PercentRounding.largestRemainder(statisticsAmounts.map { (_, amount) -> amount })
+
     val statistics = StatisticsUiState(
         month = month,
         isLoading = false,
-        expenses = listOf(
-            food to 412_000L,
-            housing to 350_000L,
-            shopping to 186_300L,
-            transport to 98_000L,
-            leisure to 84_000L,
-            health to 32_000L,
-            etcExpense to 22_000L
-        ).map { (category, amount) ->
-            CategoryExpense(category, amount, amount.toFloat() / TOTAL_EXPENSE)
+        expenses = statisticsAmounts.mapIndexed { index, (category, amount) ->
+            CategoryExpense(
+                category = category,
+                amount = amount,
+                ratio = amount.toFloat() / TOTAL_EXPENSE,
+                percent = statisticsPercents[index]
+            )
         }
     )
 

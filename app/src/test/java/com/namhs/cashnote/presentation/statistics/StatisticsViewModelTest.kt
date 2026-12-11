@@ -45,7 +45,10 @@ class StatisticsViewModelTest {
         assertFalse(state.isLoading)
         assertEquals(thisMonth, state.month)
         assertEquals(
-            listOf(CategoryExpense(food, 30_000, 0.75f), CategoryExpense(transport, 10_000, 0.25f)),
+            listOf(
+                CategoryExpense(food, 30_000, 0.75f, 75),
+                CategoryExpense(transport, 10_000, 0.25f, 25)
+            ),
             state.expenses
         )
         assertEquals(40_000L, state.totalExpense)
@@ -59,7 +62,7 @@ class StatisticsViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals(nextMonth, state.month)
-        assertEquals(listOf(CategoryExpense(transport, 5_000, 1f)), state.expenses)
+        assertEquals(listOf(CategoryExpense(transport, 5_000, 1f, 100)), state.expenses)
     }
 
     @Test
