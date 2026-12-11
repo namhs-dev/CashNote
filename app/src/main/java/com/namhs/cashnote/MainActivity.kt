@@ -85,7 +85,15 @@ class MainActivity : ComponentActivity() {
                         onFinished = { viewModel.onIntent(MainIntent.OnboardingFinished) }
                     )
                 } else {
-                    CashNoteApp(launchTargets = launchTargets)
+                    CashNoteApp(
+                        launchTargets = launchTargets,
+                        showWhatsNew = state.showWhatsNew,
+                        isOpeningLaunchTarget = state.isOpeningLaunchTarget,
+                        onLaunchTargetOpened = {
+                            viewModel.onIntent(MainIntent.LaunchTargetOpened)
+                        },
+                        onWhatsNewDismissed = { viewModel.onIntent(MainIntent.WhatsNewDismissed) }
+                    )
                 }
             }
         }

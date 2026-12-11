@@ -6,7 +6,9 @@ import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.domain.usecase.GetThemeModeUseCase
 import com.namhs.cashnote.domain.usecase.IsExistingUserUseCase
+import com.namhs.cashnote.domain.usecase.SetWhatsNewSeenUseCase
 import com.namhs.cashnote.domain.usecase.ShouldShowOnboardingUseCase
+import com.namhs.cashnote.domain.usecase.ShouldShowWhatsNewUseCase
 import com.namhs.cashnote.presentation.navigation.AppLaunchRequest
 import com.namhs.cashnote.presentation.navigation.AppLaunchTarget
 import com.namhs.cashnote.testing.FakeBudgetRepository
@@ -21,6 +23,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -34,13 +37,84 @@ class MainViewModelTest {
 
     private var transactions = emptyList<Transaction>()
 
-    private fun viewModel() = MainViewModel(
-        getThemeMode = GetThemeModeUseCase(settingsRepository),
-        shouldShowOnboarding = ShouldShowOnboardingUseCase(
-            settingsRepository,
+    private val versionCode = 4
+
+    private fun viewModel(): MainViewModel {
+        val isExistingUser =
             IsExistingUserUseCase(FakeTransactionRepository(transactions), FakeBudgetRepository())
+        return MainViewModel(
+            getThemeMode = GetThemeModeUseCase(settingsRepository),
+            shouldShowOnboarding = ShouldShowOnboardingUseCase(settingsRepository, isExistingUser),
+            shouldShowWhatsNew = ShouldShowWhatsNewUseCase(
+                settingsRepository,
+                isExistingUser,
+                versionCode,
+                listOf("백업 파일로 데이터를 저장하고 복원할 수 있어요")
+            ),
+            setWhatsNewSeen = SetWhatsNewSeenUseCase(settingsRepository, versionCode)
         )
+    }
+
+    private fun existingTransaction() = Transaction(
+        amount = 5_000,
+        type = TransactionType.EXPENSE,
+        categoryId = 1,
+        date = LocalDate.of(2026, 11, 13),
+        createdAt = Instant.parse("2026-11-13T03:00:00Z")
     )
+
+    // 업데이트 후 바뀐 점 안내
+
+    @Test
+    fun newInstall_doesNotShowWhatsNew() {
+        val state = viewModel().uiState.value
+
+        assertEquals(true, state.showOnboarding)
+        assertFalse(state.showWhatsNew)
+        assertEquals(versionCode, settingsRepository.whatsNewSeenVersionCode)
+    }
+
+    @Test
+    fun updateWithData_showsWhatsNewWithoutSaving() {
+        transactions = listOf(existingTransaction())
+
+        val state = viewModel().uiState.value
+
+        assertEquals(false, state.showOnboarding)
+        assertTrue(state.showWhatsNew)
+        assertNull(settingsRepository.whatsNewSeenVersionCode)
+    }
+
+    @Test
+    fun whatsNewDismissed_hidesAndSaves() {
+        transactions = listOf(existingTransaction())
+        val viewModel = viewModel()
+
+        viewModel.onIntent(MainIntent.WhatsNewDismissed)
+
+        assertFalse(viewModel.uiState.value.showWhatsNew)
+        assertEquals(versionCode, settingsRepository.whatsNewSeenVersionCode)
+        // 다시 실행하면 안 보인다
+        assertFalse(viewModel().uiState.value.showWhatsNew)
+    }
+
+    @Test
+    fun launchTarget_blocksWhatsNewUntilOpened_withoutSaving() {
+        transactions = listOf(existingTransaction())
+        val viewModel = viewModel()
+
+        viewModel.onIntent(
+            MainIntent.LaunchTargetReceived(AppLaunchRequest(AppLaunchTarget.NEW_TRANSACTION))
+        )
+        assertTrue(viewModel.uiState.value.isOpeningLaunchTarget)
+
+        viewModel.onIntent(MainIntent.LaunchTargetOpened)
+        val state = viewModel.uiState.value
+        assertFalse(state.isOpeningLaunchTarget)
+        // 띄울 차례는 그대로라 홈으로 돌아오면 뜬다. 보지 않았으니 저장하지 않는다
+        assertTrue(state.showWhatsNew)
+        assertNull(settingsRepository.whatsNewSeenVersionCode)
+    }
 
     // 첫 실행 안내
 

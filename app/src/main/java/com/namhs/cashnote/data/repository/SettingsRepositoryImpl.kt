@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.namhs.cashnote.domain.model.BudgetLevel
 import com.namhs.cashnote.domain.model.NotificationSettings
@@ -53,6 +54,13 @@ class SettingsRepositoryImpl @Inject constructor(private val dataStore: DataStor
 
     override suspend fun setOnboardingCompleted() {
         dataStore.edit { it[ONBOARDING_COMPLETED] = true }
+    }
+
+    override suspend fun getWhatsNewSeenVersionCode(): Int? =
+        dataStore.data.first()[WHATS_NEW_SEEN_VERSION_CODE]
+
+    override suspend fun setWhatsNewSeenVersionCode(versionCode: Int) {
+        dataStore.edit { it[WHATS_NEW_SEEN_VERSION_CODE] = versionCode }
     }
 
     override fun observeNotificationSettings(): Flow<NotificationSettings> =
@@ -105,6 +113,7 @@ class SettingsRepositoryImpl @Inject constructor(private val dataStore: DataStor
         val DEFAULT_CURRENCY = stringPreferencesKey("default_currency")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val WHATS_NEW_SEEN_VERSION_CODE = intPreferencesKey("whats_new_seen_version_code")
         val REMINDER_ENABLED = booleanPreferencesKey("reminder_enabled")
         val REMINDER_TIME = stringPreferencesKey("reminder_time")
         val BUDGET_ALERT_ENABLED = booleanPreferencesKey("budget_alert_enabled")
