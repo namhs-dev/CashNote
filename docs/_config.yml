@@ -1,5 +1,7 @@
 title: 포켓장부
 description: 회원가입 없이 바로 쓰는 오프라인 우선 가계부 Android 앱
+# 기본 테마(primer)가 <html lang>에 쓴다. 없으면 en-US라 브라우저가 영어 페이지로 보고 번역을 권한다
+lang: ko
 exclude:
   - store/
   - icon/

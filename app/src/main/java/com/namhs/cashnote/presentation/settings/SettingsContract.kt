@@ -59,6 +59,9 @@ sealed interface SettingsIntent {
 
     data object OssLicensesClicked : SettingsIntent
 
+    /** 도움말의 "자주 묻는 질문" (#115) */
+    data object FaqClicked : SettingsIntent
+
     /** 앱 정보의 "사용법 다시 보기" */
     data object ReplayOnboardingClicked : SettingsIntent
 
@@ -71,8 +74,8 @@ sealed interface SettingsIntent {
     /** 앱 정보의 "개인정보처리방침" */
     data object PrivacyPolicyClicked : SettingsIntent
 
-    /** 브라우저가 없어 개인정보처리방침을 열지 못했다고 Route가 알려 준다 */
-    data object BrowserUnavailable : SettingsIntent
+    /** 브라우저가 없어 [page]를 열지 못했다고 Route가 알려 준다 */
+    data class BrowserUnavailable(val page: WebPage) : SettingsIntent
 
     /** 기록 리마인더 켜기/끄기 */
     data class ReminderToggled(val enabled: Boolean) : SettingsIntent
@@ -139,11 +142,11 @@ sealed interface SettingsSideEffect {
     /** 메일 앱이 없다. 문의 주소를 알려 주고 복사할 수 있게 한다 */
     data object ShowContactEmailUnavailable : SettingsSideEffect
 
-    /** 게시된 개인정보처리방침 페이지를 브라우저로 연다 */
-    data object OpenPrivacyPolicy : SettingsSideEffect
+    /** GitHub Pages에 게시한 [page]를 앱 안의 브라우저 창(Custom Tabs)으로 연다 */
+    data class OpenWebPage(val page: WebPage) : SettingsSideEffect
 
-    /** 브라우저가 없다. 방침 주소를 알려 주고 복사할 수 있게 한다 */
-    data object ShowBrowserUnavailable : SettingsSideEffect
+    /** 브라우저가 없다. [page]의 주소를 알려 주고 복사할 수 있게 한다 */
+    data class ShowBrowserUnavailable(val page: WebPage) : SettingsSideEffect
 
     /** 알림을 켜려면 권한이 필요하다. Route가 권한 창을 띄우고 결과를 돌려준다 */
     data class RequestNotificationPermission(val target: NotificationTarget) :
@@ -162,4 +165,11 @@ sealed interface SettingsSideEffect {
 
     /** 복원을 마쳤다. 복원한 내역 수를 알린다 */
     data class ShowRestored(val transactionCount: Int) : SettingsSideEffect
+}
+
+/** 설정에서 여는 GitHub Pages 문서. 주소는 Route가 strings.xml에서 고른다 */
+enum class WebPage {
+    /** 자주 묻는 질문 (#115) */
+    FAQ,
+    PRIVACY_POLICY
 }

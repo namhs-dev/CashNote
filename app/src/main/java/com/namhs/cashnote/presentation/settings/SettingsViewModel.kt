@@ -101,12 +101,14 @@ class SettingsViewModel @Inject constructor(
             SettingsIntent.ContactEmailUnavailable ->
                 postSideEffect(SettingsSideEffect.ShowContactEmailUnavailable)
 
-            SettingsIntent.PrivacyPolicyClicked -> postSideEffect(
-                SettingsSideEffect.OpenPrivacyPolicy
-            )
+            SettingsIntent.FaqClicked ->
+                postSideEffect(SettingsSideEffect.OpenWebPage(WebPage.FAQ))
 
-            SettingsIntent.BrowserUnavailable ->
-                postSideEffect(SettingsSideEffect.ShowBrowserUnavailable)
+            SettingsIntent.PrivacyPolicyClicked ->
+                postSideEffect(SettingsSideEffect.OpenWebPage(WebPage.PRIVACY_POLICY))
+
+            is SettingsIntent.BrowserUnavailable ->
+                postSideEffect(SettingsSideEffect.ShowBrowserUnavailable(intent.page))
 
             // 알림 설정도 저장하면 구독 중인 설정이 바뀌어 State에 반영된다
             is SettingsIntent.ReminderToggled ->
