@@ -189,18 +189,34 @@ class SettingsViewModelTest {
         viewModel.sideEffect.test {
             viewModel.onIntent(SettingsIntent.PrivacyPolicyClicked)
 
-            assertEquals(SettingsSideEffect.OpenPrivacyPolicy, awaitItem())
+            assertEquals(SettingsSideEffect.OpenWebPage(WebPage.PRIVACY_POLICY), awaitItem())
         }
     }
 
     @Test
-    fun browserUnavailable_showsUrl() = runTest {
+    fun faqClicked_opensFaq() = runTest {
         val viewModel = viewModel()
 
         viewModel.sideEffect.test {
-            viewModel.onIntent(SettingsIntent.BrowserUnavailable)
+            viewModel.onIntent(SettingsIntent.FaqClicked)
 
-            assertEquals(SettingsSideEffect.ShowBrowserUnavailable, awaitItem())
+            assertEquals(SettingsSideEffect.OpenWebPage(WebPage.FAQ), awaitItem())
+        }
+    }
+
+    @Test
+    fun browserUnavailable_showsUrlOfThatPage() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(SettingsIntent.BrowserUnavailable(WebPage.FAQ))
+            assertEquals(SettingsSideEffect.ShowBrowserUnavailable(WebPage.FAQ), awaitItem())
+
+            viewModel.onIntent(SettingsIntent.BrowserUnavailable(WebPage.PRIVACY_POLICY))
+            assertEquals(
+                SettingsSideEffect.ShowBrowserUnavailable(WebPage.PRIVACY_POLICY),
+                awaitItem()
+            )
         }
     }
 

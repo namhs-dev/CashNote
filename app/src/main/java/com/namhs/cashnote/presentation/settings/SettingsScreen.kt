@@ -50,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -77,6 +78,7 @@ import com.namhs.cashnote.domain.model.BackupSummary
 import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.model.NotificationSettings
 import com.namhs.cashnote.domain.model.ThemeMode
+import com.namhs.cashnote.presentation.component.rememberWebPageOpener
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.math.BigDecimal
 import java.time.Instant
@@ -99,6 +101,10 @@ fun SettingsRoute(
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val resources = LocalResources.current
+    // 자주 묻는 질문·개인정보처리방침을 앱 테마 색의 Custom Tabs로 연다.
+    // 앱 테마를 바꾸면 다른 함수가 되는데 아래 LaunchedEffect(viewModel)는 다시 시작하지 않으므로,
+    // 처음 값에 묶이지 않게 최신 함수를 읽는다
+    val openWebPage by rememberUpdatedState(rememberWebPageOpener())
     val activity = LocalActivity.current
 
     // 권한 창이 떠 있는 동안 화면이 다시 만들어져도 무엇을 켜려 했는지 잃지 않게 저장한다
@@ -182,25 +188,21 @@ fun SettingsRoute(
                     }
                 }
 
-                SettingsSideEffect.OpenPrivacyPolicy ->
-                    if (!openUrl(context, resources.getString(R.string.privacy_policy_url))) {
-                        viewModel.onIntent(SettingsIntent.BrowserUnavailable)
+                is SettingsSideEffect.OpenWebPage ->
+                    if (!openWebPage(resources.getString(effect.page.urlRes))) {
+                        viewModel.onIntent(SettingsIntent.BrowserUnavailable(effect.page))
                     }
 
                 // 문의 메일과 같이 주소를 보여 주고 복사할 수 있게 한다
-                SettingsSideEffect.ShowBrowserUnavailable -> launch {
-                    val url = resources.getString(R.string.privacy_policy_url)
+                is SettingsSideEffect.ShowBrowserUnavailable -> launch {
+                    val url = resources.getString(effect.page.urlRes)
                     val result = snackbarHostState.showSnackbar(
                         message = resources.getString(R.string.browser_unavailable, url),
                         actionLabel = resources.getString(R.string.action_copy),
                         duration = SnackbarDuration.Long
                     )
                     if (result == SnackbarResult.ActionPerformed) {
-                        copyToClipboard(
-                            context,
-                            resources.getString(R.string.settings_privacy_policy),
-                            url
-                        )
+                        copyToClipboard(context, resources.getString(effect.page.titleRes), url)
                     }
                 }
 
@@ -294,13 +296,19 @@ private fun openContactEmail(context: Context): Boolean {
     }
 }
 
-/** 웹 페이지를 기본 브라우저로 연다. 브라우저가 없으면 false (메일과 같은 이유로 예외로 판단한다) */
-private fun openUrl(context: Context, url: String): Boolean = try {
-    context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-    true
-} catch (e: ActivityNotFoundException) {
-    false
-}
+/** GitHub Pages 문서의 주소 */
+private val WebPage.urlRes: Int
+    get() = when (this) {
+        WebPage.FAQ -> R.string.faq_url
+        WebPage.PRIVACY_POLICY -> R.string.privacy_policy_url
+    }
+
+/** 주소를 복사할 때 클립보드에 붙는 이름. 설정 목록의 항목 이름과 같다 */
+private val WebPage.titleRes: Int
+    get() = when (this) {
+        WebPage.FAQ -> R.string.settings_faq
+        WebPage.PRIVACY_POLICY -> R.string.settings_privacy_policy
+    }
 
 /** Android 13+는 복사하면 시스템이 알림을 띄워 주므로 따로 안내하지 않는다 */
 private fun copyToClipboard(context: Context, label: String, text: String) {
@@ -369,6 +377,11 @@ fun SettingsScreen(
                 DataItems(isWorking = state.isBackupWorking, onIntent = onIntent)
             }
             SettingsSection(title = stringResource(R.string.settings_section_help)) {
+                // 문의하기 전에 스스로 답을 찾을 수 있게 맨 위에 둔다
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_faq)) },
+                    modifier = Modifier.clickable { onIntent(SettingsIntent.FaqClicked) }
+                )
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.settings_replay_onboarding)) },
                     modifier = Modifier.clickable {
