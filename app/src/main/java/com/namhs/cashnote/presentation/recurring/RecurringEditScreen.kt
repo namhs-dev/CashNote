@@ -205,16 +205,17 @@ private fun RecurringEditForm(
             },
             suffix = { Text(stringResource(R.string.transaction_amount_suffix)) },
             isError = state.isAmountError,
-            supportingText = when {
-                state.isAmountError -> {
-                    { Text(stringResource(R.string.transaction_amount_error)) }
-                }
-
-                state.amountVaries -> {
-                    { Text(stringResource(R.string.recurring_amount_varies_hint)) }
-                }
-
-                else -> null
+            // 스위치를 켜고 끌 때 같은 자리의 설명이 바뀌어 자동 기록과 알림의 차이를 보여 준다
+            supportingText = {
+                Text(
+                    stringResource(
+                        when {
+                            state.isAmountError -> R.string.transaction_amount_error
+                            state.amountVaries -> R.string.recurring_amount_varies_hint
+                            else -> R.string.recurring_amount_fixed_hint
+                        }
+                    )
+                )
             },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true
@@ -257,19 +258,14 @@ private fun RecurringEditForm(
         DateField(
             date = state.startDate,
             onDateSelect = { onIntent(RecurringEditIntent.StartDateSelected(it)) },
-            dateLabel = stringResource(R.string.recurring_start_date_label)
-        )
-
-        Text(
-            text = stringResource(
+            dateLabel = stringResource(R.string.recurring_start_date_label),
+            supportingText = stringResource(
                 if (state.amountVaries) {
-                    R.string.recurring_edit_guide_varies
+                    R.string.recurring_start_date_hint_varies
                 } else {
-                    R.string.recurring_edit_guide
+                    R.string.recurring_start_date_hint
                 }
-            ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         )
 
         Button(

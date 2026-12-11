@@ -145,7 +145,8 @@ internal fun CategorySelector(
 internal fun DateField(
     date: LocalDate,
     onDateSelect: (LocalDate) -> Unit,
-    dateLabel: String = stringResource(R.string.transaction_date_label)
+    dateLabel: String = stringResource(R.string.transaction_date_label),
+    supportingText: String? = null
 ) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
     val formatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG) }
@@ -162,6 +163,7 @@ internal fun DateField(
                 .clearAndSetSemantics {},
             readOnly = true,
             label = { Text(dateLabel) },
+            supportingText = supportingText?.let { { Text(it) } },
             singleLine = true
         )
         Box(
@@ -171,8 +173,11 @@ internal fun DateField(
                     onClickLabel = stringResource(R.string.transaction_date_select),
                     role = Role.Button
                 ) { showDialog = true }
-                // "날짜, 2026년 11월 16일, 버튼"처럼 읽힌다
-                .semantics { contentDescription = "$dateLabel, $dateText" }
+                // "날짜, 2026년 11월 16일, 버튼"처럼 읽힌다. 입력창의 의미를 지웠으므로 설명도 여기서 함께 읽힌다
+                .semantics {
+                    contentDescription = listOfNotNull(dateLabel, dateText, supportingText)
+                        .joinToString(", ")
+                }
         )
     }
 
