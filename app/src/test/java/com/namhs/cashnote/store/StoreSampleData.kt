@@ -8,6 +8,8 @@ import com.namhs.cashnote.domain.model.ForeignAmount
 import com.namhs.cashnote.domain.model.MonthlySummary
 import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.PercentRounding
+import com.namhs.cashnote.domain.model.RecurringTransaction
+import com.namhs.cashnote.domain.model.RecurringTransactionWithCategory
 import com.namhs.cashnote.domain.model.StatisticsPeriod
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
@@ -15,6 +17,7 @@ import com.namhs.cashnote.domain.model.TransactionWithCategory
 import com.namhs.cashnote.presentation.category.CategoryManageUiState
 import com.namhs.cashnote.presentation.home.DailyTransactions
 import com.namhs.cashnote.presentation.home.HomeUiState
+import com.namhs.cashnote.presentation.recurring.RecurringListUiState
 import com.namhs.cashnote.presentation.statistics.StatisticsUiState
 import com.namhs.cashnote.presentation.transaction.TransactionEditUiState
 import java.math.BigDecimal
@@ -36,11 +39,14 @@ object StoreSampleData {
     private val housing = expense(4, "주거·통신", "housing", 0xFF7986CB)
     private val health = expense(5, "의료·건강", "health", 0xFFE57373)
     private val leisure = expense(6, "문화·여가", "leisure", 0xFFFFD54F)
+
+    // 1.2부터 새 설치 기본 카테고리. 기타 지출 바로 앞에 둔다 (#146)
+    private val household = expense(11, "생활용품", "household", 0xFFAED581)
     private val etcExpense = expense(7, "기타 지출", "etc", 0xFF90A4AE)
     private val salary = Category(8, "급여", TransactionType.INCOME, "salary", 0xFF81C784)
 
     private val expenseCategories =
-        listOf(food, transport, shopping, housing, health, leisure, etcExpense)
+        listOf(food, transport, shopping, housing, health, leisure, household, etcExpense)
 
     // 24.99달러 × 1,450.5 = 36,248원 (반올림)
     private val usdRate = ExchangeRate(
@@ -105,9 +111,10 @@ object StoreSampleData {
     private val statisticsAmounts = listOf(
         food to 412_000L,
         housing to 350_000L,
-        shopping to 186_300L,
+        shopping to 141_300L,
         transport to 98_000L,
         leisure to 84_000L,
+        household to 45_000L,
         health to 32_000L,
         etcExpense to 22_000L
     )
@@ -133,6 +140,41 @@ object StoreSampleData {
     val categoryManage = CategoryManageUiState(
         type = TransactionType.EXPENSE,
         categories = expenseCategories
+    )
+
+    // 결제일 순서. 실제 서비스 이름은 쓰지 않는다
+    val recurringList = RecurringListUiState(
+        isLoading = false,
+        items = listOf(
+            recurring(1, "월세", 500_000, housing, PaymentMethod.BANK_TRANSFER, 5),
+            recurring(2, "통신비", 65_000, housing, PaymentMethod.CARD, 15),
+            recurring(3, "OTT 구독", 13_500, leisure, PaymentMethod.CARD, 20),
+            // 금액이 매번 다르므로 결제일에 알림을 보내고, 금액은 예상 금액이다
+            recurring(4, "가스비", 48_000, housing, PaymentMethod.BANK_TRANSFER, 25, varies = true)
+        )
+    )
+
+    private fun recurring(
+        id: Long,
+        name: String,
+        amount: Long,
+        category: Category,
+        paymentMethod: PaymentMethod,
+        dayOfMonth: Int,
+        varies: Boolean = false
+    ) = RecurringTransactionWithCategory(
+        recurring = RecurringTransaction(
+            id = id,
+            name = name,
+            amount = amount,
+            type = category.type,
+            categoryId = category.id,
+            paymentMethod = paymentMethod,
+            dayOfMonth = dayOfMonth,
+            startDate = month.atDay(1),
+            amountVaries = varies
+        ),
+        category = category
     )
 
     private fun expense(id: Long, name: String, icon: String, color: Long) =
