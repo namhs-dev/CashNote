@@ -4,6 +4,7 @@ import com.namhs.cashnote.domain.model.CategoryAmount
 import com.namhs.cashnote.domain.model.MonthlySummary
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
+import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
 
@@ -14,8 +15,15 @@ interface TransactionRepository {
     /** [month]의 수입·지출 합계를 구독한다. 거래가 없으면 0이다. */
     fun observeMonthlySummary(month: YearMonth): Flow<MonthlySummary>
 
-    /** [month]의 [type] 거래를 카테고리별로 합산해 금액이 큰 순서로 구독한다. */
-    fun observeCategoryTotals(month: YearMonth, type: TransactionType): Flow<List<CategoryAmount>>
+    /**
+     * [start] 이상 [endExclusive] 미만 날짜의 [type] 거래를 카테고리별로 합산해 금액이 큰 순서로 구독한다.
+     * 통계 기간(주·월·년·사용자 지정, #102)을 그대로 넘긴다
+     */
+    fun observeCategoryTotals(
+        start: LocalDate,
+        endExclusive: LocalDate,
+        type: TransactionType
+    ): Flow<List<CategoryAmount>>
 
     /** id로 거래를 조회한다. 없으면 null */
     suspend fun getTransaction(id: Long): Transaction?

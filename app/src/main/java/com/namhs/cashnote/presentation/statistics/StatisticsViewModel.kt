@@ -2,6 +2,7 @@ package com.namhs.cashnote.presentation.statistics
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import com.namhs.cashnote.domain.model.StatisticsPeriod
 import com.namhs.cashnote.domain.usecase.GetCategoryExpensesUseCase
 import com.namhs.cashnote.presentation.base.MviViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -41,7 +42,8 @@ class StatisticsViewModel @Inject constructor(
         viewModelScope.launch {
             uiState.map { it.month }
                 .distinctUntilChanged()
-                .flatMapLatest { month -> getCategoryExpenses(month) }
+                // 기간 선택 화면(#102 2번 PR) 전까지는 월 단위로만 본다
+                .flatMapLatest { month -> getCategoryExpenses(StatisticsPeriod.Month(month)) }
                 .collect { expenses -> setState { copy(isLoading = false, expenses = expenses) } }
         }
     }
