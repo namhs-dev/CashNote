@@ -39,6 +39,11 @@ data class TransactionEditUiState(
     val memo: String = "",
     /** 결제수단. 새 거래는 가장 흔한 카드로 시작하고, 수정할 때는 거래의 값을 쓴다 */
     val paymentMethod: PaymentMethod = PaymentMethod.CARD,
+    /**
+     * 금액 변동 반복 거래의 금액 입력 알림으로 열었을 때 그 반복 거래의 예상 금액(원). 없으면 null.
+     * 값으로 채우지 않고 금액 칸 안내로만 보여 준다 (#104)
+     */
+    val expectedAmount: Long? = null,
     /** 저장 시 금액이 비었거나 0 이하였다 */
     val isAmountError: Boolean = false,
     /** 저장 시 카테고리를 고르지 않았다 */

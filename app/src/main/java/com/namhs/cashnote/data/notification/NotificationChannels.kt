@@ -13,6 +13,7 @@ import com.namhs.cashnote.R
 object NotificationChannels {
     const val REMINDER = "reminder"
     const val BUDGET = "budget"
+    const val RECURRING = "recurring"
 
     /** 앱 시작 시 호출한다. 이미 있으면 이름·설명만 갱신된다 */
     fun create(context: Context) {
@@ -31,8 +32,16 @@ object NotificationChannels {
             .setName(context.getString(R.string.notification_channel_budget))
             .setDescription(context.getString(R.string.notification_channel_budget_description))
             .build()
+        // 반복 거래 기록·금액 입력 요청 (#104). 리마인더처럼 급하지 않아 기본 중요도로 둔다
+        val recurring = NotificationChannelCompat.Builder(
+            RECURRING,
+            NotificationManagerCompat.IMPORTANCE_DEFAULT
+        )
+            .setName(context.getString(R.string.notification_channel_recurring))
+            .setDescription(context.getString(R.string.notification_channel_recurring_description))
+            .build()
         NotificationManagerCompat.from(context).createNotificationChannelsCompat(
-            listOf(reminder, budget)
+            listOf(reminder, budget, recurring)
         )
     }
 }

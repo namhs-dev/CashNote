@@ -57,6 +57,7 @@ import com.namhs.cashnote.presentation.component.CategorySelector
 import com.namhs.cashnote.presentation.component.DateField
 import com.namhs.cashnote.presentation.component.PaymentMethodSelector
 import com.namhs.cashnote.presentation.component.TypeSelector
+import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.component.withNoBreakSpaces
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.math.BigDecimal
@@ -340,6 +341,12 @@ private fun AmountSupportingText(state: TransactionEditUiState, modifier: Modifi
                 conversion
             }
         }
+
+        // 금액 변동 반복 거래의 금액 입력 알림으로 열었으면 예상 금액을 참고로 보여 준다 (#104)
+        code == null && state.expectedAmount != null -> stringResource(
+            R.string.recurring_expected_amount,
+            formatAmount(state.expectedAmount)
+        )
 
         else -> return
     }
