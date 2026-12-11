@@ -13,6 +13,7 @@ import com.namhs.cashnote.data.local.database.DefaultCategoryCallback
 import com.namhs.cashnote.data.local.entity.BudgetEntity
 import com.namhs.cashnote.data.local.entity.CategoryEntity
 import com.namhs.cashnote.data.local.entity.ExchangeRateEntity
+import com.namhs.cashnote.data.local.entity.RecurringTransactionEntity
 import com.namhs.cashnote.data.local.entity.TransactionEntity
 import com.namhs.cashnote.domain.model.BackupSummary
 import com.namhs.cashnote.domain.model.InspectBackupResult
@@ -21,6 +22,7 @@ import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.RestoreBackupResult
 import com.namhs.cashnote.domain.model.ThemeMode
 import com.namhs.cashnote.domain.model.TransactionType
+import com.namhs.cashnote.domain.usecase.RecordDueRecurringTransactionsUseCase
 import java.io.File
 import java.math.BigDecimal
 import java.time.Clock
@@ -124,6 +126,34 @@ class BackupRepositoryImplTest {
                 reminderTime = LocalTime.of(22, 30),
                 budgetAlertEnabled = true
             )
+        ),
+        recurringTransactions = listOf(
+            // 12월 10일 결제일까지 기록한 반복 거래
+            RecurringTransactionEntity(
+                id = 5,
+                name = "여행 적금",
+                amount = 100_000,
+                type = TransactionType.EXPENSE,
+                categoryId = travel.id,
+                paymentMethod = PaymentMethod.BANK_TRANSFER,
+                dayOfMonth = 10,
+                startDate = LocalDate.of(2026, 10, 1),
+                enabled = true,
+                lastRecordedDate = LocalDate.of(2026, 12, 10)
+            ),
+            // 11월까지만 기록한 반복 거래. 12월 1일 결제일이 빠져 있다
+            RecurringTransactionEntity(
+                id = 6,
+                name = "용돈",
+                amount = 300_000,
+                type = TransactionType.INCOME,
+                categoryId = salary.id,
+                paymentMethod = PaymentMethod.CASH,
+                dayOfMonth = 1,
+                startDate = LocalDate.of(2026, 10, 1),
+                enabled = true,
+                lastRecordedDate = LocalDate.of(2026, 11, 1)
+            )
         )
     )
 
@@ -144,8 +174,21 @@ class BackupRepositoryImplTest {
         updatedAt = Instant.parse("2026-12-11T03:00:00Z")
     )
 
-    /** 이 기기에 원래 있던 데이터: 기본 카테고리, 거래 1건, 예산, 환율, 설정 */
+    /** 이 기기에 원래 있던 데이터: 기본 카테고리, 거래 1건, 반복 거래 1건, 예산, 환율, 설정 */
     private suspend fun putExistingData() {
+        // 백업에 없는 카테고리(2)를 쓰므로, 복원할 때 카테고리보다 먼저 지워져야 한다
+        database.recurringTransactionDao().insert(
+            RecurringTransactionEntity(
+                name = "교통카드",
+                amount = 50_000,
+                type = TransactionType.EXPENSE,
+                categoryId = 2,
+                paymentMethod = PaymentMethod.CARD,
+                dayOfMonth = 20,
+                startDate = LocalDate.of(2026, 12, 1),
+                enabled = true
+            )
+        )
         database.transactionDao().insert(
             TransactionEntity(
                 amount = 9_000,
@@ -181,13 +224,38 @@ class BackupRepositoryImplTest {
             BackupSnapshot(
                 categories = listOf(food, salary, travel),
                 transactions = backupContent.transactions,
-                budgets = backupContent.budgets
+                budgets = backupContent.budgets,
+                recurringTransactions = backupContent.recurringTransactions
             ),
             database.backupDao().snapshot()
         )
         assertEquals(backupContent.settings, currentSettings())
         // 환율 캐시는 그대로
         assertEquals(listOf(rate), database.exchangeRateDao().observeAll().first())
+    }
+
+    @Test
+    fun afterRestore_recordDue_doesNotRecordAlreadyRecordedMonths() = runBlocking {
+        putExistingData()
+        repository.restoreBackup(backupJson())
+        val recordDue = RecordDueRecurringTransactionsUseCase(
+            RecurringTransactionRepositoryImpl(database.recurringTransactionDao()),
+            clock
+        )
+
+        // 오늘(12월 11일) 기준: 여행 적금은 12월 10일까지 기록했으므로 없음, 용돈은 빠진 12월 1일만
+        val recorded = recordDue()
+
+        assertEquals(
+            listOf("용돈" to LocalDate.of(2026, 12, 1)),
+            recorded.map { it.memo to it.date }
+        )
+        assertEquals(
+            LocalDate.of(2026, 12, 10),
+            database.recurringTransactionDao().getById(5)?.lastRecordedDate
+        )
+        // 한 번 더 돌려도 새로 기록되는 것이 없다
+        assertTrue(recordDue().isEmpty())
     }
 
     @Test

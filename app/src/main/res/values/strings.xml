@@ -143,6 +143,7 @@
     <string name="category_delete_confirm_message">삭제한 카테고리는 되돌릴 수 없습니다</string>
     <!-- %1$d: 이 카테고리를 쓰는 내역 수 -->
     <string name="category_delete_in_use">%1$d건의 내역이 사용 중이라 삭제할 수 없습니다</string>
+    <string name="category_delete_in_use_recurring">%1$d건의 반복 거래가 사용 중이라 삭제할 수 없습니다</string>
     <string name="category_delete_failed">삭제하지 못했습니다. 다시 시도해 주세요</string>
     <!-- TalkBack 동작 메뉴에서 카테고리 순서를 바꾼다 -->
     <string name="category_move_up">위로 이동</string>

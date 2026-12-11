@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /**
- * Room의 거래·카테고리·예산과 DataStore의 설정 일부를 백업 파일 내용으로 만들고 복원한다 (#124).
+ * Room의 거래·카테고리·예산·반복 거래와 DataStore의 설정 일부를 백업 파일 내용으로 만들고 복원한다 (#124).
  *
  * 복원은 [BackupFormat.decode]가 검증까지 통과한 뒤에만 기존 데이터를 지운다.
  * DB는 한 트랜잭션에서 교체하고, 그다음 설정을 쓴다. DataStore는 Room 트랜잭션에 묶을 수 없어서
@@ -39,6 +39,7 @@ class BackupRepositoryImpl @Inject constructor(
             categories = snapshot.categories,
             transactions = snapshot.transactions,
             budgets = snapshot.budgets,
+            recurringTransactions = snapshot.recurringTransactions,
             settings = BackupSettings(
                 defaultCurrency = settingsRepository.observeDefaultCurrency().first(),
                 themeMode = settingsRepository.observeThemeMode().first(),
@@ -87,7 +88,12 @@ class BackupRepositoryImpl @Inject constructor(
             is BackupDecodeResult.InvalidData -> return RestoreBackupResult.InvalidData
         }
         return try {
-            backupDao.replaceAll(backup.categories, backup.transactions, backup.budgets)
+            backupDao.replaceAll(
+                categories = backup.categories,
+                transactions = backup.transactions,
+                budgets = backup.budgets,
+                recurringTransactions = backup.recurringTransactions
+            )
             writeSettings(backup.settings)
             RestoreBackupResult.Restored(
                 transactionCount = backup.transactions.size,

@@ -148,6 +148,15 @@ class CategoryManageViewModel @Inject constructor(
                             CategoryManageSideEffect.ShowCategoryInUse(result.transactionCount)
                         )
                     }
+
+                    is CategoryDeleteResult.InUseByRecurring -> {
+                        updateEditor { copy(isSaving = false) }
+                        postSideEffect(
+                            CategoryManageSideEffect.ShowCategoryUsedByRecurring(
+                                result.recurringCount
+                            )
+                        )
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e

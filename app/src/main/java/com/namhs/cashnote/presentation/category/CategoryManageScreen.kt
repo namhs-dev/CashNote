@@ -100,6 +100,15 @@ fun CategoryManageRoute(onBack: () -> Unit, viewModel: CategoryManageViewModel =
                         )
                     )
                 }
+
+                is CategoryManageSideEffect.ShowCategoryUsedByRecurring -> launch {
+                    snackbarHostState.showSnackbar(
+                        resources.getString(
+                            R.string.category_delete_in_use_recurring,
+                            effect.recurringCount
+                        )
+                    )
+                }
             }
         }
     }

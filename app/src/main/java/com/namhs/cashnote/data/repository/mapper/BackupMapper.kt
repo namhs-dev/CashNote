@@ -4,10 +4,12 @@ import com.namhs.cashnote.data.backup.BackupSettings
 import com.namhs.cashnote.data.backup.BudgetBackupDto
 import com.namhs.cashnote.data.backup.CategoryBackupDto
 import com.namhs.cashnote.data.backup.ForeignAmountBackupDto
+import com.namhs.cashnote.data.backup.RecurringTransactionBackupDto
 import com.namhs.cashnote.data.backup.SettingsBackupDto
 import com.namhs.cashnote.data.backup.TransactionBackupDto
 import com.namhs.cashnote.data.local.entity.BudgetEntity
 import com.namhs.cashnote.data.local.entity.CategoryEntity
+import com.namhs.cashnote.data.local.entity.RecurringTransactionEntity
 import com.namhs.cashnote.data.local.entity.TransactionEntity
 import com.namhs.cashnote.domain.model.NotificationSettings
 import com.namhs.cashnote.domain.model.PaymentMethod
@@ -79,6 +81,36 @@ fun TransactionBackupDto.toEntity(): TransactionEntity = TransactionEntity(
     paymentMethod = PaymentMethod.entries.firstOrNull { it.name == paymentMethod }
         ?: PaymentMethod.OTHER
 )
+
+fun RecurringTransactionEntity.toBackupDto(): RecurringTransactionBackupDto =
+    RecurringTransactionBackupDto(
+        id = id,
+        name = name,
+        amount = amount,
+        type = type.name,
+        categoryId = categoryId,
+        paymentMethod = paymentMethod.name,
+        dayOfMonth = dayOfMonth,
+        startDate = startDate.toString(),
+        enabled = enabled,
+        lastRecordedDate = lastRecordedDate?.toString()
+    )
+
+fun RecurringTransactionBackupDto.toEntity(): RecurringTransactionEntity =
+    RecurringTransactionEntity(
+        id = id,
+        name = name,
+        amount = amount,
+        type = TransactionType.valueOf(type),
+        categoryId = categoryId,
+        // 나중 버전에서 추가한 결제수단은 OTHER로 읽는다 (거래와 같은 정책)
+        paymentMethod = PaymentMethod.entries.firstOrNull { it.name == paymentMethod }
+            ?: PaymentMethod.OTHER,
+        dayOfMonth = dayOfMonth,
+        startDate = LocalDate.parse(startDate),
+        enabled = enabled,
+        lastRecordedDate = lastRecordedDate?.let(LocalDate::parse)
+    )
 
 fun BudgetEntity.toBackupDto(): BudgetBackupDto =
     BudgetBackupDto(startMonth = startMonth.toString(), amount = amount)

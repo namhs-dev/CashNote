@@ -6,6 +6,7 @@ import com.namhs.cashnote.data.local.dao.BackupDao
 import com.namhs.cashnote.data.local.dao.BudgetDao
 import com.namhs.cashnote.data.local.dao.CategoryDao
 import com.namhs.cashnote.data.local.dao.ExchangeRateDao
+import com.namhs.cashnote.data.local.dao.RecurringTransactionDao
 import com.namhs.cashnote.data.local.dao.TransactionDao
 import com.namhs.cashnote.data.local.database.CashNoteDatabase
 import com.namhs.cashnote.data.local.database.DefaultCategoryCallback
@@ -48,4 +49,8 @@ object DatabaseModule {
 
     @Provides
     fun provideBackupDao(database: CashNoteDatabase): BackupDao = database.backupDao()
+
+    @Provides
+    fun provideRecurringTransactionDao(database: CashNoteDatabase): RecurringTransactionDao =
+        database.recurringTransactionDao()
 }
