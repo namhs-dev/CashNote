@@ -23,7 +23,9 @@ data class BackupFileV1Dto(
     val settings: SettingsBackupDto = SettingsBackupDto(),
     val categories: List<CategoryBackupDto> = emptyList(),
     val transactions: List<TransactionBackupDto> = emptyList(),
-    val budgets: List<BudgetBackupDto> = emptyList()
+    val budgets: List<BudgetBackupDto> = emptyList(),
+    /** 반복 거래(#104). 1.2 출시 전에 형식 1에 더했으므로, 이 필드가 없는 파일은 빈 목록으로 읽는다 */
+    val recurringTransactions: List<RecurringTransactionBackupDto> = emptyList()
 )
 
 /** 설정 중 옮길 값만 담는다. 온보딩 완료·예산 알림 보낸 기록은 기기 상태라 넣지 않는다 */
@@ -76,6 +78,26 @@ data class ForeignAmountBackupDto(
     val currencyCode: String,
     val amount: String,
     val appliedRate: String
+)
+
+@Serializable
+data class RecurringTransactionBackupDto(
+    val id: Long,
+    val name: String,
+    /** 원 단위 금액 */
+    val amount: Long,
+    /** TransactionType 이름 */
+    val type: String,
+    val categoryId: Long,
+    /** PaymentMethod 이름 */
+    val paymentMethod: String = "OTHER",
+    /** 결제일. 1~31 */
+    val dayOfMonth: Int,
+    /** 시작일. yyyy-MM-dd */
+    val startDate: String,
+    val enabled: Boolean = true,
+    /** 처리한 마지막 결제일. yyyy-MM-dd, 없으면 null. 복원 뒤 같은 달이 다시 기록되지 않게 그대로 옮긴다 */
+    val lastRecordedDate: String? = null
 )
 
 @Serializable

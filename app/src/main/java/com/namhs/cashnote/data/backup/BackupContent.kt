@@ -2,6 +2,7 @@ package com.namhs.cashnote.data.backup
 
 import com.namhs.cashnote.data.local.entity.BudgetEntity
 import com.namhs.cashnote.data.local.entity.CategoryEntity
+import com.namhs.cashnote.data.local.entity.RecurringTransactionEntity
 import com.namhs.cashnote.data.local.entity.TransactionEntity
 import com.namhs.cashnote.domain.model.NotificationSettings
 import com.namhs.cashnote.domain.model.ThemeMode
@@ -15,7 +16,8 @@ data class BackupContent(
     val categories: List<CategoryEntity>,
     val transactions: List<TransactionEntity>,
     val budgets: List<BudgetEntity>,
-    val settings: BackupSettings
+    val settings: BackupSettings,
+    val recurringTransactions: List<RecurringTransactionEntity> = emptyList()
 )
 
 /** 백업에 담는 설정 */

@@ -2,6 +2,7 @@ package com.namhs.cashnote.data.backup
 
 import com.namhs.cashnote.data.local.entity.BudgetEntity
 import com.namhs.cashnote.data.local.entity.CategoryEntity
+import com.namhs.cashnote.data.local.entity.RecurringTransactionEntity
 import com.namhs.cashnote.data.local.entity.TransactionEntity
 import com.namhs.cashnote.domain.model.NotificationSettings
 import com.namhs.cashnote.domain.model.PaymentMethod
@@ -71,6 +72,35 @@ class BackupFormatTest {
         )
     )
 
+    private val recurringTransactions = listOf(
+        // 기록한 적이 있는 켜진 반복 거래
+        RecurringTransactionEntity(
+            id = 1,
+            name = "관리비 \"12월\"",
+            amount = 150_000,
+            type = TransactionType.EXPENSE,
+            categoryId = food.id,
+            paymentMethod = PaymentMethod.BANK_TRANSFER,
+            dayOfMonth = 15,
+            startDate = LocalDate.of(2026, 3, 2),
+            enabled = true,
+            lastRecordedDate = LocalDate.of(2026, 11, 15)
+        ),
+        // 아직 기록하지 않은 꺼진 반복 거래
+        RecurringTransactionEntity(
+            id = 4,
+            name = "용돈",
+            amount = 200_000,
+            type = TransactionType.INCOME,
+            categoryId = salary.id,
+            paymentMethod = PaymentMethod.CASH,
+            dayOfMonth = 31,
+            startDate = LocalDate.of(2026, 12, 5),
+            enabled = false,
+            lastRecordedDate = null
+        )
+    )
+
     private val content = BackupContent(
         categories = listOf(food, travel, salary),
         transactions = transactions,
@@ -86,7 +116,8 @@ class BackupFormatTest {
                 reminderTime = LocalTime.of(22, 30),
                 budgetAlertEnabled = true
             )
-        )
+        ),
+        recurringTransactions = recurringTransactions
     )
 
     private fun encode(content: BackupContent = this.content) = BackupFormat.encode(
@@ -202,6 +233,55 @@ class BackupFormatTest {
         assertInvalid(BackupFormat.decode(encode(duplicateBudget)))
     }
 
+    // 반복 거래 검증: 거래와 같은 규칙
+
+    @Test
+    fun recurring_missingCategory_isInvalid() {
+        val broken = content.copy(
+            recurringTransactions = listOf(recurringTransactions[0].copy(categoryId = 99))
+        )
+
+        assertInvalid(BackupFormat.decode(encode(broken)))
+    }
+
+    @Test
+    fun recurring_typeMismatch_isInvalid() {
+        // 수입 카테고리(급여)를 쓰는 지출 반복 거래
+        val broken = content.copy(
+            recurringTransactions = listOf(recurringTransactions[0].copy(categoryId = salary.id))
+        )
+
+        assertInvalid(BackupFormat.decode(encode(broken)))
+    }
+
+    @Test
+    fun recurring_duplicateIds_areInvalid() {
+        val broken = content.copy(
+            recurringTransactions = recurringTransactions + recurringTransactions[1]
+        )
+
+        assertInvalid(BackupFormat.decode(encode(broken)))
+    }
+
+    @Test
+    fun recurring_dayOfMonthOutOfRange_isInvalid() {
+        listOf(0, 32).forEach { day ->
+            val broken = content.copy(
+                recurringTransactions = listOf(recurringTransactions[0].copy(dayOfMonth = day))
+            )
+
+            assertInvalid(BackupFormat.decode(encode(broken)))
+        }
+    }
+
+    @Test
+    fun recurring_badDate_isInvalid() {
+        val text = encode()
+
+        assertInvalid(BackupFormat.decode(text.replace("\"2026-03-02\"", "\"2026-02-30\"")))
+        assertInvalid(BackupFormat.decode(text.replace("\"2026-11-15\"", "\"11월 15일\"")))
+    }
+
     @Test
     fun badValues_areInvalid() {
         val text = encode()
@@ -252,6 +332,31 @@ class BackupFormatTest {
         assertEquals(emptyList<BudgetEntity>(), result.content.budgets)
         assertEquals(BackupSettings(), result.content.settings)
         assertEquals(null, result.createdAt)
+        // 반복 거래(#104)를 넣기 전에 만든 백업도 읽힌다
+        assertEquals(emptyList<RecurringTransactionEntity>(), result.content.recurringTransactions)
+    }
+
+    @Test
+    fun recurring_missingOptionalFields_useDefaults() {
+        val text = """
+            {
+              "app": "pocketjangbu",
+              "formatVersion": 1,
+              "categories": [
+                {"id": 1, "name": "식비", "type": "EXPENSE", "icon": "food", "color": 4294937189}
+              ],
+              "recurringTransactions": [
+                {"id": 3, "name": "구독", "amount": 9900, "type": "EXPENSE", "categoryId": 1,
+                 "dayOfMonth": 31, "startDate": "2026-12-11"}
+              ]
+            }
+        """.trimIndent()
+
+        val result = BackupFormat.decode(text) as BackupDecodeResult.Success
+        val recurring = result.content.recurringTransactions.single()
+        assertEquals(PaymentMethod.OTHER, recurring.paymentMethod)
+        assertTrue(recurring.enabled)
+        assertEquals(null, recurring.lastRecordedDate)
     }
 
     @Test
@@ -264,6 +369,7 @@ class BackupFormatTest {
         val result = BackupFormat.decode(text) as BackupDecodeResult.Success
         val transfer = result.content.transactions.first { it.id == 3L }
         assertEquals(PaymentMethod.OTHER, transfer.paymentMethod)
+        assertEquals(PaymentMethod.OTHER, result.content.recurringTransactions[0].paymentMethod)
         assertEquals(ThemeMode.SYSTEM, result.content.settings.themeMode)
     }
 

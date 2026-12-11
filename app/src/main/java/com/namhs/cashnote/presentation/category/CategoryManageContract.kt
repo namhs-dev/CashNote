@@ -90,4 +90,7 @@ sealed interface CategoryManageSideEffect {
 
     /** 이 카테고리를 쓰는 거래가 있어 지우지 못했다 */
     data class ShowCategoryInUse(val transactionCount: Int) : CategoryManageSideEffect
+
+    /** 이 카테고리를 쓰는 반복 거래가 있어 지우지 못했다 */
+    data class ShowCategoryUsedByRecurring(val recurringCount: Int) : CategoryManageSideEffect
 }

@@ -9,6 +9,7 @@ import com.namhs.cashnote.data.repository.BackupRepositoryImpl
 import com.namhs.cashnote.data.repository.BudgetRepositoryImpl
 import com.namhs.cashnote.data.repository.CategoryRepositoryImpl
 import com.namhs.cashnote.data.repository.ExchangeRateRepositoryImpl
+import com.namhs.cashnote.data.repository.RecurringTransactionRepositoryImpl
 import com.namhs.cashnote.data.repository.SettingsRepositoryImpl
 import com.namhs.cashnote.data.repository.TransactionRepositoryImpl
 import com.namhs.cashnote.data.worker.WorkManagerReminderScheduler
@@ -21,6 +22,7 @@ import com.namhs.cashnote.domain.repository.ExchangeRateRepository
 import com.namhs.cashnote.domain.repository.ExportFileRepository
 import com.namhs.cashnote.domain.repository.NetworkMonitor
 import com.namhs.cashnote.domain.repository.Notifier
+import com.namhs.cashnote.domain.repository.RecurringTransactionRepository
 import com.namhs.cashnote.domain.repository.ReminderScheduler
 import com.namhs.cashnote.domain.repository.SettingsRepository
 import com.namhs.cashnote.domain.repository.TransactionRepository
@@ -74,4 +76,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindBackupFileRepository(impl: BackupFileRepositoryImpl): BackupFileRepository
+
+    @Binds
+    abstract fun bindRecurringTransactionRepository(
+        impl: RecurringTransactionRepositoryImpl
+    ): RecurringTransactionRepository
 }

@@ -3,6 +3,8 @@ package com.namhs.cashnote.presentation.category
 import app.cash.turbine.test
 import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.model.Category
+import com.namhs.cashnote.domain.model.PaymentMethod
+import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.domain.usecase.AddCategoryUseCase
@@ -11,6 +13,7 @@ import com.namhs.cashnote.domain.usecase.GetCategoriesUseCase
 import com.namhs.cashnote.domain.usecase.ReorderCategoriesUseCase
 import com.namhs.cashnote.domain.usecase.UpdateCategoryUseCase
 import com.namhs.cashnote.testing.FakeCategoryRepository
+import com.namhs.cashnote.testing.FakeRecurringTransactionRepository
 import com.namhs.cashnote.testing.FakeTransactionRepository
 import com.namhs.cashnote.testing.MainDispatcherRule
 import java.io.IOException
@@ -40,6 +43,9 @@ class CategoryManageViewModelTest {
         listOf(transaction(1, food.id), transaction(2, food.id))
     )
 
+    // 처음에는 반복 거래가 없다. 필요한 테스트에서 넣는다
+    private val recurringRepository = FakeRecurringTransactionRepository()
+
     private fun transaction(id: Long, categoryId: Long) = Transaction(
         id = id,
         amount = 10_000,
@@ -54,7 +60,11 @@ class CategoryManageViewModelTest {
         getCategories = GetCategoriesUseCase(categoryRepository),
         addCategory = AddCategoryUseCase(categoryRepository),
         updateCategory = UpdateCategoryUseCase(categoryRepository),
-        deleteCategory = DeleteCategoryUseCase(categoryRepository, transactionRepository),
+        deleteCategory = DeleteCategoryUseCase(
+            categoryRepository,
+            transactionRepository,
+            recurringRepository
+        ),
         reorderCategories = ReorderCategoriesUseCase(categoryRepository)
     )
 
@@ -205,6 +215,35 @@ class CategoryManageViewModelTest {
         assertEquals(food.id, editor?.categoryId)
         assertFalse(editor!!.isConfirmingDelete)
         assertFalse(editor.isSaving)
+        assertEquals(listOf(food, transport), viewModel.uiState.value.categories)
+    }
+
+    @Test
+    fun deleteConfirmed_categoryUsedByRecurring_showsCountAndKeepsCategory() = runTest {
+        recurringRepository.items.value = listOf(
+            RecurringTransaction(
+                id = 1,
+                name = "교통카드 충전",
+                amount = 50_000,
+                type = TransactionType.EXPENSE,
+                categoryId = transport.id,
+                paymentMethod = PaymentMethod.CARD,
+                dayOfMonth = 1,
+                startDate = LocalDate.of(2026, 12, 1)
+            )
+        )
+        val viewModel = viewModel()
+        viewModel.onIntent(CategoryManageIntent.CategoryClicked(transport))
+        viewModel.onIntent(CategoryManageIntent.EditorDeleteClicked)
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(CategoryManageIntent.DeleteConfirmed)
+
+            assertEquals(CategoryManageSideEffect.ShowCategoryUsedByRecurring(1), awaitItem())
+        }
+        val editor = viewModel.uiState.value.editor
+        assertEquals(transport.id, editor?.categoryId)
+        assertFalse(editor!!.isSaving)
         assertEquals(listOf(food, transport), viewModel.uiState.value.categories)
     }
 

@@ -201,6 +201,46 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate6To7_keepsDataAndAddsRecurring() {
+        // v6: 정렬 순서를 바꾼 카테고리와 그 카테고리를 쓰는 거래
+        helper.createDatabase(TEST_DB, 6).use { db ->
+            db.execSQL(
+                "INSERT INTO categories (id, name, type, icon, color, sort_order) VALUES " +
+                    "(1, '식비', 'EXPENSE', 'food', 4294937189, 2), " +
+                    "(11, '생활용품', 'EXPENSE', 'household', 4289614209, 1)"
+            )
+            db.execSQL(
+                "INSERT INTO transactions " +
+                    "(id, amount, type, category_id, memo, date, created_at, payment_method) " +
+                    "VALUES (1, 8900, 'EXPENSE', 11, '세제', 20433, 1762657200000, 'CARD')"
+            )
+        }
+
+        // v7로 올리면서 스키마가 7.json과 같은지 검증한다. 기존 데이터는 그대로, 반복 거래는 비어 있다
+        helper.runMigrationsAndValidate(TEST_DB, 7, true).use { db ->
+            db.query(
+                "SELECT amount, category_id, memo, payment_method FROM transactions WHERE id = 1"
+            ).use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToFirst()
+                assertEquals(8_900L, cursor.getLong(0))
+                assertEquals(11L, cursor.getLong(1))
+                assertEquals("세제", cursor.getString(2))
+                assertEquals("CARD", cursor.getString(3))
+            }
+            db.query("SELECT id FROM categories ORDER BY sort_order, id").use { cursor ->
+                val ids = mutableListOf<Long>()
+                while (cursor.moveToNext()) ids += cursor.getLong(0)
+                assertEquals(listOf(11L, 1L), ids)
+            }
+            db.query("SELECT COUNT(*) FROM recurring_transactions").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
+
+    @Test
     fun migrate1ToLatest_allMigrationsInOrder() {
         // v1(첫 출시 스키마)에서 최신 버전까지 한 번에 올리는 실제 업데이트 경로
         helper.createDatabase(TEST_DB, 1).use { db ->
@@ -295,6 +335,6 @@ class MigrationTest {
         const val TEST_DB = "migration-test"
 
         /** CashNoteDatabase의 version. 올리면 같이 올린다 */
-        const val LATEST_VERSION = 6
+        const val LATEST_VERSION = 7
     }
 }

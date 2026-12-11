@@ -1,8 +1,10 @@
 package com.namhs.cashnote.data.backup
 
+import com.namhs.cashnote.data.local.entity.CategoryEntity
 import com.namhs.cashnote.data.repository.mapper.toBackupDto
 import com.namhs.cashnote.data.repository.mapper.toBackupSettings
 import com.namhs.cashnote.data.repository.mapper.toEntity
+import com.namhs.cashnote.domain.model.TransactionType
 import java.time.Instant
 import java.time.format.DateTimeParseException
 import kotlinx.serialization.SerializationException
@@ -49,7 +51,8 @@ object BackupFormat {
             settings = content.settings.toBackupDto(),
             categories = content.categories.map { it.toBackupDto() },
             transactions = content.transactions.map { it.toBackupDto() },
-            budgets = content.budgets.map { it.toBackupDto() }
+            budgets = content.budgets.map { it.toBackupDto() },
+            recurringTransactions = content.recurringTransactions.map { it.toBackupDto() }
         )
     )
 
@@ -100,7 +103,8 @@ object BackupFormat {
         categories = categories.map { it.toEntity() },
         transactions = transactions.map { it.toEntity() },
         budgets = budgets.map { it.toEntity() },
-        settings = settings.toBackupSettings()
+        settings = settings.toBackupSettings(),
+        recurringTransactions = recurringTransactions.map { it.toEntity() }
     )
 
     /** DB에 넣기 전에 확인할 수 있는 문제를 찾는다. 문제가 없으면 null */
@@ -108,15 +112,39 @@ object BackupFormat {
         content.categories.map { it.id }.firstDuplicate()?.let { return "카테고리 id 중복: $it" }
         content.transactions.map { it.id }.firstDuplicate()?.let { return "거래 id 중복: $it" }
         content.budgets.map { it.startMonth }.firstDuplicate()?.let { return "예산 월 중복: $it" }
+        content.recurringTransactions.map { it.id }.firstDuplicate()
+            ?.let { return "반복 거래 id 중복: $it" }
 
         val categoryById = content.categories.associateBy { it.id }
         content.transactions.forEach { transaction ->
-            val category = categoryById[transaction.categoryId]
-                ?: return "거래 ${transaction.id}의 카테고리 ${transaction.categoryId}가 없음"
-            if (category.type != transaction.type) {
-                return "거래 ${transaction.id}의 유형(${transaction.type})이 " +
-                    "카테고리 유형(${category.type})과 다름"
+            checkCategory(
+                label = "거래 ${transaction.id}",
+                categoryId = transaction.categoryId,
+                type = transaction.type,
+                categoryById = categoryById
+            )?.let { return it }
+        }
+        content.recurringTransactions.forEach { recurring ->
+            val label = "반복 거래 ${recurring.id}"
+            if (recurring.dayOfMonth !in 1..31) {
+                return "${label}의 결제일(${recurring.dayOfMonth})이 1~31이 아님"
             }
+            checkCategory(label, recurring.categoryId, recurring.type, categoryById)
+                ?.let { return it }
+        }
+        return null
+    }
+
+    /** 카테고리가 있고 유형이 같은지 확인한다. 문제가 없으면 null */
+    private fun checkCategory(
+        label: String,
+        categoryId: Long,
+        type: TransactionType,
+        categoryById: Map<Long, CategoryEntity>
+    ): String? {
+        val category = categoryById[categoryId] ?: return "${label}의 카테고리 ${categoryId}가 없음"
+        if (category.type != type) {
+            return "${label}의 유형($type)이 카테고리 유형(${category.type})과 다름"
         }
         return null
     }

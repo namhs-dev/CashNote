@@ -9,10 +9,12 @@ import com.namhs.cashnote.data.local.dao.BackupDao
 import com.namhs.cashnote.data.local.dao.BudgetDao
 import com.namhs.cashnote.data.local.dao.CategoryDao
 import com.namhs.cashnote.data.local.dao.ExchangeRateDao
+import com.namhs.cashnote.data.local.dao.RecurringTransactionDao
 import com.namhs.cashnote.data.local.dao.TransactionDao
 import com.namhs.cashnote.data.local.entity.BudgetEntity
 import com.namhs.cashnote.data.local.entity.CategoryEntity
 import com.namhs.cashnote.data.local.entity.ExchangeRateEntity
+import com.namhs.cashnote.data.local.entity.RecurringTransactionEntity
 import com.namhs.cashnote.data.local.entity.TransactionEntity
 
 /**
@@ -25,7 +27,8 @@ import com.namhs.cashnote.data.local.entity.TransactionEntity
         TransactionEntity::class,
         CategoryEntity::class,
         BudgetEntity::class,
-        ExchangeRateEntity::class
+        ExchangeRateEntity::class,
+        RecurringTransactionEntity::class
     ],
     version = CashNoteDatabase.VERSION,
     exportSchema = true,
@@ -39,7 +42,9 @@ import com.namhs.cashnote.data.local.entity.TransactionEntity
         // 5: transactions에 payment_method 추가. NOT NULL이지만 기본값('OTHER')이 있어 기존 행이 채워진다
         AutoMigration(from = 4, to = 5),
         // 6: categories에 sort_order 추가. 기존 카테고리는 지금 보이는 순서(id)를 그대로 넣는다
-        AutoMigration(from = 5, to = 6, spec = CategorySortOrderMigration::class)
+        AutoMigration(from = 5, to = 6, spec = CategorySortOrderMigration::class),
+        // 7: recurring_transactions 테이블 추가(#104). 테이블만 늘어나므로 자동 migration으로 충분하다
+        AutoMigration(from = 6, to = 7)
     ]
 )
 @TypeConverters(Converters::class)
@@ -54,11 +59,13 @@ abstract class CashNoteDatabase : RoomDatabase() {
 
     abstract fun backupDao(): BackupDao
 
+    abstract fun recurringTransactionDao(): RecurringTransactionDao
+
     companion object {
         /** DB 파일 이름 */
         const val NAME = "cashnote.db"
 
         /** DB 스키마 버전. 백업 파일에 참고용으로도 남긴다(#124) */
-        const val VERSION = 6
+        const val VERSION = 7
     }
 }

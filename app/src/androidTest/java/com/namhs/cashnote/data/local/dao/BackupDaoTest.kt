@@ -9,7 +9,9 @@ import com.namhs.cashnote.data.local.database.DefaultCategories
 import com.namhs.cashnote.data.local.database.DefaultCategoryCallback
 import com.namhs.cashnote.data.local.entity.BudgetEntity
 import com.namhs.cashnote.data.local.entity.CategoryEntity
+import com.namhs.cashnote.data.local.entity.RecurringTransactionEntity
 import com.namhs.cashnote.data.local.entity.TransactionEntity
+import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.TransactionType
 import java.time.Instant
 import java.time.LocalDate
@@ -52,6 +54,19 @@ class BackupDaoTest {
         createdAt = Instant.parse("2026-12-11T03:00:00Z")
     )
 
+    private fun recurring(id: Long, categoryId: Long) = RecurringTransactionEntity(
+        id = id,
+        name = "구독",
+        amount = 9_900,
+        type = TransactionType.EXPENSE,
+        categoryId = categoryId,
+        paymentMethod = PaymentMethod.CARD,
+        dayOfMonth = 31,
+        startDate = LocalDate.of(2026, 12, 1),
+        enabled = true,
+        lastRecordedDate = LocalDate.of(2026, 11, 30)
+    )
+
     @Test
     fun snapshot_readsAllRowsInIdOrder() = runBlocking {
         val snapshot = dao.snapshot()
@@ -59,6 +74,7 @@ class BackupDaoTest {
         assertEquals(DefaultCategories.all.sortedBy { it.id }, snapshot.categories)
         assertTrue(snapshot.transactions.isEmpty())
         assertTrue(snapshot.budgets.isEmpty())
+        assertTrue(snapshot.recurringTransactions.isEmpty())
     }
 
     @Test
@@ -67,10 +83,16 @@ class BackupDaoTest {
         val budgets = listOf(BudgetEntity(YearMonth.of(2026, 12), 500_000))
 
         val transactions = listOf(transaction(id = 7, categoryId = gift.id))
+        // 기존 반복 거래는 기본 카테고리(1)를 쓰므로, 카테고리보다 먼저 지워져야 한다
+        database.recurringTransactionDao().insert(recurring(id = 0, categoryId = 1))
+        val recurringTransactions = listOf(recurring(id = 3, categoryId = gift.id))
 
-        dao.replaceAll(listOf(gift), transactions, budgets)
+        dao.replaceAll(listOf(gift), transactions, budgets, recurringTransactions)
 
-        assertEquals(BackupSnapshot(listOf(gift), transactions, budgets), dao.snapshot())
+        assertEquals(
+            BackupSnapshot(listOf(gift), transactions, budgets, recurringTransactions),
+            dao.snapshot()
+        )
     }
 
     @Test
@@ -80,10 +102,36 @@ class BackupDaoTest {
 
         // 거래가 넣지 않은 카테고리(99)를 가리켜 외래 키 위반이 난다. 지우기는 이미 끝난 뒤다
         val result = runCatching {
-            dao.replaceAll(listOf(gift), listOf(transaction(id = 7, categoryId = 99)), emptyList())
+            dao.replaceAll(
+                listOf(gift),
+                listOf(transaction(id = 7, categoryId = 99)),
+                emptyList(),
+                emptyList()
+            )
         }
 
         assertTrue(result.exceptionOrNull() is SQLiteConstraintException)
         assertEquals(before, dao.snapshot())
+    }
+
+    @Test
+    fun replaceAll_recurringFailure_rollsBackAll() = runBlocking {
+        database.transactionDao().insert(transaction(id = 0, categoryId = 1))
+        database.recurringTransactionDao().insert(recurring(id = 0, categoryId = 1))
+        val before = dao.snapshot()
+
+        // 마지막에 넣는 반복 거래가 없는 카테고리(99)를 가리켜, 거래까지 모두 넣은 뒤에 실패한다
+        val result = runCatching {
+            dao.replaceAll(
+                listOf(gift),
+                listOf(transaction(id = 7, categoryId = gift.id)),
+                emptyList(),
+                listOf(recurring(id = 3, categoryId = 99))
+            )
+        }
+
+        assertTrue(result.exceptionOrNull() is SQLiteConstraintException)
+        assertEquals(before, dao.snapshot())
+        assertEquals(1, before.recurringTransactions.size)
     }
 }
