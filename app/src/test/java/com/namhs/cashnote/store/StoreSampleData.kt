@@ -8,6 +8,7 @@ import com.namhs.cashnote.domain.model.ForeignAmount
 import com.namhs.cashnote.domain.model.MonthlySummary
 import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.PercentRounding
+import com.namhs.cashnote.domain.model.StatisticsPeriod
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.domain.model.TransactionWithCategory
@@ -116,7 +117,8 @@ object StoreSampleData {
         PercentRounding.largestRemainder(statisticsAmounts.map { (_, amount) -> amount })
 
     val statistics = StatisticsUiState(
-        month = month,
+        period = StatisticsPeriod.Month(month),
+        today = month.atEndOfMonth(),
         isLoading = false,
         expenses = statisticsAmounts.mapIndexed { index, (category, amount) ->
             CategoryExpense(

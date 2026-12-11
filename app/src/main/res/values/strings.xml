@@ -205,7 +205,31 @@
     <string name="recurring_delete_confirm_message">이미 기록된 내역은 그대로 남습니다</string>
     <string name="statistics_chart_description">카테고리별 지출 차트</string>
     <string name="statistics_total_expense">총 지출</string>
-    <string name="statistics_empty">이 달의 지출이 없습니다</string>
+    <string name="statistics_empty">이 기간의 지출이 없습니다</string>
+    <!-- 통계 기간 (#102) -->
+    <string name="statistics_unit_label">통계 기간 단위</string>
+    <string name="statistics_unit_week">주</string>
+    <string name="statistics_unit_month">월</string>
+    <string name="statistics_unit_year">년</string>
+    <string name="statistics_unit_custom">기간</string>
+    <string name="statistics_previous_week">이전 주</string>
+    <string name="statistics_next_week">다음 주</string>
+    <string name="statistics_previous_year">이전 해</string>
+    <string name="statistics_next_year">다음 해</string>
+    <string name="statistics_change_period">기간 바꾸기</string>
+    <!-- 날짜 범위 선택 창 위쪽에서 아직 고르지 않은 날짜 자리 -->
+    <string name="statistics_range_start_placeholder">시작일</string>
+    <string name="statistics_range_end_placeholder">종료일</string>
+    <!-- %1$d: 연도 -->
+    <string name="statistics_year_title">%1$d년</string>
+    <!-- %1$d: 연, %2$d: 월, %3$d: 일 -->
+    <string name="statistics_date_ymd">%1$d년 %2$d월 %3$d일</string>
+    <!-- %1$d: 월, %2$d: 일 -->
+    <string name="statistics_date_md">%1$d월 %2$d일</string>
+    <!-- %1$d: 일 -->
+    <string name="statistics_date_day">%1$d일</string>
+    <!-- %1$s: 시작 날짜, %2$s: 끝 날짜. "~" 앞은 줄바꿈 없는 공백이라 "~" 뒤에서만 줄이 바뀐다 -->
+    <string name="statistics_period_range">%1$s ~ %2$s</string>
     <string name="statistics_percent">%1$d%%</string>
     <string name="transaction_edit_title">내역 입력</string>
     <string name="action_add_transaction">내역 추가</string>

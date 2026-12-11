@@ -15,12 +15,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -36,11 +36,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.CategoryExpense
+import com.namhs.cashnote.domain.model.StatisticsPeriod
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.presentation.component.CategoryColorDot
-import com.namhs.cashnote.presentation.component.MonthSelector
 import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
+import java.time.LocalDate
 import java.time.YearMonth
 
 /** ViewModel과 [StatisticsScreen]을 연결한다. 아직 일회성 이벤트가 없어 SideEffect는 수집하지 않는다 */
@@ -61,36 +62,42 @@ fun StatisticsScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(
-                title = {
-                    MonthSelector(
-                        month = state.month,
-                        onPrevious = { onIntent(StatisticsIntent.PreviousMonthClicked) },
-                        onNext = { onIntent(StatisticsIntent.NextMonthClicked) }
-                    )
-                }
-            )
+            // 화살표와 기간 글자 묶음을 화면 가운데에 둔다
+            CenterAlignedTopAppBar(title = { PeriodSelector(state = state, onIntent = onIntent) })
         },
         // 하단 내비게이션 바가 이미 시스템 바 여백을 처리하므로 중복으로 넣지 않는다
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
-        val contentModifier = Modifier
-            .padding(innerPadding)
-            .fillMaxSize()
-        when {
-            state.isLoading -> Box(contentModifier, contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+        Column(
+            modifier = Modifier
+                .padding(innerPadding)
+                .fillMaxSize()
+        ) {
+            UnitSelector(
+                selected = state.unit,
+                onSelect = { onIntent(StatisticsIntent.UnitSelected(it)) },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+            val contentModifier = Modifier.fillMaxSize()
+            when {
+                state.isLoading -> Box(contentModifier, contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
 
-            state.isEmpty -> Box(contentModifier, contentAlignment = Alignment.Center) {
-                Text(
-                    text = stringResource(R.string.statistics_empty),
-                    style = MaterialTheme.typography.titleMedium
-                )
-            }
+                state.isEmpty -> Box(contentModifier, contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.statistics_empty),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
 
-            else -> ExpenseContent(state, contentModifier)
+                else -> ExpenseContent(state, contentModifier)
+            }
         }
+    }
+
+    state.rangePicker?.let { selection ->
+        DateRangePickerDialog(selection = selection, today = state.today, onIntent = onIntent)
     }
 }
 
@@ -191,7 +198,8 @@ private fun StatisticsScreenPreview() {
     CashNoteTheme {
         StatisticsScreen(
             state = StatisticsUiState(
-                month = YearMonth.of(2026, 11),
+                period = StatisticsPeriod.Month(YearMonth.of(2026, 11)),
+                today = LocalDate.of(2026, 12, 11),
                 isLoading = false,
                 expenses = listOf(
                     previewExpense(1, "식비", 0xFFE57373, 300_000, 0.5f, 50),
@@ -210,7 +218,11 @@ private fun StatisticsScreenPreview() {
 private fun StatisticsScreenEmptyPreview() {
     CashNoteTheme {
         StatisticsScreen(
-            state = StatisticsUiState(month = YearMonth.of(2026, 11), isLoading = false),
+            state = StatisticsUiState(
+                period = StatisticsPeriod.Month(YearMonth.of(2026, 11)),
+                today = LocalDate.of(2026, 12, 11),
+                isLoading = false
+            ),
             onIntent = {}
         )
     }
