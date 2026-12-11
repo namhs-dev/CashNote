@@ -3,6 +3,7 @@ package com.namhs.cashnote.domain.usecase
 import app.cash.turbine.test
 import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.CategoryExpense
+import com.namhs.cashnote.domain.model.StatisticsPeriod
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.testing.FakeCategoryRepository
@@ -20,7 +21,7 @@ class GetCategoryExpensesUseCaseTest {
     private val transport = Category(2, "교통", TransactionType.EXPENSE, "transport", 0xFF64B5F6)
     private val salary = Category(3, "급여", TransactionType.INCOME, "salary", 0xFF81C784)
 
-    private val november = YearMonth.of(2026, 11)
+    private val november = StatisticsPeriod.Month(YearMonth.of(2026, 11))
 
     @Test
     fun invoke_calculatesRatioOfEachCategory() = runTest {
@@ -117,18 +118,90 @@ class GetCategoryExpensesUseCaseTest {
         }
     }
 
+    // 기간 (#102)
+
+    @Test
+    fun invoke_week_includesOnlyMondayToSunday() = runTest {
+        // 2026-11-30(월) ~ 12-06(일) 주: 달을 넘는 주도 한 범위로 집계한다
+        val useCase = useCase(
+            transaction(id = 1, category = food, amount = 1_000, date = LocalDate.of(2026, 11, 29)),
+            transaction(id = 2, category = food, amount = 2_000, date = LocalDate.of(2026, 11, 30)),
+            transaction(
+                id = 3,
+                category = transport,
+                amount = 3_000,
+                date = LocalDate.of(2026, 12, 6)
+            ),
+            transaction(id = 4, category = food, amount = 4_000, date = LocalDate.of(2026, 12, 7))
+        )
+
+        useCase(StatisticsPeriod.Week(LocalDate.of(2026, 11, 30))).test {
+            assertEquals(
+                listOf(transport to 3_000L, food to 2_000L),
+                awaitItem().map { it.category to it.amount }
+            )
+        }
+    }
+
+    @Test
+    fun invoke_year_includesWholeYear() = runTest {
+        val useCase = useCase(
+            transaction(id = 1, category = food, amount = 1_000, date = LocalDate.of(2025, 12, 31)),
+            transaction(id = 2, category = food, amount = 2_000, date = LocalDate.of(2026, 1, 1)),
+            transaction(id = 3, category = food, amount = 3_000, date = LocalDate.of(2026, 12, 31)),
+            transaction(id = 4, category = food, amount = 4_000, date = LocalDate.of(2027, 1, 1))
+        )
+
+        useCase(StatisticsPeriod.Year(2026)).test {
+            assertEquals(listOf(5_000L), awaitItem().map { it.amount })
+        }
+    }
+
+    @Test
+    fun invoke_custom_includesEndDate() = runTest {
+        // 2026-01-01 ~ 03-31: 끝일 하루도 포함하고 다음 날은 뺀다
+        val useCase = useCase(
+            transaction(id = 1, category = food, amount = 1_000, date = LocalDate.of(2025, 12, 31)),
+            transaction(id = 2, category = food, amount = 2_000, date = LocalDate.of(2026, 1, 1)),
+            transaction(
+                id = 3,
+                category = transport,
+                amount = 3_000,
+                date = LocalDate.of(2026, 3, 31)
+            ),
+            transaction(id = 4, category = food, amount = 4_000, date = LocalDate.of(2026, 4, 1))
+        )
+
+        useCase(StatisticsPeriod.Custom(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 3, 31))).test {
+            val expenses = awaitItem()
+            assertEquals(
+                listOf(transport to 3_000L, food to 2_000L),
+                expenses.map {
+                    it.category to
+                        it.amount
+                }
+            )
+            assertEquals(listOf(60, 40), expenses.map { it.percent })
+        }
+    }
+
     // 카테고리 저장소에는 food, transport, salary만 있다
     private fun useCase(vararg transactions: Transaction) = GetCategoryExpensesUseCase(
         FakeTransactionRepository(transactions.toList()),
         FakeCategoryRepository(listOf(food, transport, salary))
     )
 
-    private fun transaction(id: Long, category: Category, amount: Long) = Transaction(
+    private fun transaction(
+        id: Long,
+        category: Category,
+        amount: Long,
+        date: LocalDate = LocalDate.of(2026, 11, 9)
+    ) = Transaction(
         id = id,
         amount = amount,
         type = category.type,
         categoryId = category.id,
-        date = LocalDate.of(2026, 11, 9),
+        date = date,
         createdAt = Instant.parse("2026-11-09T03:00:00Z")
     )
 }

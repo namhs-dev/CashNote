@@ -5,6 +5,7 @@ import com.namhs.cashnote.domain.model.MonthlySummary
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.domain.repository.TransactionRepository
+import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,12 +45,16 @@ class FakeTransactionRepository(initial: List<Transaction> = emptyList()) : Tran
             )
         }
 
-    /** 실제 DB 쿼리처럼 해당 월·유형의 거래를 카테고리별로 합산해 금액 내림차순, 같으면 id 순으로 돌려준다 */
+    /**
+     * 실제 DB 쿼리처럼 [start] 이상 [endExclusive] 미만 날짜·유형의 거래를 카테고리별로 합산해
+     * 금액 내림차순, 같으면 id 순으로 돌려준다
+     */
     override fun observeCategoryTotals(
-        month: YearMonth,
+        start: LocalDate,
+        endExclusive: LocalDate,
         type: TransactionType
-    ): Flow<List<CategoryAmount>> = observeTransactions(month).map { list ->
-        list.filter { it.type == type }
+    ): Flow<List<CategoryAmount>> = transactions.map { list ->
+        list.filter { it.type == type && it.date >= start && it.date < endExclusive }
             .groupBy { it.categoryId }
             .map { (categoryId, items) -> CategoryAmount(categoryId, items.sumOf { it.amount }) }
             .sortedWith(
