@@ -5,13 +5,16 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import com.namhs.cashnote.data.local.converter.Converters
+import com.namhs.cashnote.data.local.dao.BackupDao
 import com.namhs.cashnote.data.local.dao.BudgetDao
 import com.namhs.cashnote.data.local.dao.CategoryDao
 import com.namhs.cashnote.data.local.dao.ExchangeRateDao
+import com.namhs.cashnote.data.local.dao.RecurringTransactionDao
 import com.namhs.cashnote.data.local.dao.TransactionDao
 import com.namhs.cashnote.data.local.entity.BudgetEntity
 import com.namhs.cashnote.data.local.entity.CategoryEntity
 import com.namhs.cashnote.data.local.entity.ExchangeRateEntity
+import com.namhs.cashnote.data.local.entity.RecurringTransactionEntity
 import com.namhs.cashnote.data.local.entity.TransactionEntity
 
 /**
@@ -24,9 +27,10 @@ import com.namhs.cashnote.data.local.entity.TransactionEntity
         TransactionEntity::class,
         CategoryEntity::class,
         BudgetEntity::class,
-        ExchangeRateEntity::class
+        ExchangeRateEntity::class,
+        RecurringTransactionEntity::class
     ],
-    version = 5,
+    version = CashNoteDatabase.VERSION,
     exportSchema = true,
     autoMigrations = [
         // 2: budgets 테이블 추가. 테이블만 늘어나므로 자동 migration으로 충분하다
@@ -36,7 +40,13 @@ import com.namhs.cashnote.data.local.entity.TransactionEntity
         // 4: transactions에 외화 컬럼 3개 추가. nullable 컬럼 추가라 기존 행은 null(원화 거래)이 된다
         AutoMigration(from = 3, to = 4),
         // 5: transactions에 payment_method 추가. NOT NULL이지만 기본값('OTHER')이 있어 기존 행이 채워진다
-        AutoMigration(from = 4, to = 5)
+        AutoMigration(from = 4, to = 5),
+        // 6: categories에 sort_order 추가. 기존 카테고리는 지금 보이는 순서(id)를 그대로 넣는다
+        AutoMigration(from = 5, to = 6, spec = CategorySortOrderMigration::class),
+        // 7: recurring_transactions 테이블 추가(#104). 테이블만 늘어나므로 자동 migration으로 충분하다
+        AutoMigration(from = 6, to = 7),
+        // 8: recurring_transactions에 amount_varies 추가. 기본값(0)이 있어 기존 행은 금액 고정이 된다
+        AutoMigration(from = 7, to = 8)
     ]
 )
 @TypeConverters(Converters::class)
@@ -49,8 +59,15 @@ abstract class CashNoteDatabase : RoomDatabase() {
 
     abstract fun exchangeRateDao(): ExchangeRateDao
 
+    abstract fun backupDao(): BackupDao
+
+    abstract fun recurringTransactionDao(): RecurringTransactionDao
+
     companion object {
         /** DB 파일 이름 */
         const val NAME = "cashnote.db"
+
+        /** DB 스키마 버전. 백업 파일에 참고용으로도 남긴다(#124) */
+        const val VERSION = 8
     }
 }

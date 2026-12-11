@@ -7,6 +7,7 @@ import com.namhs.cashnote.domain.model.CategoryDeleteResult
 import com.namhs.cashnote.domain.usecase.AddCategoryUseCase
 import com.namhs.cashnote.domain.usecase.DeleteCategoryUseCase
 import com.namhs.cashnote.domain.usecase.GetCategoriesUseCase
+import com.namhs.cashnote.domain.usecase.ReorderCategoriesUseCase
 import com.namhs.cashnote.domain.usecase.UpdateCategoryUseCase
 import com.namhs.cashnote.presentation.base.MviViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,7 +24,8 @@ class CategoryManageViewModel @Inject constructor(
     private val getCategories: GetCategoriesUseCase,
     private val addCategory: AddCategoryUseCase,
     private val updateCategory: UpdateCategoryUseCase,
-    private val deleteCategory: DeleteCategoryUseCase
+    private val deleteCategory: DeleteCategoryUseCase,
+    private val reorderCategories: ReorderCategoriesUseCase
 ) : MviViewModel<CategoryManageUiState, CategoryManageIntent, CategoryManageSideEffect>(
     CategoryManageUiState()
 ) {
@@ -78,6 +80,52 @@ class CategoryManageViewModel @Inject constructor(
             CategoryManageIntent.DeleteCancelled -> updateEditor {
                 copy(isConfirmingDelete = false)
             }
+
+            is CategoryManageIntent.OrderChanged -> saveOrder(intent.orderedIds)
+
+            is CategoryManageIntent.MoveUp -> moveBy(intent.category, -1)
+
+            is CategoryManageIntent.MoveDown -> moveBy(intent.category, 1)
+        }
+    }
+
+    /** 카테고리를 한 칸 옮긴다. 맨 위에서 위로, 맨 아래에서 아래로는 무시한다 */
+    private fun moveBy(category: Category, offset: Int) {
+        val ids = currentState.categories.map { it.id }
+        val from = ids.indexOf(category.id)
+        val to = from + offset
+        if (from < 0 || to !in ids.indices) return
+        saveOrder(ids.toMutableList().apply { add(to, removeAt(from)) })
+    }
+
+    /**
+     * 지금 유형의 카테고리 순서를 저장한다.
+     *
+     * 화면이 놓은 자리에 그대로 머물도록 State를 먼저 바꾸고 저장한다.
+     * 저장에 성공하면 Room이 같은 순서를 다시 내보내고, 실패하면 이전 순서로 되돌린다.
+     */
+    private fun saveOrder(orderedIds: List<Long>) {
+        val state = currentState
+        val previous = state.categories
+        if (previous.map { it.id } == orderedIds) return
+        val byId = previous.associateBy { it.id }
+        val reordered = orderedIds.mapNotNull { byId[it] }
+        // 화면 목록과 State가 어긋났다(그 사이 DB가 바뀜). 저장하지 않고 State를 그대로 둔다
+        if (orderedIds.size != previous.size || reordered.size != previous.size) return
+
+        setState { copy(categories = reordered) }
+        viewModelScope.launch {
+            try {
+                reorderCategories(state.type, orderedIds)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // 그 사이 탭을 바꿨으면 다른 유형의 목록이므로 되돌리지 않는다
+                setState { if (type == state.type) copy(categories = previous) else this }
+                postSideEffect(
+                    CategoryManageSideEffect.ShowMessage(R.string.category_reorder_failed)
+                )
+            }
         }
     }
 
@@ -98,6 +146,15 @@ class CategoryManageViewModel @Inject constructor(
                         updateEditor { copy(isSaving = false) }
                         postSideEffect(
                             CategoryManageSideEffect.ShowCategoryInUse(result.transactionCount)
+                        )
+                    }
+
+                    is CategoryDeleteResult.InUseByRecurring -> {
+                        updateEditor { copy(isSaving = false) }
+                        postSideEffect(
+                            CategoryManageSideEffect.ShowCategoryUsedByRecurring(
+                                result.recurringCount
+                            )
                         )
                     }
                 }

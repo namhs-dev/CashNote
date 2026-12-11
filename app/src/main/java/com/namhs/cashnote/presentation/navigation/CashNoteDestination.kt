@@ -16,11 +16,18 @@ sealed interface CashNoteDestination {
     @Serializable
     data object Settings : CashNoteDestination
 
-    // 내역 입력·수정 화면 (탭 아님). transactionId가 0이면 새 거래, 아니면 그 거래를 수정한다
-    // transactionId 이름을 바꾸면 TransactionEditViewModel.ARG_TRANSACTION_ID도 같이 바꾼다
     // 설정 > 카테고리 관리 화면 (탭 아님)
     @Serializable
     data object CategoryManage : CashNoteDestination
+
+    // 설정 > 반복 거래 목록 화면 (탭 아님, #104)
+    @Serializable
+    data object RecurringList : CashNoteDestination
+
+    // 반복 거래 추가·수정 화면 (탭 아님, #104). recurringId가 0이면 새 반복 거래
+    // recurringId 이름을 바꾸면 RecurringEditViewModel.ARG_RECURRING_ID도 같이 바꾼다
+    @Serializable
+    data class RecurringEdit(val recurringId: Long = 0) : CashNoteDestination
 
     // 설정 > 오픈소스 라이선스 화면 (탭 아님)
     @Serializable
@@ -30,6 +37,13 @@ sealed interface CashNoteDestination {
     @Serializable
     data object Onboarding : CashNoteDestination
 
+    // 내역 입력·수정 화면 (탭 아님). transactionId가 0이면 새 거래, 아니면 그 거래를 수정한다.
+    // 새 거래에서 recurringId가 0이 아니면 그 반복 거래 내용과 recurringDueDate(epochDay) 날짜로 채운다 (#104)
+    // 이름을 바꾸면 TransactionEditViewModel의 ARG_ 상수도 같이 바꾼다
     @Serializable
-    data class TransactionEdit(val transactionId: Long = 0) : CashNoteDestination
+    data class TransactionEdit(
+        val transactionId: Long = 0,
+        val recurringId: Long = 0,
+        val recurringDueDate: Long = 0
+    ) : CashNoteDestination
 }

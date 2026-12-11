@@ -1,22 +1,28 @@
 package com.namhs.cashnote.di
 
+import com.namhs.cashnote.data.file.BackupFileRepositoryImpl
 import com.namhs.cashnote.data.file.ExportFileRepositoryImpl
 import com.namhs.cashnote.data.network.ConnectivityNetworkMonitor
 import com.namhs.cashnote.data.notification.AndroidNotifier
 import com.namhs.cashnote.data.repository.AppVersionRepositoryImpl
+import com.namhs.cashnote.data.repository.BackupRepositoryImpl
 import com.namhs.cashnote.data.repository.BudgetRepositoryImpl
 import com.namhs.cashnote.data.repository.CategoryRepositoryImpl
 import com.namhs.cashnote.data.repository.ExchangeRateRepositoryImpl
+import com.namhs.cashnote.data.repository.RecurringTransactionRepositoryImpl
 import com.namhs.cashnote.data.repository.SettingsRepositoryImpl
 import com.namhs.cashnote.data.repository.TransactionRepositoryImpl
 import com.namhs.cashnote.data.worker.WorkManagerReminderScheduler
 import com.namhs.cashnote.domain.repository.AppVersionRepository
+import com.namhs.cashnote.domain.repository.BackupFileRepository
+import com.namhs.cashnote.domain.repository.BackupRepository
 import com.namhs.cashnote.domain.repository.BudgetRepository
 import com.namhs.cashnote.domain.repository.CategoryRepository
 import com.namhs.cashnote.domain.repository.ExchangeRateRepository
 import com.namhs.cashnote.domain.repository.ExportFileRepository
 import com.namhs.cashnote.domain.repository.NetworkMonitor
 import com.namhs.cashnote.domain.repository.Notifier
+import com.namhs.cashnote.domain.repository.RecurringTransactionRepository
 import com.namhs.cashnote.domain.repository.ReminderScheduler
 import com.namhs.cashnote.domain.repository.SettingsRepository
 import com.namhs.cashnote.domain.repository.TransactionRepository
@@ -64,4 +70,15 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindAppVersionRepository(impl: AppVersionRepositoryImpl): AppVersionRepository
+
+    @Binds
+    abstract fun bindBackupRepository(impl: BackupRepositoryImpl): BackupRepository
+
+    @Binds
+    abstract fun bindBackupFileRepository(impl: BackupFileRepositoryImpl): BackupFileRepository
+
+    @Binds
+    abstract fun bindRecurringTransactionRepository(
+        impl: RecurringTransactionRepositoryImpl
+    ): RecurringTransactionRepository
 }

@@ -7,6 +7,17 @@
     <!-- Android 13+ 알림 권한. 설정에서 알림을 켤 때 요청한다 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!--
+        Custom Tabs를 지원하는 브라우저를 찾기 위해 선언한다 (#115, rememberWebPageOpener).
+        Android 11(API 30)+는 패키지 가시성 제한으로, 선언하지 않은 서비스는 조회 결과에 나오지 않아
+        지원 브라우저가 있어도 없는 것으로 보인다. Android 10 이하는 선언 없이도 보인다.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+    </queries>
+
     <application
         android:name=".CashNoteApplication"
         android:allowBackup="true"

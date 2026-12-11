@@ -35,8 +35,8 @@ android {
         applicationId = "com.namhs.cashnote"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.1.0"
+        versionCode = 5
+        versionName = "1.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -103,6 +103,8 @@ ktlint {
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
+    // 자주 묻는 질문·개인정보처리방침을 앱 안의 Custom Tabs로 연다 (#115)
+    implementation(libs.androidx.browser)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
@@ -122,6 +124,8 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.aboutlibraries.compose.m3)
     implementation(libs.play.app.update.ktx)
+    // 카테고리 관리 목록을 손잡이로 끌어 순서를 바꾼다 (#147)
+    implementation(libs.reorderable)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.crashlytics)
     implementation(libs.androidx.room.runtime)

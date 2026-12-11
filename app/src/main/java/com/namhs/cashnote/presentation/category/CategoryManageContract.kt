@@ -70,6 +70,15 @@ sealed interface CategoryManageIntent {
     data object DeleteConfirmed : CategoryManageIntent
 
     data object DeleteCancelled : CategoryManageIntent
+
+    /** 손잡이로 끌기를 마쳤다. 지금 유형의 카테고리 전체 id를 새 순서로 담는다 */
+    data class OrderChanged(val orderedIds: List<Long>) : CategoryManageIntent
+
+    /** TalkBack 동작 "위로 이동" */
+    data class MoveUp(val category: Category) : CategoryManageIntent
+
+    /** TalkBack 동작 "아래로 이동" */
+    data class MoveDown(val category: Category) : CategoryManageIntent
 }
 
 /** 카테고리 관리 화면의 일회성 이벤트 */
@@ -81,4 +90,7 @@ sealed interface CategoryManageSideEffect {
 
     /** 이 카테고리를 쓰는 거래가 있어 지우지 못했다 */
     data class ShowCategoryInUse(val transactionCount: Int) : CategoryManageSideEffect
+
+    /** 이 카테고리를 쓰는 반복 거래가 있어 지우지 못했다 */
+    data class ShowCategoryUsedByRecurring(val recurringCount: Int) : CategoryManageSideEffect
 }

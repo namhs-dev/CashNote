@@ -16,23 +16,27 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.namhs.cashnote.data.worker.RecurringDueScheduler
 import com.namhs.cashnote.presentation.CashNoteApp
 import com.namhs.cashnote.presentation.MainIntent
 import com.namhs.cashnote.presentation.MainSideEffect
 import com.namhs.cashnote.presentation.MainViewModel
 import com.namhs.cashnote.presentation.navigation.AppLaunchIntents
-import com.namhs.cashnote.presentation.navigation.AppLaunchTarget
 import com.namhs.cashnote.presentation.onboarding.OnboardingRoute
 import com.namhs.cashnote.presentation.shortcut.AppShortcuts
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import com.namhs.cashnote.presentation.theme.applyAppNightMode
 import com.namhs.cashnote.presentation.theme.isDark
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlinx.coroutines.flow.map
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
+
+    @Inject
+    lateinit var recurringDueScheduler: RecurringDueScheduler
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,6 +44,8 @@ class MainActivity : ComponentActivity() {
         keepSplashUntilLoaded()
         // 화면 회전·프로세스 재생성으로 다시 만들어질 때는 이미 처리한 Intent라 다시 열지 않는다
         if (savedInstanceState == null) {
+            // 폰이 꺼져 있던 동안 빠진 반복 거래 결제일을 앱을 열자마자 처리한다 (#104)
+            recurringDueScheduler.runNow()
             handleLaunchIntent(intent)
             // 앱을 연 뒤부터 아이콘을 길게 누르면 "내역 추가"가 보인다. 매번 같은 내용으로 덮어쓴다
             AppShortcuts.register(this)
@@ -47,7 +53,7 @@ class MainActivity : ComponentActivity() {
         // 처리할 화면 이동은 일회성 이벤트라, 한 번 받으면 다시 오지 않는다
         val launchTargets = viewModel.sideEffect.map { effect ->
             when (effect) {
-                is MainSideEffect.OpenLaunchTarget -> effect.target
+                is MainSideEffect.OpenLaunchTarget -> effect.request
             }
         }
         setContent {
@@ -79,7 +85,15 @@ class MainActivity : ComponentActivity() {
                         onFinished = { viewModel.onIntent(MainIntent.OnboardingFinished) }
                     )
                 } else {
-                    CashNoteApp(launchTargets = launchTargets)
+                    CashNoteApp(
+                        launchTargets = launchTargets,
+                        showWhatsNew = state.showWhatsNew,
+                        isOpeningLaunchTarget = state.isOpeningLaunchTarget,
+                        onLaunchTargetOpened = {
+                            viewModel.onIntent(MainIntent.LaunchTargetOpened)
+                        },
+                        onWhatsNewDismissed = { viewModel.onIntent(MainIntent.WhatsNewDismissed) }
+                    )
                 }
             }
         }
@@ -94,15 +108,12 @@ class MainActivity : ComponentActivity() {
 
     /** 알림 버튼·바로가기로 특정 화면을 열라는 Intent면 ViewModel에 넘기고, 누른 알림을 닫는다 */
     private fun handleLaunchIntent(intent: Intent) {
-        val target = AppLaunchTarget.fromAction(
-            action = intent.action,
-            launchedFromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        ) ?: return
+        val request = AppLaunchIntents.parse(intent) ?: return
         if (intent.hasExtra(AppLaunchIntents.EXTRA_NOTIFICATION_ID)) {
             NotificationManagerCompat.from(this)
                 .cancel(intent.getIntExtra(AppLaunchIntents.EXTRA_NOTIFICATION_ID, 0))
         }
-        viewModel.onIntent(MainIntent.LaunchTargetReceived(target))
+        viewModel.onIntent(MainIntent.LaunchTargetReceived(request))
     }
 
     /**

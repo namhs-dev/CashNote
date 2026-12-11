@@ -43,6 +43,15 @@ class FakeSettingsRepository(initialDefaultCurrency: String? = null) : SettingsR
         onboardingCompleted = true
     }
 
+    /** 바뀐 점 안내를 마지막으로 본 versionCode. null이면 저장한 적 없음 */
+    var whatsNewSeenVersionCode: Int? = null
+
+    override suspend fun getWhatsNewSeenVersionCode(): Int? = whatsNewSeenVersionCode
+
+    override suspend fun setWhatsNewSeenVersionCode(versionCode: Int) {
+        whatsNewSeenVersionCode = versionCode
+    }
+
     override fun observeNotificationSettings(): Flow<NotificationSettings> = notificationSettings
 
     override suspend fun setReminderEnabled(enabled: Boolean) {

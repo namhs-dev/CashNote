@@ -35,6 +35,19 @@ class FakeCategoryRepository(initial: List<Category> = emptyList()) : CategoryRe
         categories.value = categories.value.map { if (it.id == category.id) category else it }
     }
 
+    /** 실제 DAO와 같은 조건을 검사하고, 그 유형의 항목만 주어진 순서로 재배열한다 */
+    override suspend fun reorder(type: TransactionType, orderedIds: List<Long>) {
+        failure?.let { throw it }
+        val ofType = categories.value.filter { it.type == type }
+        require(
+            orderedIds.size == orderedIds.toSet().size &&
+                orderedIds.toSet() == ofType.map { it.id }.toSet()
+        )
+        val byId = ofType.associateBy { it.id }
+        categories.value = categories.value.filterNot { it.type == type } +
+            orderedIds.map { byId.getValue(it) }
+    }
+
     override suspend fun delete(category: Category) {
         failure?.let { throw it }
         categories.value = categories.value.filterNot { it.id == category.id }

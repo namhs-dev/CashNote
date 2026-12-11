@@ -1,6 +1,7 @@
 package com.namhs.cashnote.presentation.settings
 
 import androidx.annotation.StringRes
+import com.namhs.cashnote.domain.model.BackupSummary
 import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.model.NotificationSettings
 import com.namhs.cashnote.domain.model.ThemeMode
@@ -24,7 +25,11 @@ data class SettingsUiState(
     /** 시스템 권한 창을 더 띄울 수 없어 설정 앱으로 안내하는 다이얼로그 */
     val isPermissionSettingsDialogVisible: Boolean = false,
     /** 앱 버전 이름(BuildConfig.VERSION_NAME). 앱 정보 묶음에 보여 준다 */
-    val appVersion: String = ""
+    val appVersion: String = "",
+    /** 백업 만들기·파일 읽기·복원 중이다. 데이터 묶음 항목과 복원 확인 버튼을 막는다 */
+    val isBackupWorking: Boolean = false,
+    /** 검증을 통과한 백업 파일의 요약. null이 아니면 복원 확인 대화상자를 띄운다 */
+    val restoreConfirm: BackupSummary? = null
 ) {
     /** 기본 통화로 고를 수 있는 외화. 저장된 환율 통화에, 목록에 없는 현재 기본 통화를 더한다 */
     val foreignCurrencyOptions: List<String>
@@ -49,7 +54,13 @@ sealed interface SettingsIntent {
 
     data object CategoryManageClicked : SettingsIntent
 
+    /** 반복 거래 목록 (#104) */
+    data object RecurringClicked : SettingsIntent
+
     data object OssLicensesClicked : SettingsIntent
+
+    /** 도움말의 "자주 묻는 질문" (#115) */
+    data object FaqClicked : SettingsIntent
 
     /** 앱 정보의 "사용법 다시 보기" */
     data object ReplayOnboardingClicked : SettingsIntent
@@ -63,8 +74,8 @@ sealed interface SettingsIntent {
     /** 앱 정보의 "개인정보처리방침" */
     data object PrivacyPolicyClicked : SettingsIntent
 
-    /** 브라우저가 없어 개인정보처리방침을 열지 못했다고 Route가 알려 준다 */
-    data object BrowserUnavailable : SettingsIntent
+    /** 브라우저가 없어 [page]를 열지 못했다고 Route가 알려 준다 */
+    data class BrowserUnavailable(val page: WebPage) : SettingsIntent
 
     /** 기록 리마인더 켜기/끄기 */
     data class ReminderToggled(val enabled: Boolean) : SettingsIntent
@@ -94,11 +105,31 @@ sealed interface SettingsIntent {
     data object OpenNotificationSettingsClicked : SettingsIntent
 
     data object PermissionSettingsDialogDismissed : SettingsIntent
+
+    /** 데이터의 "백업 파일 만들기" */
+    data object CreateBackupClicked : SettingsIntent
+
+    /** 저장 위치 선택 결과. 선택하지 않고 닫으면 null */
+    data class BackupSaveLocationPicked(val uri: String?) : SettingsIntent
+
+    /** 데이터의 "백업에서 복원" */
+    data object RestoreBackupClicked : SettingsIntent
+
+    /** 복원할 파일 선택 결과. 선택하지 않고 닫으면 null */
+    data class BackupFilePicked(val uri: String?) : SettingsIntent
+
+    /** 복원 확인 대화상자의 "복원" */
+    data object RestoreConfirmed : SettingsIntent
+
+    /** 복원 확인 대화상자의 "취소" 또는 바깥 탭 */
+    data object RestoreCancelled : SettingsIntent
 }
 
 /** 설정 화면의 일회성 이벤트 */
 sealed interface SettingsSideEffect {
     data object NavigateToCategoryManage : SettingsSideEffect
+
+    data object NavigateToRecurringList : SettingsSideEffect
 
     data object NavigateToOssLicenses : SettingsSideEffect
 
@@ -111,11 +142,11 @@ sealed interface SettingsSideEffect {
     /** 메일 앱이 없다. 문의 주소를 알려 주고 복사할 수 있게 한다 */
     data object ShowContactEmailUnavailable : SettingsSideEffect
 
-    /** 게시된 개인정보처리방침 페이지를 브라우저로 연다 */
-    data object OpenPrivacyPolicy : SettingsSideEffect
+    /** GitHub Pages에 게시한 [page]를 앱 안의 브라우저 창(Custom Tabs)으로 연다 */
+    data class OpenWebPage(val page: WebPage) : SettingsSideEffect
 
-    /** 브라우저가 없다. 방침 주소를 알려 주고 복사할 수 있게 한다 */
-    data object ShowBrowserUnavailable : SettingsSideEffect
+    /** 브라우저가 없다. [page]의 주소를 알려 주고 복사할 수 있게 한다 */
+    data class ShowBrowserUnavailable(val page: WebPage) : SettingsSideEffect
 
     /** 알림을 켜려면 권한이 필요하다. Route가 권한 창을 띄우고 결과를 돌려준다 */
     data class RequestNotificationPermission(val target: NotificationTarget) :
@@ -125,4 +156,20 @@ sealed interface SettingsSideEffect {
     data object OpenNotificationSettings : SettingsSideEffect
 
     data class ShowMessage(@StringRes val messageRes: Int) : SettingsSideEffect
+
+    /** 백업 파일을 저장할 위치를 고르는 시스템 창을 [fileName]을 미리 채워 연다 */
+    data class PickBackupSaveLocation(val fileName: String) : SettingsSideEffect
+
+    /** 복원할 백업 파일을 고르는 시스템 창을 연다 */
+    data object PickBackupFile : SettingsSideEffect
+
+    /** 복원을 마쳤다. 복원한 내역 수를 알린다 */
+    data class ShowRestored(val transactionCount: Int) : SettingsSideEffect
+}
+
+/** 설정에서 여는 GitHub Pages 문서. 주소는 Route가 strings.xml에서 고른다 */
+enum class WebPage {
+    /** 자주 묻는 질문 (#115) */
+    FAQ,
+    PRIVACY_POLICY
 }

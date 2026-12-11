@@ -9,6 +9,7 @@ import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.model.ForeignAmount
 import com.namhs.cashnote.domain.model.NotificationSettings
 import com.namhs.cashnote.domain.model.PaymentMethod
+import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.domain.usecase.AddTransactionUseCase
@@ -17,6 +18,7 @@ import com.namhs.cashnote.domain.usecase.GetBudgetStatusUseCase
 import com.namhs.cashnote.domain.usecase.GetCategoriesUseCase
 import com.namhs.cashnote.domain.usecase.GetDefaultCurrencyUseCase
 import com.namhs.cashnote.domain.usecase.GetExchangeRatesUseCase
+import com.namhs.cashnote.domain.usecase.GetRecurringTransactionUseCase
 import com.namhs.cashnote.domain.usecase.GetTransactionUseCase
 import com.namhs.cashnote.domain.usecase.ObserveNetworkStatusUseCase
 import com.namhs.cashnote.domain.usecase.RefreshExchangeRatesUseCase
@@ -26,6 +28,7 @@ import com.namhs.cashnote.testing.FakeCategoryRepository
 import com.namhs.cashnote.testing.FakeExchangeRateRepository
 import com.namhs.cashnote.testing.FakeNetworkMonitor
 import com.namhs.cashnote.testing.FakeNotifier
+import com.namhs.cashnote.testing.FakeRecurringTransactionRepository
 import com.namhs.cashnote.testing.FakeSettingsRepository
 import com.namhs.cashnote.testing.FakeTransactionRepository
 import com.namhs.cashnote.testing.MainDispatcherRule
@@ -81,6 +84,90 @@ class TransactionEditViewModelTest {
     private val settingsRepository = FakeSettingsRepository()
     private val budgetRepository = FakeBudgetRepository()
     private val notifier = FakeNotifier()
+
+    // 예상 금액을 넣어 둔 금액 변동 반복 거래 (#104)
+    private val gasBill = RecurringTransaction(
+        id = 9,
+        name = "가스비",
+        amount = 52_000,
+        type = TransactionType.EXPENSE,
+        categoryId = transport.id,
+        paymentMethod = PaymentMethod.BANK_TRANSFER,
+        dayOfMonth = 20,
+        startDate = LocalDate.of(2026, 10, 1),
+        amountVaries = true
+    )
+    private val recurringRepository = FakeRecurringTransactionRepository(listOf(gasBill))
+
+    // 반복 거래 금액 입력 알림으로 열기 (#104)
+
+    @Test
+    fun init_fromRecurring_fillsFormWithoutAmount() {
+        // 기본 통화를 외화로 정해 두어도 반복 거래는 원화로 채운다
+        settingsRepository.defaultCurrency.value = "USD"
+        val dueDate = LocalDate.of(2026, 11, 20)
+
+        val state = viewModel(recurringId = gasBill.id, recurringDueDate = dueDate).uiState.value
+
+        assertFalse(state.isEditMode)
+        assertFalse(state.isLoading)
+        assertNull(state.currencyCode)
+        assertEquals(TransactionType.EXPENSE, state.type)
+        assertEquals(transport.id, state.selectedCategoryId)
+        assertEquals("가스비", state.memo)
+        assertEquals(PaymentMethod.BANK_TRANSFER, state.paymentMethod)
+        assertEquals(dueDate, state.date)
+        assertEquals("", state.amountInput)
+        assertEquals(52_000L, state.expectedAmount)
+    }
+
+    @Test
+    fun init_fromRecurringWithoutExpectedAmount_hasNoHint() {
+        recurringRepository.items.value = listOf(gasBill.copy(amount = 0))
+
+        val state = viewModel(
+            recurringId = gasBill.id,
+            recurringDueDate = LocalDate.of(2026, 11, 20)
+        ).uiState.value
+
+        assertNull(state.expectedAmount)
+    }
+
+    @Test
+    fun init_fromDeletedRecurring_opensBlankFormWithMessage() = runTest {
+        val viewModel = viewModel(recurringId = 99, recurringDueDate = LocalDate.of(2026, 11, 20))
+
+        viewModel.sideEffect.test {
+            assertEquals(
+                TransactionEditSideEffect.ShowMessage(R.string.recurring_not_found),
+                awaitItem()
+            )
+        }
+        val state = viewModel.uiState.value
+        assertFalse(state.isLoading)
+        assertNull(state.selectedCategoryId)
+        assertEquals("", state.memo)
+    }
+
+    @Test
+    fun saveFromRecurring_recordsEnteredAmountOnDueDate() = runTest {
+        val dueDate = LocalDate.of(2026, 11, 20)
+        val viewModel = viewModel(recurringId = gasBill.id, recurringDueDate = dueDate)
+        viewModel.onIntent(TransactionEditIntent.AmountChanged("48300"))
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(TransactionEditIntent.SaveClicked)
+
+            assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
+        }
+        val saved = transactionRepository.added.single()
+        assertEquals(48_300L, saved.amount)
+        assertEquals(dueDate, saved.date)
+        assertEquals("가스비", saved.memo)
+        assertEquals(transport.id, saved.categoryId)
+        assertEquals(PaymentMethod.BANK_TRANSFER, saved.paymentMethod)
+        assertNull(saved.foreign)
+    }
 
     // 초기 상태
 
@@ -663,9 +750,19 @@ class TransactionEditViewModelTest {
         assertFalse(state.isUsingCachedRateOffline)
     }
 
-    private fun viewModel(transactionId: Long = 0) = TransactionEditViewModel(
+    private fun viewModel(
+        transactionId: Long = 0,
+        recurringId: Long = 0,
+        recurringDueDate: LocalDate? = null
+    ) = TransactionEditViewModel(
         savedStateHandle = SavedStateHandle(
-            mapOf(TransactionEditViewModel.ARG_TRANSACTION_ID to transactionId)
+            buildMap {
+                put(TransactionEditViewModel.ARG_TRANSACTION_ID, transactionId)
+                put(TransactionEditViewModel.ARG_RECURRING_ID, recurringId)
+                recurringDueDate?.let {
+                    put(TransactionEditViewModel.ARG_RECURRING_DUE_DATE, it.toEpochDay())
+                }
+            }
         ),
         getTransaction = GetTransactionUseCase(transactionRepository),
         getCategories = GetCategoriesUseCase(categoryRepository),
@@ -679,7 +776,8 @@ class TransactionEditViewModelTest {
             settingsRepository,
             GetBudgetStatusUseCase(budgetRepository, transactionRepository),
             notifier
-        )
+        ),
+        getRecurringTransaction = GetRecurringTransactionUseCase(recurringRepository)
     )
 
     // 예산 알림

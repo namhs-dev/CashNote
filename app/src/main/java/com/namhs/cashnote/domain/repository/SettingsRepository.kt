@@ -26,6 +26,11 @@ interface SettingsRepository {
     /** 첫 실행 안내를 봤다고 기록한다 */
     suspend fun setOnboardingCompleted()
 
+    /** 바뀐 점 안내를 마지막으로 보거나 건너뛴 versionCode. 저장한 적이 없으면 null(1.0·1.1에는 이 값이 없다) */
+    suspend fun getWhatsNewSeenVersionCode(): Int?
+
+    suspend fun setWhatsNewSeenVersionCode(versionCode: Int)
+
     /** 알림 설정을 구독한다. 저장한 적이 없으면 기본값([NotificationSettings])이다 */
     fun observeNotificationSettings(): Flow<NotificationSettings>
 

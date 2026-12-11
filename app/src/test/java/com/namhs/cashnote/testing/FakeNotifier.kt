@@ -1,7 +1,10 @@
 package com.namhs.cashnote.testing
 
 import com.namhs.cashnote.domain.model.BudgetLevel
+import com.namhs.cashnote.domain.model.RecurringTransaction
+import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.repository.Notifier
+import java.time.LocalDate
 
 /** 보낸 알림을 기록하는 가짜 Notifier */
 class FakeNotifier : Notifier {
@@ -11,11 +14,25 @@ class FakeNotifier : Notifier {
     /** 보낸 예산 알림 (단계, 예산, 지출) */
     val budgetAlerts = mutableListOf<Triple<BudgetLevel, Long, Long>>()
 
+    /** 보낸 반복 거래 기록 알림. 알림마다 기록한 거래 목록 */
+    val recurringRecorded = mutableListOf<List<Transaction>>()
+
+    /** 보낸 금액 입력 알림 (반복 거래, 결제일) */
+    val recurringAmountNeeded = mutableListOf<Pair<RecurringTransaction, LocalDate>>()
+
     override fun showReminder() {
         reminderCount++
     }
 
     override fun showBudgetAlert(level: BudgetLevel, budget: Long, spent: Long) {
         budgetAlerts += Triple(level, budget, spent)
+    }
+
+    override fun showRecurringRecorded(recorded: List<Transaction>) {
+        if (recorded.isNotEmpty()) recurringRecorded += recorded
+    }
+
+    override fun showRecurringAmountNeeded(recurring: RecurringTransaction, dueDate: LocalDate) {
+        recurringAmountNeeded += recurring to dueDate
     }
 }

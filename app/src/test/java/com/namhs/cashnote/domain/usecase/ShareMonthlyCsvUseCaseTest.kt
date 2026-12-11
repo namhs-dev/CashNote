@@ -46,7 +46,7 @@ class ShareMonthlyCsvUseCaseTest {
         assertEquals("content://test/pocketjangbu-2026-11.csv", uri)
         val saved = exportFileRepository.saved.single()
         assertEquals(1, saved.rowCount)
-        assertTrue(saved.content.contains("2026-11-03,지출,식비,12000,KRW,,,점심"))
+        assertTrue(saved.content.contains("2026-11-03,지출,식비,기타,12000,KRW,,,점심"))
     }
 
     @Test

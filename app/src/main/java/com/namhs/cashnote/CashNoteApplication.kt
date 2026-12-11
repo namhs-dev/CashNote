@@ -5,6 +5,7 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.namhs.cashnote.data.notification.NotificationChannels
 import com.namhs.cashnote.data.worker.ExchangeRateSyncScheduler
+import com.namhs.cashnote.data.worker.RecurringDueScheduler
 import com.namhs.cashnote.domain.usecase.EnsureReminderScheduledUseCase
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -27,6 +28,9 @@ class CashNoteApplication :
     @Inject
     lateinit var ensureReminderScheduled: EnsureReminderScheduledUseCase
 
+    @Inject
+    lateinit var recurringDueScheduler: RecurringDueScheduler
+
     // 앱 프로세스가 사는 동안의 작업용. 하나가 실패해도 다른 작업은 계속한다
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -35,6 +39,8 @@ class CashNoteApplication :
         super.onCreate()
         NotificationChannels.create(this)
         exchangeRateSyncScheduler.schedule()
+        // 반복 거래 결제일 처리(#104). 앱을 열 때 바로 한 번 더 도는 것은 MainActivity가 맡는다
+        recurringDueScheduler.schedule()
         // 설정을 DataStore에서 읽어야 하므로 시작을 막지 않도록 백그라운드에서 확인한다
         applicationScope.launch { ensureReminderScheduled() }
     }

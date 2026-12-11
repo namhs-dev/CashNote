@@ -11,6 +11,7 @@ import com.namhs.cashnote.domain.usecase.CheckBudgetAlertUseCase
 import com.namhs.cashnote.domain.usecase.GetCategoriesUseCase
 import com.namhs.cashnote.domain.usecase.GetDefaultCurrencyUseCase
 import com.namhs.cashnote.domain.usecase.GetExchangeRatesUseCase
+import com.namhs.cashnote.domain.usecase.GetRecurringTransactionUseCase
 import com.namhs.cashnote.domain.usecase.GetTransactionUseCase
 import com.namhs.cashnote.domain.usecase.ObserveNetworkStatusUseCase
 import com.namhs.cashnote.domain.usecase.RefreshExchangeRatesUseCase
@@ -40,12 +41,17 @@ class TransactionEditViewModel @Inject constructor(
     private val refreshExchangeRates: RefreshExchangeRatesUseCase,
     private val observeNetworkStatus: ObserveNetworkStatusUseCase,
     private val getDefaultCurrency: GetDefaultCurrencyUseCase,
-    private val checkBudgetAlert: CheckBudgetAlertUseCase
+    private val checkBudgetAlert: CheckBudgetAlertUseCase,
+    private val getRecurringTransaction: GetRecurringTransactionUseCase
 ) : MviViewModel<TransactionEditUiState, TransactionEditIntent, TransactionEditSideEffect>(
     TransactionEditUiState(date = LocalDate.now())
 ) {
     // toRoute()는 내부에서 Android Bundle을 써서 JVM 단위 테스트에서 동작하지 않으므로 키로 직접 읽는다
     private val transactionId: Long = savedStateHandle.get<Long>(ARG_TRANSACTION_ID) ?: 0L
+
+    // 금액 변동 반복 거래의 금액 입력 알림으로 열었을 때 채울 반복 거래와 결제일 (#104)
+    private val recurringId: Long = savedStateHandle.get<Long>(ARG_RECURRING_ID) ?: 0L
+    private val recurringDueDate: Long = savedStateHandle.get<Long>(ARG_RECURRING_DUE_DATE) ?: 0L
 
     // 수정 모드에서 불러온 원본. 저장 시 id와 createdAt, 같은 통화의 적용 환율을 유지하는 데 쓴다
     private var original: Transaction? = null
@@ -57,7 +63,16 @@ class TransactionEditViewModel @Inject constructor(
         observeCategories()
         observeExchangeRates()
         observeNetwork()
-        if (transactionId != 0L) loadTransaction(transactionId) else applyDefaultCurrency()
+        when {
+            transactionId != 0L -> loadTransaction(transactionId)
+
+            recurringId != 0L -> fillFromRecurring(
+                recurringId,
+                LocalDate.ofEpochDay(recurringDueDate)
+            )
+
+            else -> applyDefaultCurrency()
+        }
     }
 
     override fun onIntent(intent: TransactionEditIntent) {
@@ -201,6 +216,36 @@ class TransactionEditViewModel @Inject constructor(
         }
     }
 
+    /**
+     * 반복 거래 내용과 결제일로 새 거래 입력을 채운다. 반복 거래는 원화만 다루므로 기본 통화 대신 원화로 둔다.
+     * 금액은 사용자가 실제 금액을 넣어야 하므로 채우지 않고, 예상 금액이 있으면 안내로만 보여 준다.
+     * 반복 거래가 지워졌으면 빈 입력 화면으로 두고 알린다
+     */
+    private fun fillFromRecurring(id: Long, dueDate: LocalDate) {
+        setState { copy(isLoading = true) }
+        viewModelScope.launch {
+            val recurring = getRecurringTransaction(id)
+            if (recurring == null) {
+                setState { copy(isLoading = false) }
+                showMessage(R.string.recurring_not_found)
+                applyDefaultCurrency()
+                return@launch
+            }
+            setState {
+                copy(
+                    isLoading = false,
+                    currencyCode = null,
+                    type = recurring.type,
+                    selectedCategoryId = recurring.categoryId,
+                    date = dueDate,
+                    memo = recurring.name,
+                    paymentMethod = recurring.paymentMethod,
+                    expectedAmount = recurring.amount.takeIf { it > 0 }
+                ).withResolvedRate()
+            }
+        }
+    }
+
     private fun save() {
         val state = currentState
         if (!state.isSaveEnabled) return
@@ -289,6 +334,12 @@ class TransactionEditViewModel @Inject constructor(
     companion object {
         /** 이동 인자 키. CashNoteDestination.TransactionEdit의 프로퍼티 이름과 같아야 한다 */
         internal const val ARG_TRANSACTION_ID = "transactionId"
+
+        /** CashNoteDestination.TransactionEdit.recurringId */
+        internal const val ARG_RECURRING_ID = "recurringId"
+
+        /** CashNoteDestination.TransactionEdit.recurringDueDate (epochDay) */
+        internal const val ARG_RECURRING_DUE_DATE = "recurringDueDate"
 
         // 999,999,999,999원까지 입력할 수 있다
         private const val MAX_AMOUNT_DIGITS = 12

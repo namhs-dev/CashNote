@@ -30,13 +30,12 @@ class TransactionRepositoryImpl @Inject constructor(private val transactionDao: 
     }
 
     override fun observeCategoryTotals(
-        month: YearMonth,
+        start: LocalDate,
+        endExclusive: LocalDate,
         type: TransactionType
-    ): Flow<List<CategoryAmount>> {
-        val (start, endExclusive) = month.toDateRange()
-        return transactionDao.observeTotalsByCategory(type, start, endExclusive)
+    ): Flow<List<CategoryAmount>> =
+        transactionDao.observeTotalsByCategory(type, start, endExclusive)
             .map { totals -> totals.map { it.toDomain() } }
-    }
 
     override suspend fun getTransaction(id: Long): Transaction? =
         transactionDao.getById(id)?.toDomain()

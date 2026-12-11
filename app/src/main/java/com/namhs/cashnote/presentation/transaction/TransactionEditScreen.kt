@@ -1,11 +1,9 @@
 package com.namhs.cashnote.presentation.transaction
 
 import android.content.res.Configuration
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,42 +16,31 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
@@ -65,10 +52,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.ExchangeRate
-import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.TransactionType
-import com.namhs.cashnote.presentation.component.buttonLabelRes
-import com.namhs.cashnote.presentation.component.labelRes
+import com.namhs.cashnote.presentation.component.CategorySelector
+import com.namhs.cashnote.presentation.component.DateField
+import com.namhs.cashnote.presentation.component.PaymentMethodSelector
+import com.namhs.cashnote.presentation.component.TypeSelector
+import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.component.withNoBreakSpaces
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.math.BigDecimal
@@ -76,7 +65,6 @@ import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
@@ -354,6 +342,12 @@ private fun AmountSupportingText(state: TransactionEditUiState, modifier: Modifi
             }
         }
 
+        // 금액 변동 반복 거래의 금액 입력 알림으로 열었으면 예상 금액을 참고로 보여 준다 (#104)
+        code == null && state.expectedAmount != null -> stringResource(
+            R.string.recurring_expected_amount,
+            formatAmount(state.expectedAmount)
+        )
+
         else -> return
     }
     Text(
@@ -425,168 +419,6 @@ private fun conversionLine(
 private fun rateFormat(): NumberFormat = NumberFormat.getNumberInstance(Locale.KOREA).apply {
     maximumFractionDigits = 4
 }
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TypeSelector(selected: TransactionType, onSelect: (TransactionType) -> Unit) {
-    // 지출을 더 자주 입력하므로 앞에 둔다
-    val options = listOf(
-        TransactionType.EXPENSE to R.string.transaction_type_expense,
-        TransactionType.INCOME to R.string.transaction_type_income
-    )
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, (type, labelRes) ->
-            SegmentedButton(
-                selected = type == selected,
-                onClick = { onSelect(type) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size)
-            ) {
-                Text(stringResource(labelRes))
-            }
-        }
-    }
-}
-
-/**
- * 카드·계좌이체·현금·기타. 자주 쓰는 순서로 카드를 앞에 둔다.
- * 화면에 보이는 라벨은 없고, 스크린리더는 지출이면 "결제수단", 수입이면 "입금 방법"으로 읽는다
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun PaymentMethodSelector(
-    type: TransactionType,
-    selected: PaymentMethod,
-    onSelect: (PaymentMethod) -> Unit
-) {
-    val label = stringResource(
-        when (type) {
-            TransactionType.EXPENSE -> R.string.transaction_payment_method_label
-            TransactionType.INCOME -> R.string.transaction_payment_method_label_income
-        }
-    )
-    SingleChoiceSegmentedButtonRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics { contentDescription = label }
-    ) {
-        PAYMENT_METHOD_OPTIONS.forEachIndexed { index, method ->
-            SegmentedButton(
-                selected = method == selected,
-                onClick = { onSelect(method) },
-                shape = SegmentedButtonDefaults.itemShape(
-                    index = index,
-                    count = PAYMENT_METHOD_OPTIONS.size
-                )
-            ) {
-                // 버튼 4개가 한 줄에 들어가도록 짧은 이름을 쓰고, 스크린리더는 전체 이름으로 읽는다
-                val fullLabel = stringResource(method.labelRes())
-                Text(
-                    text = stringResource(method.buttonLabelRes()),
-                    modifier = Modifier.semantics { contentDescription = fullLabel }
-                )
-            }
-        }
-    }
-}
-
-private val PAYMENT_METHOD_OPTIONS =
-    listOf(PaymentMethod.CARD, PaymentMethod.BANK_TRANSFER, PaymentMethod.CASH, PaymentMethod.OTHER)
-
-@Composable
-private fun CategorySelector(
-    categories: List<Category>,
-    selectedId: Long?,
-    isError: Boolean,
-    onSelect: (Long) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = stringResource(R.string.transaction_category_label),
-            style = MaterialTheme.typography.labelLarge
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            categories.forEach { category ->
-                FilterChip(
-                    selected = category.id == selectedId,
-                    onClick = { onSelect(category.id) },
-                    label = { Text(category.name) }
-                )
-            }
-        }
-        if (isError) {
-            Text(
-                text = stringResource(R.string.transaction_category_error),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DateField(date: LocalDate, onDateSelect: (LocalDate) -> Unit) {
-    var showDialog by rememberSaveable { mutableStateOf(false) }
-    val formatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG) }
-
-    val dateText = date.format(formatter)
-    val dateLabel = stringResource(R.string.transaction_date_label)
-    // 읽기 전용 입력창은 클릭을 받지 않으므로 위에 투명한 클릭 영역을 덮는다
-    Box {
-        OutlinedTextField(
-            value = dateText,
-            onValueChange = {},
-            // 스크린리더에는 아래 클릭 영역 하나로만 읽히게 입력창의 의미는 지운다
-            modifier = Modifier
-                .fillMaxWidth()
-                .clearAndSetSemantics {},
-            readOnly = true,
-            label = { Text(dateLabel) },
-            singleLine = true
-        )
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .clickable(
-                    onClickLabel = stringResource(R.string.transaction_date_select),
-                    role = Role.Button
-                ) { showDialog = true }
-                // "날짜, 2026년 11월 16일, 버튼"처럼 읽힌다
-                .semantics { contentDescription = "$dateLabel, $dateText" }
-        )
-    }
-
-    if (showDialog) {
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = date.toUtcMillis())
-        DatePickerDialog(
-            onDismissRequest = { showDialog = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val millis = pickerState.selectedDateMillis
-                        if (millis != null) onDateSelect(utcMillisToLocalDate(millis))
-                        showDialog = false
-                    }
-                ) {
-                    Text(stringResource(R.string.action_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDialog = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            }
-        ) {
-            DatePicker(state = pickerState)
-        }
-    }
-}
-
-// DatePicker는 UTC 자정 기준 밀리초를 쓴다
-private fun LocalDate.toUtcMillis(): Long = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-
-private fun utcMillisToLocalDate(millis: Long): LocalDate =
-    Instant.ofEpochMilli(millis).atOffset(ZoneOffset.UTC).toLocalDate()
 
 private val CURRENCY_FIELD_WIDTH = 128.dp
 

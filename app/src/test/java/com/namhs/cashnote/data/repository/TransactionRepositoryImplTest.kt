@@ -157,15 +157,23 @@ class TransactionRepositoryImplTest {
     // 카테고리별 합계
 
     @Test
-    fun observeCategoryTotals_queriesMonthRange() {
-        repository.observeCategoryTotals(YearMonth.of(2026, 11), TransactionType.EXPENSE)
+    fun observeCategoryTotals_queriesGivenRange() {
+        repository.observeCategoryTotals(
+            LocalDate.of(2026, 11, 1),
+            LocalDate.of(2026, 12, 1),
+            TransactionType.EXPENSE
+        )
 
         assertEquals(LocalDate.of(2026, 11, 1) to LocalDate.of(2026, 12, 1), dao.lastRange)
     }
 
     @Test
     fun observeCategoryTotals_passesType() {
-        repository.observeCategoryTotals(YearMonth.of(2026, 11), TransactionType.EXPENSE)
+        repository.observeCategoryTotals(
+            LocalDate.of(2026, 11, 1),
+            LocalDate.of(2026, 12, 1),
+            TransactionType.EXPENSE
+        )
 
         assertEquals(TransactionType.EXPENSE, dao.lastType)
     }
@@ -175,7 +183,11 @@ class TransactionRepositoryImplTest {
         dao.categoryTotals = listOf(CategoryTotal(3, 50_000), CategoryTotal(1, 20_000))
 
         val result = repository
-            .observeCategoryTotals(YearMonth.of(2026, 11), TransactionType.EXPENSE)
+            .observeCategoryTotals(
+                LocalDate.of(2026, 11, 1),
+                LocalDate.of(2026, 12, 1),
+                TransactionType.EXPENSE
+            )
             .first()
 
         // DB가 정렬한 순서를 그대로 유지한다
