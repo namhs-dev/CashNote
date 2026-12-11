@@ -24,4 +24,42 @@ class TextWrapTest {
 
         assertEquals(text, text.withNoBreakSpaces())
     }
+
+    // 글자 사이에서도 줄이 바뀌지 않게 (#132)
+
+    @Test
+    fun noLineBreaks_joinsEveryCharacter() {
+        val j = WORD_JOINER
+
+        assertEquals("계${j}좌${j}이${j}체", "계좌이체".withNoLineBreaks())
+    }
+
+    @Test
+    fun noLineBreaks_alsoReplacesSpaces() {
+        val j = WORD_JOINER
+
+        assertEquals("매${j}월${j}$NO_BREAK_SPACE${j}5${j}일", "매월 5일".withNoLineBreaks())
+    }
+
+    @Test
+    fun noLineBreaks_shortTextStaysTheSame() {
+        assertEquals("", "".withNoLineBreaks())
+        assertEquals("가", "가".withNoLineBreaks())
+    }
+
+    @Test
+    fun noLineBreaks_keepsSurrogatePairsTogether() {
+        val result = "a😀b".withNoLineBreaks()
+
+        assertEquals("a$WORD_JOINER😀${WORD_JOINER}b", result)
+    }
+
+    @Test
+    fun noLineBreaks_lookTheSameWithoutJoiners() {
+        // 보이는 글자는 같다(잇기 문자만 빼면 줄바꿈 없는 공백 처리한 원문)
+        assertEquals(
+            "주거·통신".withNoBreakSpaces(),
+            "주거·통신".withNoLineBreaks().filterNot { it == WORD_JOINER }
+        )
+    }
 }

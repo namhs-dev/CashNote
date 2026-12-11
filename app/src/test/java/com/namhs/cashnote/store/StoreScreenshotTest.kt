@@ -13,6 +13,7 @@ import com.namhs.cashnote.presentation.category.CategoryManageScreen
 import com.namhs.cashnote.presentation.home.HomeScreen
 import com.namhs.cashnote.presentation.navigation.CashNoteNavigationBar
 import com.namhs.cashnote.presentation.navigation.TopLevelDestination
+import com.namhs.cashnote.presentation.recurring.RecurringListScreen
 import com.namhs.cashnote.presentation.statistics.StatisticsScreen
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import com.namhs.cashnote.presentation.transaction.TransactionEditScreen
@@ -78,6 +79,12 @@ class StoreScreenshotTest {
         TabFrame(TopLevelDestination.HOME) {
             HomeScreen(state = StoreSampleData.home, onIntent = {})
         }
+    }
+
+    // 설정 > 반복 거래. 탭 화면이 아니라 하단 바 없이 그린다 (#104)
+    @Test
+    fun recurringList() = capture("06-recurring") {
+        RecurringListScreen(state = StoreSampleData.recurringList, onIntent = {})
     }
 
     private fun capture(name: String, darkTheme: Boolean = false, content: @Composable () -> Unit) {
