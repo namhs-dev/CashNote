@@ -90,6 +90,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsRoute(
     onNavigateToCategoryManage: () -> Unit,
+    onNavigateToRecurringList: () -> Unit,
     onNavigateToOssLicenses: () -> Unit,
     onNavigateToOnboarding: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
@@ -134,6 +135,8 @@ fun SettingsRoute(
         viewModel.sideEffect.collect { effect ->
             when (effect) {
                 SettingsSideEffect.NavigateToCategoryManage -> onNavigateToCategoryManage()
+
+                SettingsSideEffect.NavigateToRecurringList -> onNavigateToRecurringList()
 
                 SettingsSideEffect.NavigateToOssLicenses -> onNavigateToOssLicenses()
 
@@ -485,6 +488,11 @@ private fun GeneralItems(
             Text(stringResource(R.string.settings_category_manage_description))
         },
         modifier = Modifier.clickable { onIntent(SettingsIntent.CategoryManageClicked) }
+    )
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.recurring_title)) },
+        supportingContent = { Text(stringResource(R.string.settings_recurring_description)) },
+        modifier = Modifier.clickable { onIntent(SettingsIntent.RecurringClicked) }
     )
     ListItem(
         headlineContent = { Text(stringResource(R.string.settings_default_currency)) },

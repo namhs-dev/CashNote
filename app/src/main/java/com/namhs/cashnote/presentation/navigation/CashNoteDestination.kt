@@ -22,6 +22,15 @@ sealed interface CashNoteDestination {
     @Serializable
     data object CategoryManage : CashNoteDestination
 
+    // 설정 > 반복 거래 목록 화면 (탭 아님, #104)
+    @Serializable
+    data object RecurringList : CashNoteDestination
+
+    // 반복 거래 추가·수정 화면 (탭 아님, #104). recurringId가 0이면 새 반복 거래
+    // recurringId 이름을 바꾸면 RecurringEditViewModel.ARG_RECURRING_ID도 같이 바꾼다
+    @Serializable
+    data class RecurringEdit(val recurringId: Long = 0) : CashNoteDestination
+
     // 설정 > 오픈소스 라이선스 화면 (탭 아님)
     @Serializable
     data object OssLicenses : CashNoteDestination

@@ -1,9 +1,11 @@
 package com.namhs.cashnote.domain.usecase
 
+import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
+import com.namhs.cashnote.testing.FakeCategoryRepository
 import com.namhs.cashnote.testing.FakeRecurringTransactionRepository
 import java.time.Clock
 import java.time.Instant
@@ -29,7 +31,10 @@ class RecurringTransactionUseCasesTest {
     private val update = UpdateRecurringTransactionUseCase(repository, clock)
     private val delete = DeleteRecurringTransactionUseCase(repository)
     private val setEnabled = SetRecurringTransactionEnabledUseCase(repository, clock)
-    private val getAll = GetRecurringTransactionsUseCase(repository)
+    private val telecom = Category(4, "주거·통신", TransactionType.EXPENSE, "home", 0xFF9575CD)
+    private val categoryRepository = FakeCategoryRepository(listOf(telecom))
+    private val getAll = GetRecurringTransactionsUseCase(repository, categoryRepository)
+    private val getOne = GetRecurringTransactionUseCase(repository)
     private val recordDue = RecordDueRecurringTransactionsUseCase(repository, clock)
 
     private fun recurring(
@@ -233,7 +238,24 @@ class RecurringTransactionUseCasesTest {
     fun getAll_ordersByDayOfMonth() = runTest {
         stored(recurring(id = 1, dayOfMonth = 25), recurring(id = 2, dayOfMonth = 5))
 
-        assertEquals(listOf(2L, 1L), getAll().first().map { it.id })
+        val items = getAll().first()
+        assertEquals(listOf(2L, 1L), items.map { it.recurring.id })
+        assertEquals(listOf(telecom, telecom), items.map { it.category })
+    }
+
+    @Test
+    fun getAll_skipsRecurringWhoseCategoryIsNotLoadedYet() = runTest {
+        stored(recurring(id = 1), recurring(id = 2).copy(categoryId = 99))
+
+        assertEquals(listOf(1L), getAll().first().map { it.recurring.id })
+    }
+
+    @Test
+    fun getOne_returnsByIdOrNull() = runTest {
+        stored(recurring(id = 1, dayOfMonth = 25))
+
+        assertEquals(25, getOne(1)?.dayOfMonth)
+        assertNull(getOne(2))
     }
 
     @Test

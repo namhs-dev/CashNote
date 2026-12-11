@@ -5,6 +5,7 @@ import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.repository.RecurringTransactionRepository
 import java.time.Instant
 import java.time.LocalDate
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -25,6 +26,16 @@ class FakeRecurringTransactionRepository(initial: List<RecurringTransaction> = e
     private var nextId = (initial.maxOfOrNull { it.id } ?: 0) + 1
     private var nextTransactionId = 1L
 
+    /** null이 아니면 추가·수정·삭제·켜고 끄기가 이 예외를 던진다 */
+    var failure: Exception? = null
+
+    /** 있으면 [add]가 이 값이 완료될 때까지 멈춘다. 저장 중 상태를 확인할 때 쓴다 */
+    var addGate: CompletableDeferred<Unit>? = null
+
+    /** [add] 호출 횟수 */
+    var addCount = 0
+        private set
+
     override fun observeAll(): Flow<List<RecurringTransaction>> = items.map { list ->
         list.sortedWith(compareBy<RecurringTransaction> { it.dayOfMonth }.thenBy { it.id })
     }
@@ -36,22 +47,28 @@ class FakeRecurringTransactionRepository(initial: List<RecurringTransaction> = e
         items.value.filter { it.enabled }.sortedBy { it.id }
 
     override suspend fun add(recurring: RecurringTransaction): Long {
+        addCount++
+        addGate?.await()
+        failure?.let { throw it }
         val id = nextId++
         items.update { it + recurring.copy(id = id) }
         return id
     }
 
     override suspend fun update(recurring: RecurringTransaction) {
+        failure?.let { throw it }
         modify(recurring.id) {
             recurring.copy(enabled = it.enabled, lastRecordedDate = it.lastRecordedDate)
         }
     }
 
     override suspend fun delete(recurring: RecurringTransaction) {
+        failure?.let { throw it }
         items.update { list -> list.filterNot { it.id == recurring.id } }
     }
 
     override suspend fun setEnabled(id: Long, enabled: Boolean) {
+        failure?.let { throw it }
         modify(id) { it.copy(enabled = enabled) }
     }
 

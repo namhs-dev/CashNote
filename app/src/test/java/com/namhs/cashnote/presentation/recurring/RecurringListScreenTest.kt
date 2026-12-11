@@ -1,0 +1,144 @@
+package com.namhs.cashnote.presentation.recurring
+
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.namhs.cashnote.domain.model.Category
+import com.namhs.cashnote.domain.model.PaymentMethod
+import com.namhs.cashnote.domain.model.RecurringTransaction
+import com.namhs.cashnote.domain.model.RecurringTransactionWithCategory
+import com.namhs.cashnote.domain.model.TransactionType
+import com.namhs.cashnote.presentation.component.NO_BREAK_SPACE
+import com.namhs.cashnote.presentation.theme.CashNoteTheme
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** 반복 거래 목록의 표시와 스위치·줄 누르기를 확인한다 (#104) */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class RecurringListScreenTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val home = Category(4, "주거·통신", TransactionType.EXPENSE, "home", 0xFF9575CD)
+
+    private val intents = mutableListOf<RecurringListIntent>()
+
+    private fun item(id: Long, name: String, dayOfMonth: Int, enabled: Boolean) =
+        RecurringTransactionWithCategory(
+            recurring = RecurringTransaction(
+                id = id,
+                name = name,
+                amount = 55_000,
+                type = TransactionType.EXPENSE,
+                categoryId = home.id,
+                paymentMethod = PaymentMethod.BANK_TRANSFER,
+                dayOfMonth = dayOfMonth,
+                startDate = LocalDate.of(2026, 12, 1),
+                enabled = enabled
+            ),
+            category = home
+        )
+
+    private fun setScreen(state: RecurringListUiState) {
+        composeRule.setContent {
+            CashNoteTheme {
+                RecurringListScreen(state = state, onIntent = { intents += it })
+            }
+        }
+    }
+
+    private val twoItems = RecurringListUiState(
+        isLoading = false,
+        items = listOf(
+            item(id = 1, name = "통신비", dayOfMonth = 5, enabled = true),
+            item(id = 2, name = "인터넷", dayOfMonth = 31, enabled = false)
+        )
+    )
+
+    @Test
+    fun empty_showsGuide() {
+        setScreen(RecurringListUiState(isLoading = false))
+
+        composeRule.onNodeWithText("등록한 반복 거래가 없습니다").assertExists()
+    }
+
+    @Test
+    fun loading_doesNotShowEmptyGuide() {
+        setScreen(RecurringListUiState(isLoading = true))
+
+        composeRule.onNodeWithText("등록한 반복 거래가 없습니다").assertDoesNotExist()
+    }
+
+    @Test
+    fun row_showsNameDetailAndAmount() {
+        setScreen(twoItems)
+
+        composeRule.onNodeWithText("통신비").assertExists()
+        composeRule.onNodeWithText(detail("매월 5일 · 주거·통신 · 계좌이체")).assertExists()
+        composeRule.onNodeWithText(detail("매월 31일 · 주거·통신 · 계좌이체")).assertExists()
+    }
+
+    @Test
+    fun rowDetail_breaksOnlyAfterSeparator() {
+        setScreen(twoItems)
+
+        // 줄 전체가 한 노드로 합쳐지므로 설명 Text 하나만 찾으려고 합치기 전 트리를 본다
+        val text = composeRule
+            .onNodeWithText(detail("매월 5일 · 주거·통신 · 계좌이체"), useUnmergedTree = true)
+            .fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+        // 줄을 바꿀 수 있는 공백은 "·" 바로 뒤에만 있다
+        assertEquals(
+            listOf(text.indexOf("· ") + 1, text.lastIndexOf("· ") + 1),
+            text.indices.filter { text[it] == ' ' }
+        )
+    }
+
+    /** 화면 문구: "·" 뒤를 뺀 공백은 줄바꿈 없는 공백이다 */
+    private fun detail(plain: String): String = plain.replace(' ', NO_BREAK_SPACE)
+        .replace("$NO_BREAK_SPACE·$NO_BREAK_SPACE", "$NO_BREAK_SPACE· ")
+
+    @Test
+    fun switch_isNamedAndReflectsEnabled() {
+        setScreen(twoItems)
+
+        composeRule.onNodeWithContentDescription("통신비 자동 기록").assertIsOn()
+        composeRule.onNodeWithContentDescription("인터넷 자동 기록").assertIsOff()
+    }
+
+    @Test
+    fun switchClick_sendsEnabledChanged() {
+        setScreen(twoItems)
+
+        composeRule.onNodeWithContentDescription("인터넷 자동 기록").performClick()
+
+        assertEquals(listOf(RecurringListIntent.EnabledChanged(2, true)), intents)
+    }
+
+    @Test
+    fun rowClick_sendsItemClicked() {
+        setScreen(twoItems)
+
+        composeRule.onNodeWithText("통신비").performClick()
+
+        assertEquals(listOf(RecurringListIntent.ItemClicked(1)), intents)
+    }
+
+    @Test
+    fun fabClick_sendsAddClicked() {
+        setScreen(twoItems)
+
+        composeRule.onNodeWithContentDescription("반복 거래 추가").performClick()
+
+        assertEquals(listOf(RecurringListIntent.AddClicked), intents)
+    }
+}

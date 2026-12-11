@@ -87,6 +87,9 @@ class SettingsViewModel @Inject constructor(
             SettingsIntent.CategoryManageClicked ->
                 postSideEffect(SettingsSideEffect.NavigateToCategoryManage)
 
+            SettingsIntent.RecurringClicked ->
+                postSideEffect(SettingsSideEffect.NavigateToRecurringList)
+
             SettingsIntent.OssLicensesClicked ->
                 postSideEffect(SettingsSideEffect.NavigateToOssLicenses)
 
