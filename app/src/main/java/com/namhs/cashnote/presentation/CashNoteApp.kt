@@ -29,6 +29,8 @@ import com.namhs.cashnote.presentation.navigation.CashNoteDestination
 import com.namhs.cashnote.presentation.navigation.CashNoteNavigationBar
 import com.namhs.cashnote.presentation.navigation.TopLevelDestination
 import com.namhs.cashnote.presentation.onboarding.OnboardingRoute
+import com.namhs.cashnote.presentation.recurring.RecurringEditRoute
+import com.namhs.cashnote.presentation.recurring.RecurringListRoute
 import com.namhs.cashnote.presentation.settings.SettingsRoute
 import com.namhs.cashnote.presentation.statistics.StatisticsRoute
 import com.namhs.cashnote.presentation.transaction.TransactionEditRoute
@@ -105,6 +107,9 @@ fun CashNoteApp(modifier: Modifier = Modifier, launchTargets: Flow<AppLaunchTarg
                     onNavigateToCategoryManage = {
                         navController.navigate(CashNoteDestination.CategoryManage)
                     },
+                    onNavigateToRecurringList = {
+                        navController.navigate(CashNoteDestination.RecurringList)
+                    },
                     onNavigateToOssLicenses = {
                         navController.navigate(CashNoteDestination.OssLicenses)
                     },
@@ -119,6 +124,17 @@ fun CashNoteApp(modifier: Modifier = Modifier, launchTargets: Flow<AppLaunchTarg
             }
             composable<CashNoteDestination.CategoryManage> {
                 CategoryManageRoute(onBack = { navController.navigateUp() })
+            }
+            composable<CashNoteDestination.RecurringList> {
+                RecurringListRoute(
+                    onBack = { navController.navigateUp() },
+                    onNavigateToEdit = { recurringId ->
+                        navController.navigate(CashNoteDestination.RecurringEdit(recurringId))
+                    }
+                )
+            }
+            composable<CashNoteDestination.RecurringEdit> {
+                RecurringEditRoute(onBack = { navController.navigateUp() })
             }
             composable<CashNoteDestination.OssLicenses> {
                 OssLicensesRoute(onBack = { navController.navigateUp() })

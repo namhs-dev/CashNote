@@ -142,6 +142,17 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun recurringClicked_navigatesToRecurringList() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(SettingsIntent.RecurringClicked)
+
+            assertEquals(SettingsSideEffect.NavigateToRecurringList, awaitItem())
+        }
+    }
+
+    @Test
     fun init_appVersionIsBuildVersionName() {
         val version = viewModel().uiState.value.appVersion
 

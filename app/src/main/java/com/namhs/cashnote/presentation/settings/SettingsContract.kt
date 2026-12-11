@@ -54,6 +54,9 @@ sealed interface SettingsIntent {
 
     data object CategoryManageClicked : SettingsIntent
 
+    /** 반복 거래 목록 (#104) */
+    data object RecurringClicked : SettingsIntent
+
     data object OssLicensesClicked : SettingsIntent
 
     /** 앱 정보의 "사용법 다시 보기" */
@@ -122,6 +125,8 @@ sealed interface SettingsIntent {
 /** 설정 화면의 일회성 이벤트 */
 sealed interface SettingsSideEffect {
     data object NavigateToCategoryManage : SettingsSideEffect
+
+    data object NavigateToRecurringList : SettingsSideEffect
 
     data object NavigateToOssLicenses : SettingsSideEffect
 
