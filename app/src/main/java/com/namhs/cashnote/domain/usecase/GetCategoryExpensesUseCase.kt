@@ -1,6 +1,7 @@
 package com.namhs.cashnote.domain.usecase
 
 import com.namhs.cashnote.domain.model.CategoryExpense
+import com.namhs.cashnote.domain.model.PercentRounding
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.domain.repository.CategoryRepository
 import com.namhs.cashnote.domain.repository.TransactionRepository
@@ -19,14 +20,21 @@ class GetCategoryExpensesUseCase @Inject constructor(
         categoryRepository.observeCategories()
     ) { totals, categories ->
         val categoryById = categories.associateBy { it.id }
-        // 카테고리를 찾은 항목만 남겨, 그 합계를 분모로 써야 비율의 합이 1이 된다
+        // 카테고리를 찾은 항목만 남겨, 그 합계를 분모로 써야 비율의 합이 1(100%)이 된다
         val matched = totals.mapNotNull { total ->
             categoryById[total.categoryId]?.let { category -> category to total.amount }
         }
         val sum = matched.sumOf { (_, amount) -> amount }
         if (sum == 0L) return@combine emptyList()
-        matched.map { (category, amount) ->
-            CategoryExpense(category, amount, ratio = amount.toFloat() / sum)
+        // 금액이 큰 순서라 나머지가 같으면 금액이 큰 항목이 먼저 1%p를 받는다
+        val percents = PercentRounding.largestRemainder(matched.map { (_, amount) -> amount })
+        matched.mapIndexed { index, (category, amount) ->
+            CategoryExpense(
+                category = category,
+                amount = amount,
+                ratio = amount.toFloat() / sum,
+                percent = percents[index]
+            )
         }
     }
 }

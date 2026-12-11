@@ -33,11 +33,27 @@ class GetCategoryExpensesUseCaseTest {
         useCase(november).test {
             assertEquals(
                 listOf(
-                    CategoryExpense(food, amount = 75_000, ratio = 0.75f),
-                    CategoryExpense(transport, amount = 25_000, ratio = 0.25f)
+                    CategoryExpense(food, amount = 75_000, ratio = 0.75f, percent = 75),
+                    CategoryExpense(transport, amount = 25_000, ratio = 0.25f, percent = 25)
                 ),
                 awaitItem()
             )
+        }
+    }
+
+    @Test
+    fun invoke_percentsSumTo100() = runTest {
+        // 62.5% / 37.5%: 항목마다 반올림하면 63 + 38 = 101이 되던 경우 (#174)
+        val useCase = useCase(
+            transaction(id = 1, category = food, amount = 5_000),
+            transaction(id = 2, category = transport, amount = 3_000)
+        )
+
+        useCase(november).test {
+            val expenses = awaitItem()
+            assertEquals(listOf(63, 37), expenses.map { it.percent })
+            // 차트 각도용 비율은 반올림하지 않은 정확한 값이다
+            assertEquals(listOf(0.625f, 0.375f), expenses.map { it.ratio })
         }
     }
 
@@ -74,7 +90,7 @@ class GetCategoryExpensesUseCaseTest {
         )
 
         useCase(november).test {
-            assertEquals(listOf(CategoryExpense(food, 10_000, 1f)), awaitItem())
+            assertEquals(listOf(CategoryExpense(food, 10_000, 1f, 100)), awaitItem())
         }
     }
 
@@ -97,7 +113,7 @@ class GetCategoryExpensesUseCaseTest {
 
         useCase(november).test {
             // 찾지 못한 카테고리는 빠지고, 남은 항목의 비율로 다시 계산한다
-            assertEquals(listOf(CategoryExpense(food, 10_000, 1f)), awaitItem())
+            assertEquals(listOf(CategoryExpense(food, 10_000, 1f, 100)), awaitItem())
         }
     }
 

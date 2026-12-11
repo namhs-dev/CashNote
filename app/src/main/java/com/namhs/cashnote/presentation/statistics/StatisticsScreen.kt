@@ -42,7 +42,6 @@ import com.namhs.cashnote.presentation.component.MonthSelector
 import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.time.YearMonth
-import kotlin.math.roundToInt
 
 /** ViewModel과 [StatisticsScreen]을 연결한다. 아직 일회성 이벤트가 없어 SideEffect는 수집하지 않는다 */
 @Composable
@@ -159,9 +158,8 @@ private fun LegendRow(expense: CategoryExpense) {
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f)
         )
-        // 반올림한 값이라 모두 더해도 정확히 100%가 아닐 수 있다
         Text(
-            text = stringResource(R.string.statistics_percent, (expense.ratio * 100).roundToInt()),
+            text = stringResource(R.string.statistics_percent, expense.percent),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -173,12 +171,19 @@ private fun LegendRow(expense: CategoryExpense) {
     }
 }
 
-private fun previewExpense(id: Long, name: String, color: Long, amount: Long, ratio: Float) =
-    CategoryExpense(
-        category = Category(id, name, TransactionType.EXPENSE, "icon", color),
-        amount = amount,
-        ratio = ratio
-    )
+private fun previewExpense(
+    id: Long,
+    name: String,
+    color: Long,
+    amount: Long,
+    ratio: Float,
+    percent: Int
+) = CategoryExpense(
+    category = Category(id, name, TransactionType.EXPENSE, "icon", color),
+    amount = amount,
+    ratio = ratio,
+    percent = percent
+)
 
 @Preview(name = "차트와 범례", uiMode = Configuration.UI_MODE_NIGHT_NO)
 @Composable
@@ -189,10 +194,10 @@ private fun StatisticsScreenPreview() {
                 month = YearMonth.of(2026, 11),
                 isLoading = false,
                 expenses = listOf(
-                    previewExpense(1, "식비", 0xFFE57373, 300_000, 0.5f),
-                    previewExpense(2, "교통", 0xFF64B5F6, 180_000, 0.3f),
-                    previewExpense(3, "쇼핑", 0xFF81C784, 90_000, 0.15f),
-                    previewExpense(4, "문화", 0xFFFFB74D, 30_000, 0.05f)
+                    previewExpense(1, "식비", 0xFFE57373, 300_000, 0.5f, 50),
+                    previewExpense(2, "교통", 0xFF64B5F6, 180_000, 0.3f, 30),
+                    previewExpense(3, "쇼핑", 0xFF81C784, 90_000, 0.15f, 15),
+                    previewExpense(4, "문화", 0xFFFFB74D, 30_000, 0.05f, 5)
                 )
             ),
             onIntent = {}
