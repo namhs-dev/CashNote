@@ -24,6 +24,7 @@ import androidx.navigation.compose.rememberNavController
 import com.namhs.cashnote.presentation.category.CategoryManageRoute
 import com.namhs.cashnote.presentation.home.HomeRoute
 import com.namhs.cashnote.presentation.licenses.OssLicensesRoute
+import com.namhs.cashnote.presentation.navigation.AppLaunchRequest
 import com.namhs.cashnote.presentation.navigation.AppLaunchTarget
 import com.namhs.cashnote.presentation.navigation.CashNoteDestination
 import com.namhs.cashnote.presentation.navigation.CashNoteNavigationBar
@@ -42,7 +43,10 @@ import kotlinx.coroutines.flow.emptyFlow
  * @param launchTargets 알림 버튼·바로가기로 열 화면. MainActivity가 받은 Intent를 일회성 이벤트로 넘긴다
  */
 @Composable
-fun CashNoteApp(modifier: Modifier = Modifier, launchTargets: Flow<AppLaunchTarget> = emptyFlow()) {
+fun CashNoteApp(
+    modifier: Modifier = Modifier,
+    launchTargets: Flow<AppLaunchRequest> = emptyFlow()
+) {
     val navController = rememberNavController()
     val currentDestination = navController.currentBackStackEntryAsState().value?.destination
     // 현재 화면이 탭이 아니면(입력 화면 등) null → 하단 바를 숨긴다
@@ -57,7 +61,7 @@ fun CashNoteApp(modifier: Modifier = Modifier, launchTargets: Flow<AppLaunchTarg
 
     // NavHost가 그래프를 정한 뒤(첫 컴포지션 후) 실행되므로 앱이 막 켜질 때도 바로 이동할 수 있다
     LaunchedEffect(navController, launchTargets) {
-        launchTargets.collect { target -> navController.openLaunchTarget(target) }
+        launchTargets.collect { request -> navController.openLaunchTarget(request) }
     }
 
     Scaffold(
@@ -146,12 +150,22 @@ fun CashNoteApp(modifier: Modifier = Modifier, launchTargets: Flow<AppLaunchTarg
     }
 }
 
-private fun NavHostController.openLaunchTarget(target: AppLaunchTarget) {
-    when (target) {
-        // 지금 화면 위에 연다. 수정하던 화면이 있어도 닫지 않으므로 뒤로 가면 그 화면으로 돌아간다.
+private fun NavHostController.openLaunchTarget(request: AppLaunchRequest) {
+    when (request.target) {
+        // 입력·수정 화면은 지금 화면 위에 연다. 수정하던 화면이 있어도 닫지 않으므로 뒤로 가면 그 화면으로 돌아간다.
         // 앱이 꺼져 있었으면 시작 화면(홈) 위에 열려 뒤로 가면 홈이다.
         // launchSingleTop은 쓰지 않는다. 수정 화면 위에서 쓰면 그 화면의 인자를 바꿔 버린다
         AppLaunchTarget.NEW_TRANSACTION -> navigate(CashNoteDestination.TransactionEdit())
+
+        AppLaunchTarget.EDIT_TRANSACTION ->
+            navigate(CashNoteDestination.TransactionEdit(transactionId = request.transactionId))
+
+        AppLaunchTarget.RECORD_RECURRING -> navigate(
+            CashNoteDestination.TransactionEdit(
+                recurringId = request.recurringId,
+                recurringDueDate = request.dueDate?.toEpochDay() ?: 0
+            )
+        )
 
         // 탭 이동과 달리 이전 상태를 복원하지 않고 새로 만들어 항상 이번 달을 보여 준다
         AppLaunchTarget.STATISTICS -> navigate(CashNoteDestination.Statistics) {

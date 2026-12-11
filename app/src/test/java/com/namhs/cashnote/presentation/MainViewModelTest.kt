@@ -7,6 +7,7 @@ import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.domain.usecase.GetThemeModeUseCase
 import com.namhs.cashnote.domain.usecase.IsExistingUserUseCase
 import com.namhs.cashnote.domain.usecase.ShouldShowOnboardingUseCase
+import com.namhs.cashnote.presentation.navigation.AppLaunchRequest
 import com.namhs.cashnote.presentation.navigation.AppLaunchTarget
 import com.namhs.cashnote.testing.FakeBudgetRepository
 import com.namhs.cashnote.testing.FakeSettingsRepository
@@ -87,10 +88,12 @@ class MainViewModelTest {
         val viewModel = viewModel()
 
         viewModel.sideEffect.test {
-            viewModel.onIntent(MainIntent.LaunchTargetReceived(AppLaunchTarget.NEW_TRANSACTION))
+            viewModel.onIntent(
+                MainIntent.LaunchTargetReceived(AppLaunchRequest(AppLaunchTarget.NEW_TRANSACTION))
+            )
 
             assertEquals(
-                MainSideEffect.OpenLaunchTarget(AppLaunchTarget.NEW_TRANSACTION),
+                MainSideEffect.OpenLaunchTarget(AppLaunchRequest(AppLaunchTarget.NEW_TRANSACTION)),
                 awaitItem()
             )
         }
@@ -108,7 +111,9 @@ class MainViewModelTest {
         val viewModel = viewModel()
         assertNull(viewModel.uiState.value.showOnboarding)
 
-        viewModel.onIntent(MainIntent.LaunchTargetReceived(AppLaunchTarget.STATISTICS))
+        viewModel.onIntent(
+            MainIntent.LaunchTargetReceived(AppLaunchRequest(AppLaunchTarget.STATISTICS))
+        )
         dispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(false, viewModel.uiState.value.showOnboarding)
@@ -139,10 +144,12 @@ class MainViewModelTest {
         val viewModel = viewModel()
 
         viewModel.sideEffect.test {
-            viewModel.onIntent(MainIntent.LaunchTargetReceived(AppLaunchTarget.NEW_TRANSACTION))
+            viewModel.onIntent(
+                MainIntent.LaunchTargetReceived(AppLaunchRequest(AppLaunchTarget.NEW_TRANSACTION))
+            )
 
             assertEquals(
-                MainSideEffect.OpenLaunchTarget(AppLaunchTarget.NEW_TRANSACTION),
+                MainSideEffect.OpenLaunchTarget(AppLaunchRequest(AppLaunchTarget.NEW_TRANSACTION)),
                 awaitItem()
             )
         }
@@ -152,11 +159,13 @@ class MainViewModelTest {
     fun launchTargetReceivedBeforeCollecting_isNotLost() = runTest {
         // 앱이 막 켜질 때는 화면이 구독하기 전에 Intent가 먼저 들어온다
         val viewModel = viewModel()
-        viewModel.onIntent(MainIntent.LaunchTargetReceived(AppLaunchTarget.STATISTICS))
+        viewModel.onIntent(
+            MainIntent.LaunchTargetReceived(AppLaunchRequest(AppLaunchTarget.STATISTICS))
+        )
 
         viewModel.sideEffect.test {
             assertEquals(
-                MainSideEffect.OpenLaunchTarget(AppLaunchTarget.STATISTICS),
+                MainSideEffect.OpenLaunchTarget(AppLaunchRequest(AppLaunchTarget.STATISTICS)),
                 awaitItem()
             )
         }
@@ -166,7 +175,9 @@ class MainViewModelTest {
     fun handledLaunchTarget_isNotDeliveredAgain() = runTest {
         // 화면 회전으로 구독이 다시 시작돼도 이미 처리한 화면 이동은 다시 오지 않는다
         val viewModel = viewModel()
-        viewModel.onIntent(MainIntent.LaunchTargetReceived(AppLaunchTarget.NEW_TRANSACTION))
+        viewModel.onIntent(
+            MainIntent.LaunchTargetReceived(AppLaunchRequest(AppLaunchTarget.NEW_TRANSACTION))
+        )
         viewModel.sideEffect.test {
             awaitItem()
             cancelAndIgnoreRemainingEvents()

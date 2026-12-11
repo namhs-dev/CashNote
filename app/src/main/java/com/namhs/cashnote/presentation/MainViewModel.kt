@@ -41,7 +41,7 @@ class MainViewModel @Inject constructor(
                 if (currentState.showOnboarding == true) {
                     setState { copy(showOnboarding = false) }
                 }
-                postSideEffect(MainSideEffect.OpenLaunchTarget(intent.target))
+                postSideEffect(MainSideEffect.OpenLaunchTarget(intent.request))
             }
 
             MainIntent.OnboardingFinished -> setState { copy(showOnboarding = false) }

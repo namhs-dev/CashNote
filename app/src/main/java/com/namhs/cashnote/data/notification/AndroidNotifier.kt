@@ -13,15 +13,24 @@ import androidx.core.content.ContextCompat
 import com.namhs.cashnote.MainActivity
 import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.model.BudgetLevel
+import com.namhs.cashnote.domain.model.RecurringTransaction
+import com.namhs.cashnote.domain.model.Transaction
+import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.domain.repository.Notifier
 import com.namhs.cashnote.presentation.navigation.AppLaunchIntents
+import com.namhs.cashnote.presentation.navigation.AppLaunchRequest
 import com.namhs.cashnote.presentation.navigation.AppLaunchTarget
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.text.NumberFormat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import javax.inject.Inject
 
-/** 시스템 알림으로 표시한다. 본문을 누르면 앱 첫 화면, 버튼은 필요한 화면을 바로 연다 */
+/**
+ * 시스템 알림으로 표시한다. 본문을 누르면 앱 첫 화면, 버튼은 필요한 화면을 바로 연다.
+ * 반복 거래 알림은 본문을 누르면 기록한 거래 수정 화면이나 채워진 입력 화면을 연다 (#104)
+ */
 class AndroidNotifier @Inject constructor(@ApplicationContext private val context: Context) :
     Notifier {
     private val manager = NotificationManagerCompat.from(context)
@@ -84,6 +93,109 @@ class AndroidNotifier @Inject constructor(@ApplicationContext private val contex
         notifyIfAllowed(BUDGET_ID, notification)
     }
 
+    override fun showRecurringRecorded(recorded: List<Transaction>) {
+        val first = recorded.firstOrNull() ?: return
+        val (title, text, contentIntent) = if (recorded.size == 1) {
+            // 한 건이면 그 거래 수정 화면을 열어 금액을 바로 고칠 수 있게 한다
+            Triple(
+                context.getString(R.string.notification_recurring_recorded_title),
+                context.getString(
+                    R.string.notification_recurring_recorded_text,
+                    first.memo,
+                    signedAmount(first),
+                    first.date.format(dateFormatter())
+                ),
+                launchIntent(
+                    AppLaunchRequest(AppLaunchTarget.EDIT_TRANSACTION, transactionId = first.id),
+                    REQUEST_RECURRING_RECORDED
+                )
+            )
+        } else {
+            Triple(
+                context.getString(
+                    R.string.notification_recurring_recorded_many_title,
+                    recorded.size
+                ),
+                context.getString(
+                    R.string.notification_recurring_recorded_many_text,
+                    first.memo,
+                    recorded.size - 1
+                ),
+                openAppIntent()
+            )
+        }
+        val notification = recurringBuilder(title, text, contentIntent).build()
+        // 같은 id라 아직 남아 있는 이전 기록 알림은 새 알림으로 바뀐다
+        notifyIfAllowed(RECURRING_RECORDED_ID, notification)
+    }
+
+    override fun showRecurringAmountNeeded(recurring: RecurringTransaction, dueDate: LocalDate) {
+        // 결제마다 따로 두려고 반복 거래와 결제일로 tag를 만든다. 같은 결제는 같은 알림을 바꾼다
+        val tag = "$RECURRING_AMOUNT_TAG:${recurring.id}:${dueDate.toEpochDay()}"
+        val request = AppLaunchRequest(
+            AppLaunchTarget.RECORD_RECURRING,
+            recurringId = recurring.id,
+            dueDate = dueDate
+        )
+        val notification = recurringBuilder(
+            title = context.getString(R.string.notification_recurring_amount_title, recurring.name),
+            text = context.getString(
+                R.string.notification_recurring_amount_text,
+                dueDate.format(dateFormatter())
+            ),
+            // 결제마다 다른 PendingIntent가 되도록 requestCode도 tag로 정한다
+            contentIntent = launchIntent(request, tag.hashCode())
+        ).build()
+        notifyIfAllowed(RECURRING_AMOUNT_ID, notification, tag)
+    }
+
+    /** 반복 거래 알림 공통. 이름·금액이 보이므로 잠금화면에서는 내용 없는 문구만 보인다(보안 잠금일 때) */
+    private fun recurringBuilder(
+        title: String,
+        text: String,
+        contentIntent: PendingIntent
+    ): NotificationCompat.Builder {
+        val publicVersion = NotificationCompat.Builder(context, NotificationChannels.RECURRING)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.notification_recurring_public_title))
+            .setContentText(context.getString(R.string.notification_budget_public_text))
+            .build()
+        return NotificationCompat.Builder(context, NotificationChannels.RECURRING)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion)
+            .setContentIntent(contentIntent)
+            .setAutoCancel(true)
+    }
+
+    /** "-500,000원"·"+3,000,000원". 홈 목록과 같은 표기 */
+    private fun signedAmount(transaction: Transaction): String {
+        val formatted = NumberFormat.getNumberInstance(Locale.KOREA).format(transaction.amount)
+        return context.getString(
+            when (transaction.type) {
+                TransactionType.INCOME -> R.string.home_amount_income
+                TransactionType.EXPENSE -> R.string.home_amount_expense
+            },
+            formatted
+        )
+    }
+
+    private fun dateFormatter(): DateTimeFormatter = DateTimeFormatter.ofPattern(
+        context.getString(R.string.notification_recurring_date_pattern),
+        Locale.KOREA
+    )
+
+    /** 알림 본문을 누르면 [request] 화면을 연다. 본문은 setAutoCancel로 알림이 닫힌다 */
+    private fun launchIntent(request: AppLaunchRequest, requestCode: Int): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            requestCode,
+            AppLaunchIntents.create(context, request),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
     private fun openAppIntent(): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -126,7 +238,7 @@ class AndroidNotifier @Inject constructor(@ApplicationContext private val contex
     }
 
     /** Android 13+에서 권한이 없거나, 사용자가 앱 알림을 꺼 두었으면 보내지 않는다 */
-    private fun notifyIfAllowed(id: Int, notification: Notification) {
+    private fun notifyIfAllowed(id: Int, notification: Notification, tag: String? = null) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
@@ -134,12 +246,17 @@ class AndroidNotifier @Inject constructor(@ApplicationContext private val contex
             return
         }
         if (!manager.areNotificationsEnabled()) return
-        manager.notify(id, notification)
+        manager.notify(tag, id, notification)
     }
 
     private companion object {
         const val REMINDER_ID = 1
         const val BUDGET_ID = 2
+        const val RECURRING_RECORDED_ID = 3
+
+        /** 금액 입력 알림은 tag로 결제마다 구분하고 id는 같게 둔다 */
+        const val RECURRING_AMOUNT_ID = 4
+        const val RECURRING_AMOUNT_TAG = "recurring_amount"
 
         // PendingIntent requestCode. 같은 대상(Activity 또는 Receiver)에 같은 값을 쓰면
         // FLAG_UPDATE_CURRENT로 서로 덮어쓰므로 버튼마다 다르게 둔다
@@ -147,5 +264,6 @@ class AndroidNotifier @Inject constructor(@ApplicationContext private val contex
         const val REQUEST_RECORD = 1
         const val REQUEST_SKIP_TODAY = 2
         const val REQUEST_VIEW_STATISTICS = 3
+        const val REQUEST_RECURRING_RECORDED = 4
     }
 }

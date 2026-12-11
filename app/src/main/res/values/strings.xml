@@ -56,6 +56,23 @@
     <string name="notification_action_record">기록하기</string>
     <string name="notification_action_skip_today">오늘은 없음</string>
     <string name="notification_action_view_statistics">내역 보기</string>
+    <!-- 반복 거래 알림 (#104) -->
+    <string name="notification_channel_recurring">반복 거래</string>
+    <string name="notification_channel_recurring_description">반복 거래를 기록했거나 금액 입력이 필요할 때 알려 줍니다</string>
+    <string name="notification_recurring_recorded_title">반복 거래를 기록했습니다</string>
+    <!-- %1$s: 반복 거래 이름, %2$s: 부호와 원이 붙은 금액(-500,000원), %3$s: 날짜(12월 25일) -->
+    <string name="notification_recurring_recorded_text">%1$s %2$s · %3$s</string>
+    <!-- %1$d: 기록한 건수 -->
+    <string name="notification_recurring_recorded_many_title">반복 거래 %1$d건을 기록했습니다</string>
+    <!-- %1$s: 첫 반복 거래 이름, %2$d: 나머지 건수 -->
+    <string name="notification_recurring_recorded_many_text">%1$s 외 %2$d건</string>
+    <!-- %1$s: 반복 거래 이름 -->
+    <string name="notification_recurring_amount_title">%1$s 금액을 입력해 주세요</string>
+    <!-- %1$s: 결제일(12월 20일) -->
+    <string name="notification_recurring_amount_text">%1$s 결제 · 눌러서 기록하세요</string>
+    <string name="notification_recurring_public_title">반복 거래 알림</string>
+    <!-- 알림 날짜 형식. 12월 25일 -->
+    <string name="notification_recurring_date_pattern">M월 d일</string>
     <string name="settings_default_currency">기본 통화</string>
     <string name="settings_default_currency_description">새 내역을 입력할 때 처음 선택되는 통화</string>
     <string name="settings_theme">화면 테마</string>
