@@ -13,6 +13,7 @@ import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.RecurringTransactionWithCategory
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.presentation.component.NO_BREAK_SPACE
+import com.namhs.cashnote.presentation.component.withNoLineBreaks
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -130,11 +131,13 @@ class RecurringListScreenTest {
             listOf(text.indexOf("· ") + 1, text.lastIndexOf("· ") + 1),
             text.indices.filter { text[it] == ' ' }
         )
+        // 한글은 음절 사이에서도 줄이 바뀌므로 결제수단 "계좌이체" 글자 사이도 막는다
+        assertEquals("계좌이체".withNoLineBreaks(), text.substringAfterLast("· "))
     }
 
-    /** 화면 문구: "·" 뒤를 뺀 공백은 줄바꿈 없는 공백이다 */
-    private fun detail(plain: String): String = plain.replace(' ', NO_BREAK_SPACE)
-        .replace("$NO_BREAK_SPACE·$NO_BREAK_SPACE", "$NO_BREAK_SPACE· ")
+    /** 화면 문구: 조각(결제일·카테고리·결제수단) 안은 줄이 바뀌지 않고, "·" 뒤에서만 바뀐다 */
+    private fun detail(plain: String): String =
+        plain.split(" · ").joinToString("$NO_BREAK_SPACE· ") { it.withNoLineBreaks() }
 
     @Test
     fun switch_isNamedAndReflectsEnabled() {

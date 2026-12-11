@@ -53,7 +53,7 @@ import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.presentation.component.CategoryColorDot
 import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.component.labelRes
-import com.namhs.cashnote.presentation.component.withNoBreakSpaces
+import com.namhs.cashnote.presentation.component.withNoLineBreaks
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.time.LocalDate
 import kotlinx.coroutines.launch
@@ -180,14 +180,15 @@ private fun RecurringRow(
                 overflow = TextOverflow.Ellipsis
             )
             // 큰 글꼴에서 줄이 바뀌어도 "매월 25일"·카테고리·결제수단이 중간에 끊기지 않고,
-            // 다음 줄이 "·"로 시작하지 않도록 "·" 뒤에서만 줄이 바뀌게 한다
+            // 다음 줄이 "·"로 시작하지 않도록 "·" 뒤에서만 줄이 바뀌게 한다.
+            // 한글은 음절 사이에서도 줄이 바뀌므로("계좌이" / "체") 공백뿐 아니라 글자 사이도 막는다
             Text(
                 text = stringResource(
                     R.string.recurring_row_detail,
                     stringResource(R.string.recurring_day_of_month, recurring.dayOfMonth)
-                        .withNoBreakSpaces(),
-                    item.category.name.withNoBreakSpaces(),
-                    stringResource(recurring.paymentMethod.labelRes()).withNoBreakSpaces()
+                        .withNoLineBreaks(),
+                    item.category.name.withNoLineBreaks(),
+                    stringResource(recurring.paymentMethod.labelRes()).withNoLineBreaks()
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
