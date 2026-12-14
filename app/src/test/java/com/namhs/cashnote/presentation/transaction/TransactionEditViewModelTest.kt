@@ -9,6 +9,7 @@ import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.model.ForeignAmount
 import com.namhs.cashnote.domain.model.NotificationSettings
 import com.namhs.cashnote.domain.model.PaymentMethod
+import com.namhs.cashnote.domain.model.RecurringAmountRequest
 import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
@@ -21,6 +22,7 @@ import com.namhs.cashnote.domain.usecase.GetExchangeRatesUseCase
 import com.namhs.cashnote.domain.usecase.GetRecurringTransactionUseCase
 import com.namhs.cashnote.domain.usecase.GetTransactionUseCase
 import com.namhs.cashnote.domain.usecase.ObserveNetworkStatusUseCase
+import com.namhs.cashnote.domain.usecase.RecordRecurringPaymentUseCase
 import com.namhs.cashnote.domain.usecase.RefreshExchangeRatesUseCase
 import com.namhs.cashnote.domain.usecase.UpdateTransactionUseCase
 import com.namhs.cashnote.testing.FakeBudgetRepository
@@ -160,13 +162,73 @@ class TransactionEditViewModelTest {
 
             assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
         }
-        val saved = transactionRepository.added.single()
+        // 반복 거래 결제는 대기 해소와 한 트랜잭션으로 저장한다 (#187)
+        assertTrue(transactionRepository.added.isEmpty())
+        val saved = recurringRepository.recordedTransactions.single()
         assertEquals(48_300L, saved.amount)
         assertEquals(dueDate, saved.date)
         assertEquals("가스비", saved.memo)
         assertEquals(transport.id, saved.categoryId)
         assertEquals(PaymentMethod.BANK_TRANSFER, saved.paymentMethod)
         assertNull(saved.foreign)
+    }
+
+    @Test
+    fun saveFromRecurring_removesPendingAndClosesNotification() = runTest {
+        val dueDate = LocalDate.of(2026, 11, 20)
+        val other = RecurringAmountRequest(gasBill.id, LocalDate.of(2026, 10, 20))
+        recurringRepository.pendingPayments.value =
+            setOf(RecurringAmountRequest(gasBill.id, dueDate), other)
+        val viewModel = viewModel(recurringId = gasBill.id, recurringDueDate = dueDate)
+        viewModel.onIntent(TransactionEditIntent.AmountChanged("48300"))
+        // 날짜를 바꿔 저장해도 연 결제일의 대기가 빠진다
+        viewModel.onIntent(TransactionEditIntent.DateSelected(LocalDate.of(2026, 11, 21)))
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(TransactionEditIntent.SaveClicked)
+
+            assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
+        }
+        assertEquals(setOf(other), recurringRepository.pendingPayments.value)
+        assertEquals(listOf(gasBill.id to dueDate), notifier.recurringAmountCanceled)
+        assertEquals(
+            LocalDate.of(2026, 11, 21),
+            recurringRepository.recordedTransactions.single().date
+        )
+    }
+
+    @Test
+    fun saveFromRecurring_withoutPending_stillSaves() = runTest {
+        val viewModel = viewModel(
+            recurringId = gasBill.id,
+            recurringDueDate = LocalDate.of(2026, 11, 20)
+        )
+        viewModel.onIntent(TransactionEditIntent.AmountChanged("48300"))
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(TransactionEditIntent.SaveClicked)
+
+            assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
+        }
+        assertEquals(48_300L, recurringRepository.recordedTransactions.single().amount)
+    }
+
+    @Test
+    fun saveNewTransaction_doesNotTouchPending() = runTest {
+        val pending = RecurringAmountRequest(gasBill.id, LocalDate.of(2026, 11, 20))
+        recurringRepository.pendingPayments.value = setOf(pending)
+        val viewModel = viewModel()
+        viewModel.onIntent(TransactionEditIntent.AmountChanged("10000"))
+        viewModel.onIntent(TransactionEditIntent.CategorySelected(food.id))
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(TransactionEditIntent.SaveClicked)
+
+            assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
+        }
+        assertEquals(1, transactionRepository.added.size)
+        assertEquals(setOf(pending), recurringRepository.pendingPayments.value)
+        assertTrue(notifier.recurringAmountCanceled.isEmpty())
     }
 
     // 초기 상태
@@ -777,7 +839,8 @@ class TransactionEditViewModelTest {
             GetBudgetStatusUseCase(budgetRepository, transactionRepository),
             notifier
         ),
-        getRecurringTransaction = GetRecurringTransactionUseCase(recurringRepository)
+        getRecurringTransaction = GetRecurringTransactionUseCase(recurringRepository),
+        recordRecurringPayment = RecordRecurringPaymentUseCase(recurringRepository, notifier)
     )
 
     // 예산 알림

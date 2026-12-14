@@ -6,6 +6,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import com.namhs.cashnote.data.local.entity.BudgetEntity
 import com.namhs.cashnote.data.local.entity.CategoryEntity
+import com.namhs.cashnote.data.local.entity.RecurringPendingPaymentEntity
 import com.namhs.cashnote.data.local.entity.RecurringTransactionEntity
 import com.namhs.cashnote.data.local.entity.TransactionEntity
 
@@ -28,13 +29,17 @@ interface BackupDao {
     @Query("SELECT * FROM recurring_transactions ORDER BY id")
     suspend fun getRecurringTransactions(): List<RecurringTransactionEntity>
 
-    /** 거래·카테고리·예산·반복 거래를 같은 시점의 내용으로 읽는다 */
+    @Query("SELECT * FROM recurring_pending_payments ORDER BY due_date, recurring_id")
+    suspend fun getRecurringPendingPayments(): List<RecurringPendingPaymentEntity>
+
+    /** 거래·카테고리·예산·반복 거래·입력 대기를 같은 시점의 내용으로 읽는다 */
     @Transaction
     suspend fun snapshot(): BackupSnapshot = BackupSnapshot(
         categories = getCategories(),
         transactions = getTransactions(),
         budgets = getBudgets(),
-        recurringTransactions = getRecurringTransactions()
+        recurringTransactions = getRecurringTransactions(),
+        recurringPendingPayments = getRecurringPendingPayments()
     )
 
     @Query("DELETE FROM transactions")
@@ -49,6 +54,9 @@ interface BackupDao {
     @Query("DELETE FROM recurring_transactions")
     suspend fun deleteRecurringTransactions()
 
+    @Query("DELETE FROM recurring_pending_payments")
+    suspend fun deleteRecurringPendingPayments()
+
     @Insert
     suspend fun insertCategories(categories: List<CategoryEntity>)
 
@@ -61,19 +69,27 @@ interface BackupDao {
     @Insert
     suspend fun insertRecurringTransactions(recurringTransactions: List<RecurringTransactionEntity>)
 
+    @Insert
+    suspend fun insertRecurringPendingPayments(pending: List<RecurringPendingPaymentEntity>)
+
     /**
-     * 거래·카테고리·예산·반복 거래를 모두 지우고 주어진 내용으로 바꾼다. id는 주어진 값 그대로 넣는다.
+     * 거래·카테고리·예산·반복 거래·입력 대기를 모두 지우고 주어진 내용으로 바꾼다.
+     * id는 주어진 값 그대로 넣는다(입력 대기는 id 0이라 새로 만든다).
      *
      * 한 트랜잭션이라 중간에 실패하면(외래 키 위반 등) 모두 롤백되어 기존 데이터가 그대로 남는다.
-     * 거래와 반복 거래가 카테고리를 참조하므로(RESTRICT) 지울 때는 그 둘 먼저, 넣을 때는 카테고리 먼저 한다.
+     * 거래와 반복 거래가 카테고리를, 입력 대기가 반복 거래를 참조하므로
+     * 지울 때는 참조하는 쪽 먼저, 넣을 때는 참조되는 쪽 먼저 한다.
      */
     @Transaction
     suspend fun replaceAll(
         categories: List<CategoryEntity>,
         transactions: List<TransactionEntity>,
         budgets: List<BudgetEntity>,
-        recurringTransactions: List<RecurringTransactionEntity>
+        recurringTransactions: List<RecurringTransactionEntity>,
+        recurringPendingPayments: List<RecurringPendingPaymentEntity> = emptyList()
     ) {
+        // 반복 거래를 지우면 대기도 CASCADE로 지워지지만, 순서를 드러내려고 먼저 지운다
+        deleteRecurringPendingPayments()
         deleteRecurringTransactions()
         deleteTransactions()
         deleteCategories()
@@ -82,13 +98,15 @@ interface BackupDao {
         insertTransactions(transactions)
         insertBudgets(budgets)
         insertRecurringTransactions(recurringTransactions)
+        insertRecurringPendingPayments(recurringPendingPayments)
     }
 }
 
-/** 한 시점의 거래·카테고리·예산·반복 거래 */
+/** 한 시점의 거래·카테고리·예산·반복 거래·입력 대기 */
 data class BackupSnapshot(
     val categories: List<CategoryEntity>,
     val transactions: List<TransactionEntity>,
     val budgets: List<BudgetEntity>,
-    val recurringTransactions: List<RecurringTransactionEntity> = emptyList()
+    val recurringTransactions: List<RecurringTransactionEntity> = emptyList(),
+    val recurringPendingPayments: List<RecurringPendingPaymentEntity> = emptyList()
 )

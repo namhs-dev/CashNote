@@ -9,6 +9,7 @@ import com.namhs.cashnote.data.local.database.DefaultCategories
 import com.namhs.cashnote.data.local.database.DefaultCategoryCallback
 import com.namhs.cashnote.data.local.entity.BudgetEntity
 import com.namhs.cashnote.data.local.entity.CategoryEntity
+import com.namhs.cashnote.data.local.entity.RecurringPendingPaymentEntity
 import com.namhs.cashnote.data.local.entity.RecurringTransactionEntity
 import com.namhs.cashnote.data.local.entity.TransactionEntity
 import com.namhs.cashnote.domain.model.PaymentMethod
@@ -67,6 +68,9 @@ class BackupDaoTest {
         lastRecordedDate = LocalDate.of(2026, 11, 30)
     )
 
+    private val nov30 = LocalDate.of(2026, 11, 30)
+    private val dec31 = LocalDate.of(2026, 12, 31)
+
     @Test
     fun snapshot_readsAllRowsInIdOrder() = runBlocking {
         val snapshot = dao.snapshot()
@@ -75,6 +79,7 @@ class BackupDaoTest {
         assertTrue(snapshot.transactions.isEmpty())
         assertTrue(snapshot.budgets.isEmpty())
         assertTrue(snapshot.recurringTransactions.isEmpty())
+        assertTrue(snapshot.recurringPendingPayments.isEmpty())
     }
 
     @Test
@@ -133,5 +138,48 @@ class BackupDaoTest {
         assertTrue(result.exceptionOrNull() is SQLiteConstraintException)
         assertEquals(before, dao.snapshot())
         assertEquals(1, before.recurringTransactions.size)
+    }
+
+    @Test
+    fun replaceAll_replacesPendingAndKeepsRecurringLink() = runBlocking {
+        // 기존 대기는 지워지고, 새 대기는 파일의 반복 거래 id(3)를 그대로 가리킨다 (#187)
+        val oldRecurring = database.recurringTransactionDao().insert(
+            recurring(id = 0, categoryId = 1)
+        )
+        database.recurringTransactionDao().insertPending(
+            listOf(RecurringPendingPaymentEntity(recurringId = oldRecurring, dueDate = dec31))
+        )
+        val pending = listOf(RecurringPendingPaymentEntity(recurringId = 3, dueDate = nov30))
+
+        dao.replaceAll(
+            listOf(gift),
+            emptyList(),
+            emptyList(),
+            listOf(recurring(id = 3, categoryId = gift.id)),
+            pending
+        )
+
+        val restored = dao.snapshot().recurringPendingPayments
+        assertEquals(listOf(3L to nov30), restored.map { it.recurringId to it.dueDate })
+    }
+
+    @Test
+    fun replaceAll_pendingFailure_rollsBackAll() = runBlocking {
+        database.recurringTransactionDao().insert(recurring(id = 0, categoryId = 1))
+        val before = dao.snapshot()
+
+        // 마지막에 넣는 대기가 없는 반복 거래(99)를 가리켜, 반복 거래까지 넣은 뒤에 실패한다
+        val result = runCatching {
+            dao.replaceAll(
+                listOf(gift),
+                emptyList(),
+                emptyList(),
+                listOf(recurring(id = 3, categoryId = gift.id)),
+                listOf(RecurringPendingPaymentEntity(recurringId = 99, dueDate = nov30))
+            )
+        }
+
+        assertTrue(result.exceptionOrNull() is SQLiteConstraintException)
+        assertEquals(before, dao.snapshot())
     }
 }

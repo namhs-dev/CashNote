@@ -1,5 +1,6 @@
 package com.namhs.cashnote.domain.repository
 
+import com.namhs.cashnote.domain.model.PendingRecurringPayment
 import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.Transaction
 import java.time.Instant
@@ -47,9 +48,32 @@ interface RecurringTransactionRepository {
     ): List<Transaction>
 
     /**
-     * 거래는 기록하지 않고 [dueDates]까지 처리한 것으로만 표시한다. 금액 변동 반복 거래에 쓴다.
+     * 거래는 기록하지 않고 [dueDates]까지 처리한 것으로 표시하며, 결제일마다 입력 대기를 남긴다(#187).
+     * 금액 변동 반복 거래에 쓴다.
      *
      * [record]와 같이, [recurring]을 읽은 뒤 다른 실행이 먼저 처리했거나 꺼졌으면 바꾸지 않고 false를 반환한다.
+     * 처리 표시와 대기 추가는 한 트랜잭션이고, 같은 결제일의 대기는 하나만 남는다.
      */
     suspend fun markProcessed(recurring: RecurringTransaction, dueDates: List<LocalDate>): Boolean
+
+    /**
+     * 반복 거래 [recurringId]의 [dueDate] 입력 대기 결제를 [transaction]으로 기록하고 대기에서 뺀다(#187).
+     * 저장한 거래의 id를 반환한다. [Transaction.id]는 무시한다.
+     *
+     * 대기가 이미 없어도 거래는 저장한다. 저장과 대기 삭제는 한 트랜잭션이다.
+     */
+    suspend fun recordPendingPayment(
+        transaction: Transaction,
+        recurringId: Long,
+        dueDate: LocalDate
+    ): Long
+
+    /** 입력 대기 결제를 결제일이 오래된 순서로, 같으면 반복 거래 등록 순서로 구독한다 (#187) */
+    fun observePendingPayments(): Flow<List<PendingRecurringPayment>>
+
+    /** 입력 대기 결제 수 (#187) */
+    fun observePendingPaymentCount(): Flow<Int>
+
+    /** 반복 거래 [recurringId]의 [dueDate] 입력 대기 결제를 기록하지 않고 뺀다(#187). 없으면 아무것도 하지 않는다 */
+    suspend fun skipPendingPayment(recurringId: Long, dueDate: LocalDate)
 }

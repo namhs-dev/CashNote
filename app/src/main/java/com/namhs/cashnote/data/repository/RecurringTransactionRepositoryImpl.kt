@@ -1,8 +1,10 @@
 package com.namhs.cashnote.data.repository
 
 import com.namhs.cashnote.data.local.dao.RecurringTransactionDao
+import com.namhs.cashnote.data.local.entity.RecurringPendingPaymentEntity
 import com.namhs.cashnote.data.repository.mapper.toDomain
 import com.namhs.cashnote.data.repository.mapper.toEntity
+import com.namhs.cashnote.domain.model.PendingRecurringPayment
 import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.repository.RecurringTransactionRepository
@@ -75,7 +77,28 @@ class RecurringTransactionRepositoryImpl @Inject constructor(
         dueDates: List<LocalDate>
     ): Boolean {
         val newLast = dueDates.maxOrNull() ?: return false
-        // 비교 후 갱신 UPDATE 한 문장이라 따로 트랜잭션을 두지 않아도 된다
-        return dao.advanceLastRecorded(recurring.id, recurring.lastRecordedDate, newLast) == 1
+        return dao.markProcessedWithPending(
+            id = recurring.id,
+            expectedLast = recurring.lastRecordedDate,
+            newLast = newLast,
+            pending = dueDates.sorted().map {
+                RecurringPendingPaymentEntity(recurringId = recurring.id, dueDate = it)
+            }
+        )
+    }
+
+    override suspend fun recordPendingPayment(
+        transaction: Transaction,
+        recurringId: Long,
+        dueDate: LocalDate
+    ): Long = dao.recordPending(transaction.copy(id = 0).toEntity(), recurringId, dueDate)
+
+    override fun observePendingPayments(): Flow<List<PendingRecurringPayment>> =
+        dao.observePending().map { rows -> rows.map { it.toDomain() } }
+
+    override fun observePendingPaymentCount(): Flow<Int> = dao.observePendingCount()
+
+    override suspend fun skipPendingPayment(recurringId: Long, dueDate: LocalDate) {
+        dao.deletePending(recurringId, dueDate)
     }
 }

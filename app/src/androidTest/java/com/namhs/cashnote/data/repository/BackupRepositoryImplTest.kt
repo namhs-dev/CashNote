@@ -13,6 +13,7 @@ import com.namhs.cashnote.data.local.database.DefaultCategoryCallback
 import com.namhs.cashnote.data.local.entity.BudgetEntity
 import com.namhs.cashnote.data.local.entity.CategoryEntity
 import com.namhs.cashnote.data.local.entity.ExchangeRateEntity
+import com.namhs.cashnote.data.local.entity.RecurringPendingPaymentEntity
 import com.namhs.cashnote.data.local.entity.RecurringTransactionEntity
 import com.namhs.cashnote.data.local.entity.TransactionEntity
 import com.namhs.cashnote.domain.model.BackupSummary
@@ -153,9 +154,32 @@ class BackupRepositoryImplTest {
                 startDate = LocalDate.of(2026, 10, 1),
                 enabled = true,
                 lastRecordedDate = LocalDate.of(2026, 11, 1)
+            ),
+            // 11월 20일까지 처리한 금액 변동 반복 거래 (#187)
+            RecurringTransactionEntity(
+                id = 7,
+                name = "가스비",
+                amount = 40_000,
+                type = TransactionType.EXPENSE,
+                categoryId = travel.id,
+                paymentMethod = PaymentMethod.CARD,
+                dayOfMonth = 20,
+                startDate = LocalDate.of(2026, 10, 1),
+                enabled = true,
+                lastRecordedDate = LocalDate.of(2026, 11, 20),
+                amountVaries = true
             )
+        ),
+        // 가스비의 10·11월 결제가 입력 대기 중
+        recurringPendingPayments = listOf(
+            RecurringPendingPaymentEntity(recurringId = 7, dueDate = LocalDate.of(2026, 10, 20)),
+            RecurringPendingPaymentEntity(recurringId = 7, dueDate = LocalDate.of(2026, 11, 20))
         )
     )
+
+    /** 입력 대기는 복원할 때 행 id를 새로 만들므로 id를 빼고 비교한다 */
+    private fun BackupSnapshot.withoutPendingIds() =
+        copy(recurringPendingPayments = recurringPendingPayments.map { it.copy(id = 0) })
 
     private fun backupJson(content: BackupContent = backupContent) = BackupFormat.encode(
         content = content,
@@ -174,10 +198,10 @@ class BackupRepositoryImplTest {
         updatedAt = Instant.parse("2026-12-11T03:00:00Z")
     )
 
-    /** 이 기기에 원래 있던 데이터: 기본 카테고리, 거래 1건, 반복 거래 1건, 예산, 환율, 설정 */
+    /** 이 기기에 원래 있던 데이터: 기본 카테고리, 거래 1건, 반복 거래 1건과 그 입력 대기, 예산, 환율, 설정 */
     private suspend fun putExistingData() {
         // 백업에 없는 카테고리(2)를 쓰므로, 복원할 때 카테고리보다 먼저 지워져야 한다
-        database.recurringTransactionDao().insert(
+        val recurringId = database.recurringTransactionDao().insert(
             RecurringTransactionEntity(
                 name = "교통카드",
                 amount = 50_000,
@@ -186,7 +210,16 @@ class BackupRepositoryImplTest {
                 paymentMethod = PaymentMethod.CARD,
                 dayOfMonth = 20,
                 startDate = LocalDate.of(2026, 12, 1),
-                enabled = true
+                enabled = true,
+                amountVaries = true
+            )
+        )
+        database.recurringTransactionDao().insertPending(
+            listOf(
+                RecurringPendingPaymentEntity(
+                    recurringId = recurringId,
+                    dueDate = LocalDate.of(2026, 12, 20)
+                )
             )
         )
         database.transactionDao().insert(
@@ -225,9 +258,11 @@ class BackupRepositoryImplTest {
                 categories = listOf(food, salary, travel),
                 transactions = backupContent.transactions,
                 budgets = backupContent.budgets,
-                recurringTransactions = backupContent.recurringTransactions
+                recurringTransactions = backupContent.recurringTransactions,
+                // 기기에 있던 대기는 지워지고, 백업의 대기가 같은 반복 거래(7)에 붙는다
+                recurringPendingPayments = backupContent.recurringPendingPayments
             ),
-            database.backupDao().snapshot()
+            database.backupDao().snapshot().withoutPendingIds()
         )
         assertEquals(backupContent.settings, currentSettings())
         // 환율 캐시는 그대로
@@ -271,7 +306,12 @@ class BackupRepositoryImplTest {
 
         assertEquals("pocketjangbu-backup-2026-12-11.json", backup.fileName)
         assertTrue(result is RestoreBackupResult.Restored)
-        assertEquals(before, database.backupDao().snapshot())
+        // 입력 대기도 같은 반복 거래·결제일로 돌아온다 (#187)
+        assertEquals(1, before.recurringPendingPayments.size)
+        assertEquals(
+            before.withoutPendingIds(),
+            database.backupDao().snapshot().withoutPendingIds()
+        )
         assertEquals(beforeSettings, currentSettings())
     }
 
@@ -312,6 +352,18 @@ class BackupRepositoryImplTest {
         )
 
         assertEquals(RestoreBackupResult.InvalidData, repository.restoreBackup(broken))
+        // 입력 대기가 백업 안에 없는 반복 거래(99)를 가리킨다 (#187)
+        val orphanPending = backupJson(
+            backupContent.copy(
+                recurringPendingPayments = listOf(
+                    RecurringPendingPaymentEntity(
+                        recurringId = 99,
+                        dueDate = LocalDate.of(2026, 11, 20)
+                    )
+                )
+            )
+        )
+        assertEquals(RestoreBackupResult.InvalidData, repository.restoreBackup(orphanPending))
         assertEquals(RestoreBackupResult.NotBackupFile, repository.restoreBackup("{}"))
         val newer = backupJson().replace("\"formatVersion\":1", "\"formatVersion\":2")
         assertEquals(RestoreBackupResult.NewerFormat, repository.restoreBackup(newer))

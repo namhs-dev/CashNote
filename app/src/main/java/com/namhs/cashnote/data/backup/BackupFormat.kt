@@ -52,7 +52,8 @@ object BackupFormat {
             categories = content.categories.map { it.toBackupDto() },
             transactions = content.transactions.map { it.toBackupDto() },
             budgets = content.budgets.map { it.toBackupDto() },
-            recurringTransactions = content.recurringTransactions.map { it.toBackupDto() }
+            recurringTransactions = content.recurringTransactions.map { it.toBackupDto() },
+            recurringPendingPayments = content.recurringPendingPayments.map { it.toBackupDto() }
         )
     )
 
@@ -104,7 +105,8 @@ object BackupFormat {
         transactions = transactions.map { it.toEntity() },
         budgets = budgets.map { it.toEntity() },
         settings = settings.toBackupSettings(),
-        recurringTransactions = recurringTransactions.map { it.toEntity() }
+        recurringTransactions = recurringTransactions.map { it.toEntity() },
+        recurringPendingPayments = recurringPendingPayments.map { it.toEntity() }
     )
 
     /** DB에 넣기 전에 확인할 수 있는 문제를 찾는다. 문제가 없으면 null */
@@ -132,6 +134,15 @@ object BackupFormat {
             checkCategory(label, recurring.categoryId, recurring.type, categoryById)
                 ?.let { return it }
         }
+        // 대기는 반복 거래 id를 그대로 가리키므로, 백업 안의 반복 거래여야 엉뚱한 반복 거래에 붙지 않는다
+        val recurringIds = content.recurringTransactions.map { it.id }.toSet()
+        content.recurringPendingPayments.forEach { pending ->
+            if (pending.recurringId !in recurringIds) {
+                return "입력 대기(${pending.dueDate})의 반복 거래 ${pending.recurringId}가 없음"
+            }
+        }
+        content.recurringPendingPayments.map { it.recurringId to it.dueDate }.firstDuplicate()
+            ?.let { return "입력 대기 중복: $it" }
         return null
     }
 
