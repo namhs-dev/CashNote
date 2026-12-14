@@ -4,4 +4,11 @@
     <color name="window_background">#FFF7FAF8</color>
     <!-- 앱 바로가기 아이콘 배경. Color.kt의 GreenPrimaryLight와 같은 값. 런처에 그려지므로 다크 테마를 따르지 않는다 -->
     <color name="shortcut_icon_background">#FF1B6B5A</color>
+    <!-- 위젯 배경 (#113). Color.kt의 SurfaceContainerLight와 같은 값. 다크는 values-night -->
+    <color name="widget_background">#FFEBEFEC</color>
+    <!-- 위젯 선택 화면 미리보기(previewLayout)의 글자·버튼 색. Color.kt의 OnBackground·OnSurfaceVariant·GreenPrimary·GreenOnPrimary와 같은 값 -->
+    <color name="widget_on_surface">#FF171D1B</color>
+    <color name="widget_on_surface_variant">#FF3F4945</color>
+    <color name="widget_primary">#FF1B6B5A</color>
+    <color name="widget_on_primary">#FFFFFFFF</color>
 </resources>

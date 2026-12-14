@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 위젯 선택 화면 미리보기의 [+ 추가] 버튼 배경 (#113) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/widget_primary" />
+    <corners android:radius="100dp" />
+</shape>
