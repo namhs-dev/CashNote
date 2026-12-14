@@ -1,16 +1,11 @@
 package com.namhs.cashnote.presentation.applock
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -117,68 +112,17 @@ fun AppLockPinScreen(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             )
             PinDots(length = state.pinLength, filled = state.enteredCount)
-            StatusLine(state)
+            PinStatusLine(
+                isWorking = state.isWorking,
+                lockRemainingSeconds = state.lockRemainingSeconds,
+                message = state.message
+            )
             PinPad(
                 onDigit = { onIntent(AppLockPinIntent.DigitPressed(it)) },
                 onDelete = { onIntent(AppLockPinIntent.DeletePressed) },
                 enabled = state.isInputEnabled
             )
         }
-    }
-}
-
-/**
- * 오류·대기 안내 또는 확인 중 표시. 안내가 생겨도 키패드가 밀리지 않게 높이를 잡아 둔다.
- *
- * 대기 안내는 1초마다 바뀌므로 화면 읽기가 계속 읽지 않게 라이브 영역으로 두지 않는다
- */
-@Composable
-private fun StatusLine(state: AppLockPinUiState) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-    ) {
-        when {
-            state.isWorking -> CircularProgressIndicator(modifier = Modifier.size(24.dp))
-
-            state.isLockedOut -> Text(
-                text = stringResource(
-                    R.string.app_lock_locked_out,
-                    waitText(state.lockRemainingSeconds)
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                textAlign = TextAlign.Center
-            )
-
-            state.message != null -> Text(
-                text = messageText(state.message),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-            )
-        }
-    }
-}
-
-@Composable
-private fun messageText(message: AppLockPinMessage): String = when (message) {
-    AppLockPinMessage.Mismatch -> stringResource(R.string.app_lock_mismatch)
-    is AppLockPinMessage.Wrong -> stringResource(R.string.app_lock_wrong, message.remainingAttempts)
-}
-
-/** 남은 대기: 1분 이상이면 "4분 30초", 미만이면 "30초" */
-@Composable
-private fun waitText(seconds: Long): String {
-    val minutes = (seconds / 60).toInt()
-    val rest = (seconds % 60).toInt()
-    return if (minutes > 0) {
-        stringResource(R.string.app_lock_wait_minutes, minutes, rest)
-    } else {
-        stringResource(R.string.app_lock_wait_seconds, rest)
     }
 }
 

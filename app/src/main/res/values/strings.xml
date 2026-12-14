@@ -358,6 +358,7 @@
     <string name="app_lock_prompt_current">현재 PIN을 입력해 주세요</string>
     <string name="app_lock_prompt_new">새 PIN 4자리를 입력해 주세요</string>
     <string name="app_lock_prompt_confirm">한 번 더 입력해 주세요</string>
+    <string name="app_lock_prompt_unlock">PIN을 입력해 주세요</string>
     <string name="app_lock_mismatch">PIN이 일치하지 않습니다. 처음부터 다시 입력해 주세요</string>
     <!-- %1$d: 대기가 시작되기 전까지 더 입력할 수 있는 횟수 -->
     <string name="app_lock_wrong">PIN이 틀렸습니다. %1$d번 더 틀리면 잠시 기다려야 합니다</string>
