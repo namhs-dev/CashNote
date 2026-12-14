@@ -50,5 +50,27 @@ class ExpenseWidgetStateTest {
     @Test
     fun incomeIsNotCountedAsExpense() {
         assertEquals(352_000L, state(352_000, null).expense)
+        assertEquals(false, state(352_000, null).isAmountHidden)
+    }
+
+    @Test
+    fun budgetSpentNotYetUpdated_usesSummaryExpense() {
+        // 거래가 추가돼 요약은 바뀌었지만 예산 쪽 spent는 아직 옛 값인 순간
+        val state = expenseWidgetState(
+            month = december,
+            summary = MonthlySummary(income = 0, expense = 352_000),
+            budgetStatus = BudgetStatus(budget = 500_000, spent = 0)
+        )
+
+        assertEquals(WidgetBudget.Remaining(148_000), state.budget)
+    }
+
+    @Test
+    fun hidden_carriesNoAmount() {
+        val state = hiddenExpenseWidgetState(YearMonth.of(2026, 12))
+
+        assertEquals(true, state.isAmountHidden)
+        assertEquals(0L, state.expense)
+        assertEquals(WidgetBudget.None, state.budget)
     }
 }

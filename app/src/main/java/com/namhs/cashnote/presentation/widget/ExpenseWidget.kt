@@ -2,6 +2,8 @@ package com.namhs.cashnote.presentation.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -37,7 +39,7 @@ import com.namhs.cashnote.presentation.navigation.AppLaunchTarget
 import com.namhs.cashnote.presentation.theme.DarkColorScheme
 import com.namhs.cashnote.presentation.theme.LightColorScheme
 import dagger.hilt.android.EntryPointAccessors
-import java.time.YearMonth
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 
 /**
@@ -45,7 +47,8 @@ import kotlinx.coroutines.flow.first
  *
  * 위젯을 누르면 앱 첫 화면, [+ 추가]는 새 내역 입력 화면을 연다. 둘 다 MainActivity를 거치므로
  * 앱 잠금(#150)이 켜져 있으면 잠금 화면을 먼저 보인다.
- * 지금은 위젯을 추가할 때와 시스템이 갱신을 요청할 때 값을 읽는다
+ * 앱 잠금 중에는 금액을 읽지 않고 "잠금 중"만 보인다. 잠금을 읽지 못해도 숨긴다.
+ * 위젯이 떠 있지 않을 때의 변경은 [ExpenseWidgetRefresher]가 updateAll로 다시 그린다
  */
 class ExpenseWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -53,13 +56,13 @@ class ExpenseWidget : GlanceAppWidget() {
             context.applicationContext,
             ExpenseWidgetEntryPoint::class.java
         )
-        val month = YearMonth.now(entryPoint.clock())
-        val state = expenseWidgetState(
-            month = month,
-            summary = entryPoint.getMonthlySummary()(month).first(),
-            budgetStatus = entryPoint.getBudgetStatus()(month).first()
-        )
+        // 위젯이 떠 있는 동안 updateAll은 이 함수를 다시 부르지 않으므로, 화면 안에서 값을 계속 구독한다
+        val states = entryPoint.expenseWidgetStateSource().observe()
+            // 읽기에 실패하면 마지막으로 그린 값을 둔다
+            .catch { }
+        val initial = states.first()
         provideContent {
+            val state by states.collectAsState(initial)
             GlanceTheme(colors = ExpenseWidgetColors) { ExpenseWidgetContent(state) }
         }
     }
@@ -89,8 +92,13 @@ fun ExpenseWidgetContent(state: ExpenseWidgetState) {
                 style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
                 maxLines = 1
             )
+            val amountText = if (state.isAmountHidden) {
+                context.getString(R.string.widget_locked)
+            } else {
+                context.getString(R.string.widget_amount, formatAmount(state.expense))
+            }
             Text(
-                text = context.getString(R.string.widget_amount, formatAmount(state.expense)),
+                text = amountText,
                 style = TextStyle(
                     color = GlanceTheme.colors.onSurface,
                     fontSize = 20.sp,

@@ -35,7 +35,7 @@ class CheckBudgetAlertUseCaseTest {
         settingsRepository,
         GetBudgetStatusUseCase(budgetRepository, transactionRepository),
         notifier,
-        ShouldHideNotificationAmountUseCase(appLockRepository)
+        ShouldHideAmountUseCase(ObserveShouldHideAmountUseCase(appLockRepository))
     )
 
     private var nextId = 1L

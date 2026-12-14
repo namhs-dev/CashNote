@@ -74,6 +74,8 @@
             android:label="@string/widget_expense_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <!-- 기기 시계가 바뀌면 달 바뀜 예약을 다시 계산한다(#113). 시스템만 보내는 브로드캐스트이고, 매니페스트로 받을 수 있는 예외다 -->
+                <action android:name="android.intent.action.TIME_SET" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

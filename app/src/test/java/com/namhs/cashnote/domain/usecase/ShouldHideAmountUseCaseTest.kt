@@ -8,9 +8,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** 앱 잠금 중 알림 금액 숨기기 (#206) */
-class ShouldHideNotificationAmountUseCaseTest {
+class ShouldHideAmountUseCaseTest {
     private val repository = FakeAppLockRepository()
-    private val shouldHideAmount = ShouldHideNotificationAmountUseCase(repository)
+    private val shouldHideAmount =
+        ShouldHideAmountUseCase(ObserveShouldHideAmountUseCase(repository))
 
     @Test
     fun appLockOff_showsAmount() = runTest {

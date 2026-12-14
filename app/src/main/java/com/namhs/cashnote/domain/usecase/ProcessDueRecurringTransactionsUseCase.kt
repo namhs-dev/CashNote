@@ -22,7 +22,7 @@ class ProcessDueRecurringTransactionsUseCase @Inject constructor(
     private val repository: RecurringTransactionRepository,
     private val notifier: Notifier,
     private val checkBudgetAlert: CheckBudgetAlertUseCase,
-    private val shouldHideAmount: ShouldHideNotificationAmountUseCase,
+    private val shouldHideAmount: ShouldHideAmountUseCase,
     private val clock: Clock
 ) {
     suspend operator fun invoke(): RecurringDueResult {

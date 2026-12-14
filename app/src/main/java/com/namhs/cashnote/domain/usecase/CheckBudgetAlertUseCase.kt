@@ -19,7 +19,7 @@ class CheckBudgetAlertUseCase @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val getBudgetStatus: GetBudgetStatusUseCase,
     private val notifier: Notifier,
-    private val shouldHideAmount: ShouldHideNotificationAmountUseCase
+    private val shouldHideAmount: ShouldHideAmountUseCase
 ) {
     suspend operator fun invoke(month: YearMonth): Boolean {
         val settings = settingsRepository.observeNotificationSettings().first()

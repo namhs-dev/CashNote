@@ -50,7 +50,8 @@ class ProcessDueRecurringTransactionsUseCaseTest {
     )
 
     private val appLockRepository = FakeAppLockRepository()
-    private val shouldHideAmount = ShouldHideNotificationAmountUseCase(appLockRepository)
+    private val shouldHideAmount =
+        ShouldHideAmountUseCase(ObserveShouldHideAmountUseCase(appLockRepository))
 
     private val process = ProcessDueRecurringTransactionsUseCase(
         recordDue = RecordDueRecurringTransactionsUseCase(recurringRepository, clock),

@@ -59,6 +59,24 @@ class ExpenseWidgetContentTest {
     }
 
     @Test
+    fun hidden_showsLockedWithoutAmountButKeepsAdd() = runGlanceAppWidgetUnitTest {
+        setContext(context)
+        provideComposable {
+            GlanceTheme { ExpenseWidgetContent(hiddenExpenseWidgetState(december)) }
+        }
+
+        onNode(hasText("12월 지출")).assertExists()
+        onNode(hasText("잠금 중")).assertExists()
+        onNode(hasText("원")).assertDoesNotExist()
+        onNode(hasText("예산")).assertDoesNotExist()
+        onNode(
+            hasStartActivityClickAction(
+                AppLaunchIntents.create(context, AppLaunchTarget.NEW_TRANSACTION)
+            )
+        ).assertExists()
+    }
+
+    @Test
     fun clicks_openHomeAndNewTransaction() = runGlanceAppWidgetUnitTest {
         setContext(context)
         provideComposable {
