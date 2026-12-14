@@ -1,5 +1,6 @@
 package com.namhs.cashnote.presentation.applock
 
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -69,5 +70,58 @@ class AppLockScreenTest {
             listOf(AppLockIntent.DigitPressed('5'), AppLockIntent.DeletePressed),
             intents
         )
+    }
+
+    @Test
+    fun biometricButton_shownOnlyWhenEnabledAndAvailable() {
+        setScreen(
+            AppLockUiState(isLocked = true, isBiometricEnabled = true, isBiometricAvailable = false)
+        )
+
+        composeRule.onNodeWithContentDescription("지문으로 잠금 해제").assertDoesNotExist()
+    }
+
+    @Test
+    fun biometricAndForgotPin_sendIntents() {
+        setScreen(
+            AppLockUiState(isLocked = true, isBiometricEnabled = true, isBiometricAvailable = true)
+        )
+
+        composeRule.onNodeWithContentDescription("지문으로 잠금 해제").performScrollTo().performClick()
+        composeRule.onNodeWithText("PIN을 잊으셨나요?").performScrollTo().performClick()
+
+        assertEquals(
+            listOf(AppLockIntent.BiometricClicked, AppLockIntent.ForgotPinClicked),
+            intents
+        )
+    }
+
+    @Test
+    fun newPin_showsPromptWithoutForgotPin() {
+        setScreen(
+            AppLockUiState(
+                isLocked = true,
+                step = AppLockStep.NEW_PIN,
+                isBiometricEnabled = true,
+                isBiometricAvailable = true,
+                // 본인 확인을 마쳤으면 틀린 횟수 대기를 보여 주지 않는다
+                lockRemainingSeconds = 30
+            )
+        )
+
+        composeRule.onNodeWithText("새 PIN 4자리를 입력해 주세요").assertExists()
+        composeRule.onNodeWithText("PIN을 잊으셨나요?").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("지문으로 잠금 해제").assertDoesNotExist()
+        composeRule.onNodeWithText("1").performScrollTo().assertIsEnabled()
+    }
+
+    @Test
+    fun deviceLockRequiredDialog_opensSettings() {
+        setScreen(AppLockUiState(isLocked = true, isDeviceLockRequiredDialogVisible = true))
+
+        composeRule.onNodeWithText("휴대폰 화면 잠금이 필요합니다").assertExists()
+        composeRule.onNodeWithText("보안 설정 열기").performClick()
+
+        assertEquals(listOf<AppLockIntent>(AppLockIntent.OpenSecuritySettingsClicked), intents)
     }
 }

@@ -37,4 +37,11 @@ class LockoutCountdown(
             }
         }
     }
+
+    /** 세던 것을 멈추고 0을 알린다. 틀린 기록을 지워 대기가 없어졌을 때 쓴다 */
+    fun cancel() {
+        job?.cancel()
+        job = null
+        onTick(0)
+    }
 }

@@ -107,6 +107,8 @@ dependencies {
     implementation(libs.androidx.browser)
     // 앱 잠금에서 기기의 지문 지원·등록 여부를 확인한다 (#150)
     implementation(libs.androidx.biometric)
+    // 잠금 화면에서 지문 인증 창과 휴대폰 잠금 본인 확인 창을 띄운다 (#150)
+    implementation(libs.androidx.biometric.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)

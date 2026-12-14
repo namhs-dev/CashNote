@@ -1,6 +1,5 @@
 package com.namhs.cashnote.presentation.settings
 
-import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -16,8 +15,6 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -83,6 +80,9 @@ import com.namhs.cashnote.domain.model.NotificationSettings
 import com.namhs.cashnote.domain.model.ThemeMode
 import com.namhs.cashnote.presentation.applock.AppLockPinMode
 import com.namhs.cashnote.presentation.applock.AppLockPinResult
+import com.namhs.cashnote.presentation.applock.isBiometricAvailable
+import com.namhs.cashnote.presentation.applock.isDeviceSecure
+import com.namhs.cashnote.presentation.applock.openSecuritySettings
 import com.namhs.cashnote.presentation.component.rememberWebPageOpener
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.math.BigDecimal
@@ -275,28 +275,6 @@ fun SettingsRoute(
 /** Android 13+ 권한이 있고 사용자가 앱 알림을 꺼 두지 않았다 */
 private fun canPostNotifications(context: Context): Boolean =
     NotificationManagerCompat.from(context).areNotificationsEnabled()
-
-/** 휴대폰에 PIN·패턴·비밀번호 화면 잠금이 있다 */
-private fun isDeviceSecure(context: Context): Boolean =
-    context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
-
-/**
- * 지문처럼 강한 생체인식을 지원하고 등록해 두었다.
- *
- * 사진으로 풀릴 수 있는 약한 얼굴 인식은 가족이 열지 못하게 한다는 앱 잠금의 목적에 맞지 않아 넣지 않는다
- */
-private fun isBiometricAvailable(context: Context): Boolean =
-    BiometricManager.from(context).canAuthenticate(BIOMETRIC_STRONG) ==
-        BiometricManager.BIOMETRIC_SUCCESS
-
-/** 휴대폰의 보안(화면 잠금) 설정. 일부 기기에서 열 수 없으면 설정 첫 화면을 연다 */
-private fun openSecuritySettings(context: Context) {
-    try {
-        context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
-    } catch (e: ActivityNotFoundException) {
-        context.startActivity(Intent(Settings.ACTION_SETTINGS))
-    }
-}
 
 /** Android 13+에서 아직 알림 권한을 받지 않았다 */
 private fun needsRuntimePermission(context: Context): Boolean =
