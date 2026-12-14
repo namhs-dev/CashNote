@@ -57,8 +57,10 @@ class PinHasher internal constructor(private val iterations: Int) {
         /** API 26부터 기본 제공된다 */
         const val ALGORITHM = "PBKDF2WithHmacSHA256"
 
-        // S8에서도 한 번 확인이 체감되지 않을 만큼(수백 ms 이하)만 늘린다
-        const val DEFAULT_ITERATIONS = 120_000
+        // 앱을 열 때마다 확인하므로 S8에서도 기다림이 거의 없게 한다(120,000회는 S8에서 약 1.4초였다).
+        // 4자리 PIN은 반복을 늘려도 밖에서 대입하면 금방 풀려 보호가 거의 늘지 않는다.
+        // 예전 횟수로 저장된 해시는 함께 저장한 횟수로 확인한다
+        const val DEFAULT_ITERATIONS = 20_000
         private const val SALT_BYTES = 16
         private const val HASH_BITS = 256
     }

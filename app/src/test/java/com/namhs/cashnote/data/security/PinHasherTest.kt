@@ -69,7 +69,7 @@ class PinHasherTest {
     }
 
     @Test
-    fun defaultIterations_isLarge() {
-        assertTrue(PinHasher.DEFAULT_ITERATIONS >= 100_000)
+    fun defaultIterations_isNotTooSmall() {
+        assertTrue(PinHasher.DEFAULT_ITERATIONS >= 10_000)
     }
 }

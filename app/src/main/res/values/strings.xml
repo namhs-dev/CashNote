@@ -122,6 +122,13 @@
     <string name="settings_backup_create_description">내역·&#8203;카테고리·&#8203;반복&#160;거래·&#8203;예산·&#8203;설정을 파일로 저장합니다</string>
     <string name="settings_backup_restore">백업에서 복원</string>
     <string name="settings_backup_restore_description">백업 파일의 내용으로 지금 데이터를 바꿉니다</string>
+    <string name="settings_section_security">보안</string>
+    <string name="settings_app_lock">앱 잠금</string>
+    <string name="settings_app_lock_description">앱을 열 때 PIN을 입력합니다</string>
+    <string name="settings_app_lock_needs_device_lock">휴대폰 화면 잠금을 먼저 설정해 주세요. PIN을 잊었을 때 휴대폰 잠금으로 본인을 확인합니다</string>
+    <string name="settings_open_security_settings">보안 설정 열기</string>
+    <string name="settings_app_lock_biometric">지문으로 잠금 해제</string>
+    <string name="settings_app_lock_biometric_description">PIN 대신 지문으로 잠금을 풉니다</string>
     <string name="backup_restore_confirm_title">백업에서 복원할까요?</string>
     <!-- %1$s: 백업을 만든 날짜, %2$d: 백업의 내역 수 -->
     <string name="backup_restore_confirm_message">%1$s에 만든 백업(내역 %2$d건)으로 바꿉니다. 지금 기기의 내역·&#8203;카테고리·&#8203;반복&#160;거래·&#8203;예산·&#8203;설정은 모두 지워지며 되돌릴 수 없습니다.</string>
@@ -341,6 +348,28 @@
     <string name="onboarding_page_description">%2$d장 중 %1$d장</string>
 
     <!-- 업데이트 후 바뀐 점 안내 (#151). 버전마다 whats_new만 바꾼다. 버그 수정만 있는 버전은 <string-array name="whats_new" /> 로 비우면 안내가 뜨지 않는다 -->
+    <!-- 앱 잠금 (#150) -->
+    <string name="app_lock_pin_delete">지우기</string>
+    <!-- PIN 점의 화면 읽기 설명. %1$d는 전체 자릿수, %2$d는 입력한 자릿수 -->
+    <string name="app_lock_pin_progress">%1$d자리 중 %2$d자리 입력함</string>
+    <string name="app_lock_enable_title">앱 잠금 켜기</string>
+    <string name="app_lock_change_title">PIN 변경</string>
+    <string name="app_lock_disable_title">앱 잠금 끄기</string>
+    <string name="app_lock_prompt_current">현재 PIN을 입력해 주세요</string>
+    <string name="app_lock_prompt_new">새 PIN 4자리를 입력해 주세요</string>
+    <string name="app_lock_prompt_confirm">한 번 더 입력해 주세요</string>
+    <string name="app_lock_mismatch">PIN이 일치하지 않습니다. 처음부터 다시 입력해 주세요</string>
+    <!-- %1$d: 대기가 시작되기 전까지 더 입력할 수 있는 횟수 -->
+    <string name="app_lock_wrong">PIN이 틀렸습니다. %1$d번 더 틀리면 잠시 기다려야 합니다</string>
+    <!-- %1$s: 남은 대기 시간(app_lock_wait_*) -->
+    <string name="app_lock_locked_out">여러 번 틀렸습니다. %1$s 뒤에 다시 입력해 주세요</string>
+    <string name="app_lock_wait_minutes">%1$d분 %2$d초</string>
+    <string name="app_lock_wait_seconds">%1$d초</string>
+    <string name="app_lock_save_failed">저장하지 못했습니다. 다시 시도해 주세요</string>
+    <string name="app_lock_enabled_message">앱 잠금을 켰습니다</string>
+    <string name="app_lock_changed_message">PIN을 바꿨습니다</string>
+    <string name="app_lock_disabled_message">앱 잠금을 껐습니다</string>
+
     <string name="whats_new_title">새로워진 점</string>
     <string-array name="whats_new">
         <item>설정에서 백업 파일을 만들고 복원할 수 있어요</item>

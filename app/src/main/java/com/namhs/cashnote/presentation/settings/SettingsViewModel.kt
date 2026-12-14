@@ -14,13 +14,17 @@ import com.namhs.cashnote.domain.usecase.GetExchangeRatesUseCase
 import com.namhs.cashnote.domain.usecase.GetNotificationSettingsUseCase
 import com.namhs.cashnote.domain.usecase.GetThemeModeUseCase
 import com.namhs.cashnote.domain.usecase.InspectBackupUseCase
+import com.namhs.cashnote.domain.usecase.ObserveAppLockSettingsUseCase
 import com.namhs.cashnote.domain.usecase.ReadBackupFileUseCase
 import com.namhs.cashnote.domain.usecase.RestoreBackupUseCase
 import com.namhs.cashnote.domain.usecase.SaveBackupFileUseCase
+import com.namhs.cashnote.domain.usecase.SetAppLockBiometricEnabledUseCase
 import com.namhs.cashnote.domain.usecase.SetBudgetAlertEnabledUseCase
 import com.namhs.cashnote.domain.usecase.SetDefaultCurrencyUseCase
 import com.namhs.cashnote.domain.usecase.SetReminderUseCase
 import com.namhs.cashnote.domain.usecase.SetThemeModeUseCase
+import com.namhs.cashnote.presentation.applock.AppLockPinMode
+import com.namhs.cashnote.presentation.applock.AppLockPinResult
 import com.namhs.cashnote.presentation.base.MviViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -41,7 +45,9 @@ class SettingsViewModel @Inject constructor(
     private val saveBackupFile: SaveBackupFileUseCase,
     private val readBackupFile: ReadBackupFileUseCase,
     private val inspectBackup: InspectBackupUseCase,
-    private val restoreBackup: RestoreBackupUseCase
+    private val restoreBackup: RestoreBackupUseCase,
+    private val observeAppLockSettings: ObserveAppLockSettingsUseCase,
+    private val setAppLockBiometricEnabled: SetAppLockBiometricEnabledUseCase
 ) : MviViewModel<SettingsUiState, SettingsIntent, SettingsSideEffect>(
     // 앱 버전은 실행 중에 바뀌지 않으므로 구독하지 않고 처음에 한 번 넣는다
     SettingsUiState(appVersion = BuildConfig.VERSION_NAME)
@@ -71,6 +77,9 @@ class SettingsViewModel @Inject constructor(
             getNotificationSettings().collect { settings ->
                 setState { copy(notification = settings) }
             }
+        }
+        viewModelScope.launch {
+            observeAppLockSettings().collect { settings -> setState { copy(appLock = settings) } }
         }
     }
 
@@ -160,6 +169,47 @@ class SettingsViewModel @Inject constructor(
                 pendingRestoreContent = null
                 setState { copy(restoreConfirm = null) }
             }
+
+            // 켜기·끄기는 PIN 입력 화면에서 마친다. 스위치는 저장된 값을 따르므로 그사이 바뀌지 않는다
+            is SettingsIntent.AppLockToggled -> when {
+                intent.enabled == currentState.appLock.enabled -> Unit
+
+                intent.enabled && currentState.isAppLockBlocked -> Unit
+
+                else -> postSideEffect(
+                    SettingsSideEffect.NavigateToAppLockPin(
+                        if (intent.enabled) AppLockPinMode.ENABLE else AppLockPinMode.DISABLE
+                    )
+                )
+            }
+
+            SettingsIntent.ChangePinClicked -> if (currentState.appLock.enabled) {
+                postSideEffect(SettingsSideEffect.NavigateToAppLockPin(AppLockPinMode.CHANGE))
+            }
+
+            // 저장하면 구독 중인 잠금 설정이 바뀌어 State에 반영된다
+            is SettingsIntent.BiometricToggled ->
+                viewModelScope.launch { setAppLockBiometricEnabled(intent.enabled) }
+
+            is SettingsIntent.DeviceSecurityChecked -> setState {
+                copy(
+                    isDeviceSecure = intent.isDeviceSecure,
+                    isBiometricAvailable = intent.isBiometricAvailable
+                )
+            }
+
+            SettingsIntent.OpenSecuritySettingsClicked ->
+                postSideEffect(SettingsSideEffect.OpenSecuritySettings)
+
+            is SettingsIntent.AppLockPinFinished -> postSideEffect(
+                SettingsSideEffect.ShowMessage(
+                    when (intent.result) {
+                        AppLockPinResult.ENABLED -> R.string.app_lock_enabled_message
+                        AppLockPinResult.CHANGED -> R.string.app_lock_changed_message
+                        AppLockPinResult.DISABLED -> R.string.app_lock_disabled_message
+                    }
+                )
+            )
         }
     }
 
