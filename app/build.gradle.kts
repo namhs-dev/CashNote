@@ -105,6 +105,8 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     // 자주 묻는 질문·개인정보처리방침을 앱 안의 Custom Tabs로 연다 (#115)
     implementation(libs.androidx.browser)
+    // 앱 잠금에서 기기의 지문 지원·등록 여부를 확인한다 (#150)
+    implementation(libs.androidx.biometric)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)

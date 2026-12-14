@@ -341,6 +341,11 @@
     <string name="onboarding_page_description">%2$d장 중 %1$d장</string>
 
     <!-- 업데이트 후 바뀐 점 안내 (#151). 버전마다 whats_new만 바꾼다. 버그 수정만 있는 버전은 <string-array name="whats_new" /> 로 비우면 안내가 뜨지 않는다 -->
+    <!-- 앱 잠금 (#150) -->
+    <string name="app_lock_pin_delete">지우기</string>
+    <!-- PIN 점의 화면 읽기 설명. %1$d는 전체 자릿수, %2$d는 입력한 자릿수 -->
+    <string name="app_lock_pin_progress">%1$d자리 중 %2$d자리 입력함</string>
+
     <string name="whats_new_title">새로워진 점</string>
     <string-array name="whats_new">
         <item>설정에서 백업 파일을 만들고 복원할 수 있어요</item>
