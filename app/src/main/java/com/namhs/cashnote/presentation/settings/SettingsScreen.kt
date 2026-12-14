@@ -626,7 +626,14 @@ private fun DataItems(isWorking: Boolean, onIntent: (SettingsIntent) -> Unit) {
 private fun SecurityItems(state: SettingsUiState, onIntent: (SettingsIntent) -> Unit) {
     SwitchItem(
         title = stringResource(R.string.settings_app_lock),
-        description = stringResource(R.string.settings_app_lock_description),
+        // Android 12 이하는 최근 앱 화면을 가리려면 화면 보안을 켜야 해 스크린샷도 막힌다(MainActivity)
+        description = stringResource(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                R.string.settings_app_lock_description
+            } else {
+                R.string.settings_app_lock_description_blocks_screenshot
+            }
+        ),
         checked = state.appLock.enabled,
         enabled = !state.isAppLockBlocked,
         onCheckedChange = { onIntent(SettingsIntent.AppLockToggled(it)) }

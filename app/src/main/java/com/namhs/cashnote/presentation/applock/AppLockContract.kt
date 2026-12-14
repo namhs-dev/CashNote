@@ -8,10 +8,12 @@ import com.namhs.cashnote.domain.model.PinAttemptPolicy
  * 입력한 숫자는 화면 상태에 두지 않고 자릿수만 둔다.
  *
  * @property isLoaded 저장된 잠금 설정을 읽었다. 읽기 전에는 첫 화면을 그리지 않는다
+ * @property isLockEnabled 설정에서 앱 잠금을 켜 두었다. 최근 앱 화면에서 내용을 가리는 데 쓴다
  * @property isLocked 잠금 화면을 보여 준다. 그동안 앱 화면은 그리지 않는다
  */
 data class AppLockUiState(
     val isLoaded: Boolean = false,
+    val isLockEnabled: Boolean = false,
     val isLocked: Boolean = false,
     val enteredCount: Int = 0,
     val message: AppLockPinMessage? = null,

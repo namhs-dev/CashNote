@@ -53,7 +53,7 @@ class AppLockViewModel @Inject constructor(
                 // 잠금이 꺼져 있던 동안은 풀린 상태다. 이후 켜도 다음에 오래 비웠다 돌아올 때부터 잠근다
                 if (!settings.enabled) shouldLock = false
                 updateLocked()
-                setState { copy(isLoaded = true) }
+                setState { copy(isLoaded = true, isLockEnabled = settings.enabled) }
             }
         }
     }

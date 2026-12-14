@@ -79,6 +79,7 @@ class AppLockViewModelTest {
         val state = viewModel().uiState.value
 
         assertTrue(state.isLoaded)
+        assertTrue(state.isLockEnabled)
         assertTrue(state.isLocked)
         assertTrue(state.isInputEnabled)
     }
@@ -138,6 +139,7 @@ class AppLockViewModelTest {
         repository.clear()
 
         assertFalse(viewModel.uiState.value.isLocked)
+        assertFalse(viewModel.uiState.value.isLockEnabled)
     }
 
     // PIN 입력
