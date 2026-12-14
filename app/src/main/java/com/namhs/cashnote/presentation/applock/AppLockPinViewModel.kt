@@ -12,12 +12,9 @@ import com.namhs.cashnote.domain.usecase.VerifyAppLockPinUseCase
 import com.namhs.cashnote.presentation.base.MviViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
-import java.time.Duration
 import java.time.Instant
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -32,7 +29,7 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class AppLockPinViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val clock: Clock,
+    clock: Clock,
     private val getLockout: GetAppLockLockoutUseCase,
     private val verifyPin: VerifyAppLockPinUseCase,
     private val setPin: SetAppLockPinUseCase,
@@ -52,7 +49,9 @@ class AppLockPinViewModel @Inject constructor(
     // 처음 입력한 새 PIN. 한 번 더 입력한 값과 비교한다
     private var newPin = ""
 
-    private var countdownJob: Job? = null
+    private val countdown = LockoutCountdown(clock, viewModelScope) { seconds ->
+        setState { copy(lockRemainingSeconds = seconds) }
+    }
 
     init {
         // 앞서 많이 틀려 기다리는 중이면 화면을 열자마자 남은 시간을 보여 준다
@@ -189,21 +188,7 @@ class AppLockPinViewModel @Inject constructor(
     }
 
     /** [until]까지 남은 초를 1초마다 줄인다. 끝나면 다시 입력을 받는다 */
-    private fun startCountdown(until: Instant) {
-        countdownJob?.cancel()
-        countdownJob = viewModelScope.launch {
-            while (true) {
-                val remainingMillis = Duration.between(clock.instant(), until).toMillis()
-                if (remainingMillis <= 0) {
-                    setState { copy(lockRemainingSeconds = 0) }
-                    break
-                }
-                // 남은 시간은 올림해 "0초"가 보이지 않게 하고, 다음 초가 바뀌는 순간까지 기다린다
-                setState { copy(lockRemainingSeconds = (remainingMillis + 999) / 1000) }
-                delay((remainingMillis - 1) % 1000 + 1)
-            }
-        }
-    }
+    private fun startCountdown(until: Instant) = countdown.start(until)
 
     companion object {
         // CashNoteDestination.AppLockPin의 프로퍼티 이름. 바꾸면 같이 바꾼다
