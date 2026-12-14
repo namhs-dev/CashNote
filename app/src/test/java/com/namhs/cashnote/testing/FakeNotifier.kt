@@ -24,12 +24,26 @@ class FakeNotifier : Notifier {
         reminderCount++
     }
 
-    override fun showBudgetAlert(level: BudgetLevel, budget: Long, spent: Long) {
+    /** 예산 알림마다 금액을 숨기라고 받았는지 (#206) */
+    val budgetAlertHideAmount = mutableListOf<Boolean>()
+
+    /** 반복 거래 기록 알림마다 금액을 숨기라고 받았는지 (#206) */
+    val recurringRecordedHideAmount = mutableListOf<Boolean>()
+
+    override fun showBudgetAlert(
+        level: BudgetLevel,
+        budget: Long,
+        spent: Long,
+        hideAmount: Boolean
+    ) {
         budgetAlerts += Triple(level, budget, spent)
+        budgetAlertHideAmount += hideAmount
     }
 
-    override fun showRecurringRecorded(recorded: List<Transaction>) {
-        if (recorded.isNotEmpty()) recurringRecorded += recorded
+    override fun showRecurringRecorded(recorded: List<Transaction>, hideAmount: Boolean) {
+        if (recorded.isEmpty()) return
+        recurringRecorded += recorded
+        recurringRecordedHideAmount += hideAmount
     }
 
     /** 닫은 금액 입력 알림 (반복 거래 id, 결제일) */

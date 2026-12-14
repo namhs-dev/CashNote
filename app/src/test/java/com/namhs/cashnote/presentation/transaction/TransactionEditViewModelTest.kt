@@ -24,7 +24,9 @@ import com.namhs.cashnote.domain.usecase.GetTransactionUseCase
 import com.namhs.cashnote.domain.usecase.ObserveNetworkStatusUseCase
 import com.namhs.cashnote.domain.usecase.RecordRecurringPaymentUseCase
 import com.namhs.cashnote.domain.usecase.RefreshExchangeRatesUseCase
+import com.namhs.cashnote.domain.usecase.ShouldHideNotificationAmountUseCase
 import com.namhs.cashnote.domain.usecase.UpdateTransactionUseCase
+import com.namhs.cashnote.testing.FakeAppLockRepository
 import com.namhs.cashnote.testing.FakeBudgetRepository
 import com.namhs.cashnote.testing.FakeCategoryRepository
 import com.namhs.cashnote.testing.FakeExchangeRateRepository
@@ -837,7 +839,8 @@ class TransactionEditViewModelTest {
         checkBudgetAlert = CheckBudgetAlertUseCase(
             settingsRepository,
             GetBudgetStatusUseCase(budgetRepository, transactionRepository),
-            notifier
+            notifier,
+            ShouldHideNotificationAmountUseCase(FakeAppLockRepository())
         ),
         getRecurringTransaction = GetRecurringTransactionUseCase(recurringRepository),
         recordRecurringPayment = RecordRecurringPaymentUseCase(recurringRepository, notifier)

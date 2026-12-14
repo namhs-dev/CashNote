@@ -22,13 +22,14 @@ class ProcessDueRecurringTransactionsUseCase @Inject constructor(
     private val repository: RecurringTransactionRepository,
     private val notifier: Notifier,
     private val checkBudgetAlert: CheckBudgetAlertUseCase,
+    private val shouldHideAmount: ShouldHideNotificationAmountUseCase,
     private val clock: Clock
 ) {
     suspend operator fun invoke(): RecurringDueResult {
         val result = recordDue()
 
         if (result.recorded.isNotEmpty()) {
-            notifier.showRecurringRecorded(result.recorded)
+            notifier.showRecurringRecorded(result.recorded, shouldHideAmount())
             val thisMonth = YearMonth.now(clock)
             val spentThisMonth = result.recorded.any {
                 it.type == TransactionType.EXPENSE && YearMonth.from(it.date) == thisMonth

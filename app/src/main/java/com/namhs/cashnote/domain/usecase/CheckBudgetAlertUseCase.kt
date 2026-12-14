@@ -18,7 +18,8 @@ import kotlinx.coroutines.flow.first
 class CheckBudgetAlertUseCase @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val getBudgetStatus: GetBudgetStatusUseCase,
-    private val notifier: Notifier
+    private val notifier: Notifier,
+    private val shouldHideAmount: ShouldHideNotificationAmountUseCase
 ) {
     suspend operator fun invoke(month: YearMonth): Boolean {
         val settings = settingsRepository.observeNotificationSettings().first()
@@ -32,7 +33,7 @@ class CheckBudgetAlertUseCase @Inject constructor(
         val alerted = settingsRepository.getBudgetAlertedLevel(month)
         if (alerted != null && level <= alerted) return false
 
-        notifier.showBudgetAlert(level, status.budget, status.spent)
+        notifier.showBudgetAlert(level, status.budget, status.spent, shouldHideAmount())
         settingsRepository.setBudgetAlertedLevel(month, level)
         return true
     }
