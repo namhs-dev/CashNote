@@ -32,7 +32,14 @@ class FakeNotifier : Notifier {
         if (recorded.isNotEmpty()) recurringRecorded += recorded
     }
 
+    /** 닫은 금액 입력 알림 (반복 거래 id, 결제일) */
+    val recurringAmountCanceled = mutableListOf<Pair<Long, LocalDate>>()
+
     override fun showRecurringAmountNeeded(recurring: RecurringTransaction, dueDate: LocalDate) {
         recurringAmountNeeded += recurring to dueDate
+    }
+
+    override fun cancelRecurringAmountNeeded(recurringId: Long, dueDate: LocalDate) {
+        recurringAmountCanceled += recurringId to dueDate
     }
 }

@@ -2,6 +2,7 @@ package com.namhs.cashnote.data.backup
 
 import com.namhs.cashnote.data.local.entity.BudgetEntity
 import com.namhs.cashnote.data.local.entity.CategoryEntity
+import com.namhs.cashnote.data.local.entity.RecurringPendingPaymentEntity
 import com.namhs.cashnote.data.local.entity.RecurringTransactionEntity
 import com.namhs.cashnote.data.local.entity.TransactionEntity
 import com.namhs.cashnote.domain.model.NotificationSettings
@@ -132,7 +133,12 @@ class BackupFormatTest {
                 budgetAlertEnabled = true
             )
         ),
-        recurringTransactions = recurringTransactions
+        recurringTransactions = recurringTransactions,
+        // 가스비(9)의 10·11월 결제가 입력 대기 중. 파일에는 행 id를 쓰지 않으므로 읽으면 id가 0이다
+        recurringPendingPayments = listOf(
+            RecurringPendingPaymentEntity(recurringId = 9, dueDate = LocalDate.of(2026, 10, 20)),
+            RecurringPendingPaymentEntity(recurringId = 9, dueDate = LocalDate.of(2026, 11, 20))
+        )
     )
 
     private fun encode(content: BackupContent = this.content) = BackupFormat.encode(
@@ -289,6 +295,47 @@ class BackupFormatTest {
         }
     }
 
+    // 입력 대기 검증 (#187)
+
+    @Test
+    fun pending_unknownRecurring_isInvalid() {
+        // 백업에 없는 반복 거래를 가리키면 복원 뒤 엉뚱한 반복 거래에 붙거나 외래 키로 실패하므로 막는다
+        val broken = content.copy(
+            recurringPendingPayments = listOf(
+                RecurringPendingPaymentEntity(
+                    recurringId = 99,
+                    dueDate = LocalDate.of(2026, 11, 20)
+                )
+            )
+        )
+
+        assertInvalid(BackupFormat.decode(encode(broken)))
+    }
+
+    @Test
+    fun pending_duplicate_isInvalid() {
+        val broken = content.copy(
+            recurringPendingPayments = content.recurringPendingPayments +
+                content.recurringPendingPayments[0]
+        )
+
+        assertInvalid(BackupFormat.decode(encode(broken)))
+    }
+
+    @Test
+    fun pending_badDate_isInvalid() {
+        val text = encode().replace("\"dueDate\":\"2026-10-20\"", "\"dueDate\":\"10월 20일\"")
+
+        assertInvalid(BackupFormat.decode(text))
+    }
+
+    @Test
+    fun pending_isWrittenWithoutRowId() {
+        val text = encode()
+
+        assertTrue(text.contains("{\"recurringId\":9,\"dueDate\":\"2026-10-20\"}"))
+    }
+
     @Test
     fun recurring_badDate_isInvalid() {
         val text = encode()
@@ -374,6 +421,11 @@ class BackupFormatTest {
         assertEquals(null, recurring.lastRecordedDate)
         // 금액 변동 옵션(#104) 전에 만든 백업은 금액 고정으로 읽는다
         assertFalse(recurring.amountVaries)
+        // 입력 대기(#187) 전에 만든 1.2 백업은 대기 없이 읽는다
+        assertEquals(
+            emptyList<RecurringPendingPaymentEntity>(),
+            result.content.recurringPendingPayments
+        )
     }
 
     @Test

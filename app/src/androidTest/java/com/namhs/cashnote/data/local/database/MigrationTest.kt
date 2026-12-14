@@ -274,6 +274,53 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate8To9_keepsDataAndAddsEmptyPending() {
+        // v8: 카테고리, 11월 20일까지 처리한 금액 변동 반복 거래, 그 반복 거래로 직접 기록한 거래
+        helper.createDatabase(TEST_DB, 8).use { db ->
+            db.execSQL(
+                "INSERT INTO categories (id, name, type, icon, color, sort_order) " +
+                    "VALUES (4, '주거·통신', 'EXPENSE', 'home', 4288116173, 4)"
+            )
+            db.execSQL(
+                "INSERT INTO recurring_transactions (id, name, amount, type, category_id, " +
+                    "payment_method, day_of_month, start_date, enabled, last_recorded_date, " +
+                    "amount_varies) " +
+                    "VALUES (5, '가스비', 40000, 'EXPENSE', 4, 'CARD', 20, 20362, 1, 20412, 1)"
+            )
+            db.execSQL(
+                "INSERT INTO transactions " +
+                    "(id, amount, type, category_id, memo, date, created_at, payment_method) " +
+                    "VALUES (1, 43210, 'EXPENSE', 4, '가스비', 20412, 1762657200000, 'CARD')"
+            )
+        }
+
+        // v9로 올리면서 스키마가 9.json과 같은지 검증한다.
+        // 기존 데이터는 그대로이고, 이미 지나간 결제를 소급해 대기로 만들지 않으므로 대기는 비어 있다
+        helper.runMigrationsAndValidate(TEST_DB, 9, true).use { db ->
+            db.query(
+                "SELECT name, last_recorded_date, amount_varies FROM recurring_transactions " +
+                    "WHERE id = 5"
+            ).use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToFirst()
+                assertEquals("가스비", cursor.getString(0))
+                assertEquals(20412L, cursor.getLong(1))
+                assertEquals(1, cursor.getInt(2))
+            }
+            db.query("SELECT amount, memo FROM transactions WHERE id = 1").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToFirst()
+                assertEquals(43_210L, cursor.getLong(0))
+                assertEquals("가스비", cursor.getString(1))
+            }
+            db.query("SELECT COUNT(*) FROM recurring_pending_payments").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
+
+    @Test
     fun migrate1ToLatest_allMigrationsInOrder() {
         // v1(첫 출시 스키마)에서 최신 버전까지 한 번에 올리는 실제 업데이트 경로
         helper.createDatabase(TEST_DB, 1).use { db ->
@@ -307,6 +354,10 @@ class MigrationTest {
                 assertEquals(0, cursor.getInt(0))
             }
             db.query("SELECT COUNT(*) FROM exchange_rates").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+            db.query("SELECT COUNT(*) FROM recurring_pending_payments").use { cursor ->
                 cursor.moveToFirst()
                 assertEquals(0, cursor.getInt(0))
             }
@@ -368,6 +419,6 @@ class MigrationTest {
         const val TEST_DB = "migration-test"
 
         /** CashNoteDatabase의 version. 올리면 같이 올린다 */
-        const val LATEST_VERSION = 8
+        const val LATEST_VERSION = 9
     }
 }

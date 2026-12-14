@@ -25,4 +25,7 @@ interface Notifier {
 
     /** 금액 변동 반복 거래 [recurring]의 [dueDate] 결제라 금액 입력이 필요하다 (#104). 결제마다 따로 보낸다 */
     fun showRecurringAmountNeeded(recurring: RecurringTransaction, dueDate: LocalDate)
+
+    /** 반복 거래 [recurringId]의 [dueDate] 결제를 기록·건너뛰었으니 그 금액 입력 알림이 남아 있으면 닫는다 (#187) */
+    fun cancelRecurringAmountNeeded(recurringId: Long, dueDate: LocalDate)
 }

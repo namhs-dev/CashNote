@@ -131,7 +131,7 @@ class AndroidNotifier @Inject constructor(@ApplicationContext private val contex
 
     override fun showRecurringAmountNeeded(recurring: RecurringTransaction, dueDate: LocalDate) {
         // 결제마다 따로 두려고 반복 거래와 결제일로 tag를 만든다. 같은 결제는 같은 알림을 바꾼다
-        val tag = "$RECURRING_AMOUNT_TAG:${recurring.id}:${dueDate.toEpochDay()}"
+        val tag = recurringAmountTag(recurring.id, dueDate)
         val request = AppLaunchRequest(
             AppLaunchTarget.RECORD_RECURRING,
             recurringId = recurring.id,
@@ -148,6 +148,14 @@ class AndroidNotifier @Inject constructor(@ApplicationContext private val contex
         ).build()
         notifyIfAllowed(RECURRING_AMOUNT_ID, notification, tag)
     }
+
+    override fun cancelRecurringAmountNeeded(recurringId: Long, dueDate: LocalDate) {
+        // 보낼 때와 같은 tag·id라 그 결제의 알림만 닫힌다. 없으면 아무 일도 없다
+        manager.cancel(recurringAmountTag(recurringId, dueDate), RECURRING_AMOUNT_ID)
+    }
+
+    private fun recurringAmountTag(recurringId: Long, dueDate: LocalDate): String =
+        "$RECURRING_AMOUNT_TAG:$recurringId:${dueDate.toEpochDay()}"
 
     /** 반복 거래 알림 공통. 이름·금액이 보이므로 잠금화면에서는 내용 없는 문구만 보인다(보안 잠금일 때) */
     private fun recurringBuilder(

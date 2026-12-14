@@ -7,6 +7,7 @@ import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.testing.FakeCategoryRepository
+import com.namhs.cashnote.testing.FakeNotifier
 import com.namhs.cashnote.testing.FakeRecurringTransactionRepository
 import java.time.Clock
 import java.time.Instant
@@ -146,6 +147,11 @@ class RecurringTransactionUseCasesTest {
         )
         assertTrue(repository.recordedTransactions.isEmpty())
         assertEquals(LocalDate.of(2026, 12, 5), repository.get(1)?.lastRecordedDate)
+        // 알림을 지워도 남도록 입력 대기로 저장된다 (#187)
+        assertEquals(
+            setOf(RecurringAmountRequest(recurringId = 1, dueDate = LocalDate.of(2026, 12, 5))),
+            repository.pendingPayments.value
+        )
     }
 
     @Test
@@ -158,6 +164,7 @@ class RecurringTransactionUseCasesTest {
         assertEquals(3, first.needsAmount.size)
         assertTrue(second.needsAmount.isEmpty())
         assertTrue(second.recorded.isEmpty())
+        assertEquals(first.needsAmount.toSet(), repository.pendingPayments.value)
     }
 
     @Test
@@ -166,11 +173,24 @@ class RecurringTransactionUseCasesTest {
         stored(
             recurring(id = 1, lastRecordedDate = LocalDate.of(2026, 9, 5)).copy(amountVaries = true)
         )
+        val missed =
+            listOf(LocalDate.of(2026, 10, 5), LocalDate.of(2026, 11, 5), LocalDate.of(2026, 12, 5))
 
+        assertEquals(missed, recordDue().needsAmount.map { it.dueDate })
         assertEquals(
-            listOf(LocalDate.of(2026, 10, 5), LocalDate.of(2026, 11, 5), LocalDate.of(2026, 12, 5)),
-            recordDue().needsAmount.map { it.dueDate }
+            missed.map { RecurringAmountRequest(1, it) }.toSet(),
+            repository.pendingPayments.value
         )
+    }
+
+    @Test
+    fun recordDue_fixedAmount_leavesNoPending() = runTest {
+        stored(recurring(id = 1))
+
+        recordDue()
+
+        assertEquals(3, repository.recordedTransactions.size)
+        assertTrue(repository.pendingPayments.value.isEmpty())
     }
 
     @Test
@@ -204,6 +224,8 @@ class RecurringTransactionUseCasesTest {
         // 같은 옛 값으로 다시 처리하려 하면 거절된다
         assertFalse(repository.markProcessed(stale, listOf(LocalDate.of(2026, 12, 5))))
         assertTrue(recordDue().needsAmount.isEmpty())
+        // 먼저 처리한 실행이 남긴 대기 하나뿐이다
+        assertEquals(1, repository.pendingPayments.value.size)
     }
 
     // 추가: 등록하기 전 결제일은 소급하지 않는다
@@ -346,5 +368,136 @@ class RecurringTransactionUseCasesTest {
 
         assertNull(repository.get(1))
         assertEquals(recorded, repository.recordedTransactions)
+    }
+
+    // 입력 대기 해소·건너뛰기 (#187)
+
+    private val notifier = FakeNotifier()
+    private val recordPayment = RecordRecurringPaymentUseCase(repository, notifier)
+    private val skipPayment = SkipRecurringPaymentUseCase(repository, notifier)
+
+    private val nov5 = LocalDate.of(2026, 11, 5)
+    private val dec5 = LocalDate.of(2026, 12, 5)
+
+    /** 10월 5일까지 처리한 금액 변동 반복 거래를 처리해 11·12월 5일 결제를 대기에 남긴다 */
+    private suspend fun storedWithPending() {
+        stored(
+            recurring(
+                id = 1,
+                lastRecordedDate = LocalDate.of(2026, 10, 5)
+            ).copy(amountVaries = true)
+        )
+        recordDue()
+    }
+
+    private fun payment(date: LocalDate) = Transaction(
+        amount = 48_300,
+        type = TransactionType.EXPENSE,
+        categoryId = 4,
+        memo = "통신비",
+        date = date,
+        createdAt = now,
+        paymentMethod = PaymentMethod.BANK_TRANSFER
+    )
+
+    @Test
+    fun recordPayment_savesAndRemovesOnlyThatPending() = runTest {
+        storedWithPending()
+
+        val id = recordPayment(payment(nov5), recurringId = 1, dueDate = nov5)
+
+        assertEquals(payment(nov5).copy(id = id), repository.recordedTransactions.single())
+        assertEquals(setOf(RecurringAmountRequest(1, dec5)), repository.pendingPayments.value)
+        assertEquals(listOf(1L to nov5), notifier.recurringAmountCanceled)
+    }
+
+    @Test
+    fun recordPayment_withoutPending_stillSaves() = runTest {
+        storedWithPending()
+        skipPayment(recurringId = 1, dueDate = nov5)
+
+        // 다른 곳에서 이미 처리한 결제여도 입력한 금액은 저장한다
+        recordPayment(payment(nov5), recurringId = 1, dueDate = nov5)
+
+        assertEquals(1, repository.recordedTransactions.size)
+        assertEquals(setOf(RecurringAmountRequest(1, dec5)), repository.pendingPayments.value)
+    }
+
+    @Test
+    fun skipPayment_removesPendingWithoutTransaction() = runTest {
+        storedWithPending()
+
+        skipPayment(recurringId = 1, dueDate = dec5)
+
+        assertTrue(repository.recordedTransactions.isEmpty())
+        assertEquals(setOf(RecurringAmountRequest(1, nov5)), repository.pendingPayments.value)
+        assertEquals(listOf(1L to dec5), notifier.recurringAmountCanceled)
+    }
+
+    private val getPending = GetPendingRecurringPaymentsUseCase(repository, categoryRepository)
+    private val observePendingCount = ObservePendingRecurringPaymentCountUseCase(repository)
+
+    @Test
+    fun getPending_ordersByDueDateWithRecurringAndCategory() = runTest {
+        storedWithPending()
+        // 다른 반복 거래의 11월 1일 결제가 가장 오래됐다
+        stored(
+            repository.get(1)!!,
+            recurring(id = 2, dayOfMonth = 1).copy(name = "전기세", amount = 0, amountVaries = true)
+        )
+        repository.pendingPayments.value += RecurringAmountRequest(2, LocalDate.of(2026, 11, 1))
+
+        val items = getPending().first()
+
+        assertEquals(
+            listOf(2L to LocalDate.of(2026, 11, 1), 1L to nov5, 1L to dec5),
+            items.map { it.payment.recurring.id to it.payment.dueDate }
+        )
+        // 이름·예상 금액은 반복 거래에서, 카테고리는 함께 붙여 준다
+        assertEquals(listOf("전기세", "통신비", "통신비"), items.map { it.payment.recurring.name })
+        assertEquals(listOf(0L, 55_000L, 55_000L), items.map { it.payment.recurring.amount })
+        assertEquals(listOf(telecom, telecom, telecom), items.map { it.category })
+    }
+
+    @Test
+    fun getPending_skipsPaymentWhoseCategoryIsNotLoadedYet() = runTest {
+        storedWithPending()
+        stored(repository.get(1)!!.copy(categoryId = 99))
+
+        assertTrue(getPending().first().isEmpty())
+    }
+
+    @Test
+    fun observePendingCount_followsRecordAndSkip() = runTest {
+        storedWithPending()
+        assertEquals(2, observePendingCount().first())
+
+        recordPayment(payment(nov5), recurringId = 1, dueDate = nov5)
+        assertEquals(1, observePendingCount().first())
+
+        skipPayment(recurringId = 1, dueDate = dec5)
+        assertEquals(0, observePendingCount().first())
+    }
+
+    @Test
+    fun delete_removesPending() = runTest {
+        storedWithPending()
+
+        delete(repository.get(1)!!)
+
+        assertTrue(repository.pendingPayments.value.isEmpty())
+    }
+
+    @Test
+    fun disableOrFixedAmount_keepsPending() = runTest {
+        storedWithPending()
+        val pending = repository.pendingPayments.value
+
+        setEnabled(1, false)
+        update(repository.get(1)!!.copy(amountVaries = false))
+
+        // 이미 지나간 결제라 입력하거나 건너뛰는 건 사용자 몫이다
+        assertEquals(2, pending.size)
+        assertEquals(pending, repository.pendingPayments.value)
     }
 }

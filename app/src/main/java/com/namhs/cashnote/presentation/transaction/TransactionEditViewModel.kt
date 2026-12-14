@@ -14,6 +14,7 @@ import com.namhs.cashnote.domain.usecase.GetExchangeRatesUseCase
 import com.namhs.cashnote.domain.usecase.GetRecurringTransactionUseCase
 import com.namhs.cashnote.domain.usecase.GetTransactionUseCase
 import com.namhs.cashnote.domain.usecase.ObserveNetworkStatusUseCase
+import com.namhs.cashnote.domain.usecase.RecordRecurringPaymentUseCase
 import com.namhs.cashnote.domain.usecase.RefreshExchangeRatesUseCase
 import com.namhs.cashnote.domain.usecase.UpdateTransactionUseCase
 import com.namhs.cashnote.presentation.base.MviViewModel
@@ -42,7 +43,8 @@ class TransactionEditViewModel @Inject constructor(
     private val observeNetworkStatus: ObserveNetworkStatusUseCase,
     private val getDefaultCurrency: GetDefaultCurrencyUseCase,
     private val checkBudgetAlert: CheckBudgetAlertUseCase,
-    private val getRecurringTransaction: GetRecurringTransactionUseCase
+    private val getRecurringTransaction: GetRecurringTransactionUseCase,
+    private val recordRecurringPayment: RecordRecurringPaymentUseCase
 ) : MviViewModel<TransactionEditUiState, TransactionEditIntent, TransactionEditSideEffect>(
     TransactionEditUiState(date = LocalDate.now())
 ) {
@@ -280,18 +282,26 @@ class TransactionEditViewModel @Inject constructor(
             try {
                 val base = original
                 if (base == null) {
-                    addTransaction(
-                        Transaction(
-                            amount = validAmount,
-                            type = state.type,
-                            categoryId = categoryId,
-                            memo = state.memo,
-                            date = state.date,
-                            createdAt = Instant.now(),
-                            foreign = foreign,
-                            paymentMethod = state.paymentMethod
-                        )
+                    val transaction = Transaction(
+                        amount = validAmount,
+                        type = state.type,
+                        categoryId = categoryId,
+                        memo = state.memo,
+                        date = state.date,
+                        createdAt = Instant.now(),
+                        foreign = foreign,
+                        paymentMethod = state.paymentMethod
                     )
+                    if (recurringId != 0L) {
+                        // 반복 거래 결제로 열었으면 저장하면서 입력 대기에서 뺀다(#187). 날짜를 바꿔도 연 결제일로 찾는다
+                        recordRecurringPayment(
+                            transaction,
+                            recurringId,
+                            LocalDate.ofEpochDay(recurringDueDate)
+                        )
+                    } else {
+                        addTransaction(transaction)
+                    }
                 } else {
                     updateTransaction(
                         base.copy(

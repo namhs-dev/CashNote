@@ -1,5 +1,7 @@
 package com.namhs.cashnote.testing
 
+import com.namhs.cashnote.domain.model.PendingRecurringPayment
+import com.namhs.cashnote.domain.model.RecurringAmountRequest
 import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.repository.RecurringTransactionRepository
@@ -8,6 +10,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
@@ -20,8 +23,11 @@ class FakeRecurringTransactionRepository(initial: List<RecurringTransaction> = e
     RecurringTransactionRepository {
     val items = MutableStateFlow(initial)
 
-    /** [record]로 기록한 거래 */
+    /** [record]·[recordPendingPayment]로 기록한 거래 */
     val recordedTransactions = mutableListOf<Transaction>()
+
+    /** 입력 대기 결제. 실제 DB처럼 같은 (반복 거래, 결제일)은 하나뿐이고, 반복 거래를 지우면 함께 지워진다 */
+    val pendingPayments = MutableStateFlow<Set<RecurringAmountRequest>>(emptySet())
 
     private var nextId = (initial.maxOfOrNull { it.id } ?: 0) + 1
     private var nextTransactionId = 1L
@@ -65,6 +71,7 @@ class FakeRecurringTransactionRepository(initial: List<RecurringTransaction> = e
     override suspend fun delete(recurring: RecurringTransaction) {
         failure?.let { throw it }
         items.update { list -> list.filterNot { it.id == recurring.id } }
+        pendingPayments.update { set -> set.filterNot { it.recurringId == recurring.id }.toSet() }
     }
 
     override suspend fun setEnabled(id: Long, enabled: Boolean) {
@@ -107,7 +114,42 @@ class FakeRecurringTransactionRepository(initial: List<RecurringTransaction> = e
         val newLast = dueDates.maxOrNull() ?: return false
         if (!current.enabled || current.lastRecordedDate != recurring.lastRecordedDate) return false
         modify(recurring.id) { it.copy(lastRecordedDate = newLast) }
+        pendingPayments.update { set ->
+            set + dueDates.map { RecurringAmountRequest(recurring.id, it) }
+        }
         return true
+    }
+
+    override suspend fun recordPendingPayment(
+        transaction: Transaction,
+        recurringId: Long,
+        dueDate: LocalDate
+    ): Long {
+        failure?.let { throw it }
+        val saved = transaction.copy(id = nextTransactionId++)
+        recordedTransactions += saved
+        pendingPayments.update { it - RecurringAmountRequest(recurringId, dueDate) }
+        return saved.id
+    }
+
+    override fun observePendingPayments(): Flow<List<PendingRecurringPayment>> =
+        combine(pendingPayments, items) { pending, recurringList ->
+            val recurringById = recurringList.associateBy { it.id }
+            val ordered = pending.sortedWith(
+                compareBy<RecurringAmountRequest> { it.dueDate }.thenBy { it.recurringId }
+            )
+            ordered.mapNotNull { request ->
+                recurringById[request.recurringId]?.let {
+                    PendingRecurringPayment(it, request.dueDate)
+                }
+            }
+        }
+
+    override fun observePendingPaymentCount(): Flow<Int> = pendingPayments.map { it.size }
+
+    override suspend fun skipPendingPayment(recurringId: Long, dueDate: LocalDate) {
+        failure?.let { throw it }
+        pendingPayments.update { it - RecurringAmountRequest(recurringId, dueDate) }
     }
 
     private fun modify(id: Long, transform: (RecurringTransaction) -> RecurringTransaction) {

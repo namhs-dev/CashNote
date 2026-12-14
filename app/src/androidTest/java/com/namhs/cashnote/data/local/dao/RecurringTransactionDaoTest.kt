@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.namhs.cashnote.data.local.database.CashNoteDatabase
 import com.namhs.cashnote.data.local.database.DefaultCategories
 import com.namhs.cashnote.data.local.database.DefaultCategoryCallback
+import com.namhs.cashnote.data.local.entity.RecurringPendingPaymentEntity
 import com.namhs.cashnote.data.local.entity.RecurringTransactionEntity
 import com.namhs.cashnote.data.local.entity.TransactionEntity
 import com.namhs.cashnote.data.repository.RecurringTransactionRepositoryImpl
@@ -71,6 +72,17 @@ class RecurringTransactionDaoTest {
         createdAt = Instant.parse("2026-12-11T03:00:00Z"),
         paymentMethod = PaymentMethod.CARD
     )
+
+    /** 입력 대기 행을 (반복 거래 id, 결제일)로 결제일 순서대로 읽는다 */
+    private fun pendingRows(): List<Pair<Long, LocalDate>> = database.openHelper.readableDatabase
+        .query("SELECT recurring_id, due_date FROM recurring_pending_payments ORDER BY due_date")
+        .use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(cursor.getLong(0) to LocalDate.ofEpochDay(cursor.getLong(1)))
+                }
+            }
+        }
 
     private val nov25 = LocalDate.of(2026, 11, 25)
     private val dec25 = LocalDate.of(2026, 12, 25)
@@ -182,6 +194,19 @@ class RecurringTransactionDaoTest {
 
         assertEquals(dec25, dao.getById(id)?.lastRecordedDate)
         assertEquals(0, database.transactionDao().countByCategory(1))
+        // 두 번째 처리는 거절됐으므로 대기도 하나뿐이다 (#187)
+        assertEquals(listOf(id to dec25), pendingRows())
+    }
+
+    @Test
+    fun markProcessed_missedMonths_leavesPendingPerDueDate() = runBlocking {
+        val repository = RecurringTransactionRepositoryImpl(dao)
+        val id = dao.insert(recurring().copy(amountVaries = true))
+
+        assertTrue(repository.markProcessed(repository.get(id)!!, listOf(dec25, nov25)))
+
+        assertEquals(dec25, dao.getById(id)?.lastRecordedDate)
+        assertEquals(listOf(id to nov25, id to dec25), pendingRows())
     }
 
     @Test
@@ -191,6 +216,17 @@ class RecurringTransactionDaoTest {
 
         assertFalse(repository.markProcessed(repository.get(id)!!, listOf(dec25)))
         assertNull(dao.getById(id)?.lastRecordedDate)
+        assertTrue(pendingRows().isEmpty())
+    }
+
+    @Test
+    fun insertPending_sameDueDate_isIgnored() = runBlocking {
+        val id = dao.insert(recurring().copy(amountVaries = true))
+
+        dao.insertPending(listOf(RecurringPendingPaymentEntity(recurringId = id, dueDate = dec25)))
+        dao.insertPending(listOf(RecurringPendingPaymentEntity(recurringId = id, dueDate = dec25)))
+
+        assertEquals(listOf(id to dec25), pendingRows())
     }
 
     @Test
@@ -213,5 +249,105 @@ class RecurringTransactionDaoTest {
 
         assertNull(dao.getById(id))
         assertNotNull(database.transactionDao().getById(recorded))
+    }
+
+    // 입력 대기 해소 (#187)
+
+    /** 금액 변동 반복 거래를 넣고 11·12월 25일 결제를 대기로 남긴다. 반복 거래 id를 반환한다 */
+    private suspend fun insertWithPending(): Long {
+        val id = dao.insert(recurring().copy(amountVaries = true))
+        dao.insertPending(
+            listOf(
+                RecurringPendingPaymentEntity(recurringId = id, dueDate = nov25),
+                RecurringPendingPaymentEntity(recurringId = id, dueDate = dec25)
+            )
+        )
+        return id
+    }
+
+    @Test
+    fun recordPending_insertsTransactionAndRemovesThatPending() = runBlocking {
+        val id = insertWithPending()
+
+        val transactionId = dao.recordPending(transaction(nov25), id, nov25)
+
+        assertEquals(nov25, database.transactionDao().getById(transactionId)?.date)
+        assertEquals(listOf(id to dec25), pendingRows())
+    }
+
+    @Test
+    fun recordPending_withoutPending_stillInsertsTransaction() = runBlocking {
+        val id = insertWithPending()
+        assertEquals(1, dao.deletePending(id, nov25))
+
+        val transactionId = dao.recordPending(transaction(nov25), id, nov25)
+
+        assertNotNull(database.transactionDao().getById(transactionId))
+        assertEquals(listOf(id to dec25), pendingRows())
+    }
+
+    @Test
+    fun deleteRecurring_cascadesPending() = runBlocking {
+        val id = insertWithPending()
+
+        dao.delete(dao.getById(id)!!)
+
+        assertTrue(pendingRows().isEmpty())
+    }
+
+    @Test
+    fun disableOrFixedAmount_keepsPending() = runBlocking {
+        val id = insertWithPending()
+        val repository = RecurringTransactionRepositoryImpl(dao)
+
+        repository.setEnabled(id, false)
+        repository.update(repository.get(id)!!.copy(amountVaries = false))
+
+        assertEquals(listOf(id to nov25, id to dec25), pendingRows())
+    }
+
+    @Test
+    fun observePending_ordersByDueDateWithRecurring() = runBlocking {
+        val gas = insertWithPending()
+        val power = dao.insert(recurring(dayOfMonth = 1).copy(name = "전기세", amountVaries = true))
+        val nov1 = LocalDate.of(2026, 11, 1)
+        dao.insertPending(
+            listOf(
+                RecurringPendingPaymentEntity(recurringId = power, dueDate = dec25),
+                RecurringPendingPaymentEntity(recurringId = power, dueDate = nov1)
+            )
+        )
+
+        val pending = RecurringTransactionRepositoryImpl(dao).observePendingPayments().first()
+
+        // 결제일이 오래된 순, 같은 날이면 먼저 등록한 반복 거래 순
+        assertEquals(
+            listOf(power to nov1, gas to nov25, gas to dec25, power to dec25),
+            pending.map { it.recurring.id to it.dueDate }
+        )
+        assertEquals("전기세", pending.first().recurring.name)
+        assertEquals(4, dao.observePendingCount().first())
+    }
+
+    @Test
+    fun observePendingCount_followsRecordAndDelete() = runBlocking {
+        val id = insertWithPending()
+        assertEquals(2, dao.observePendingCount().first())
+
+        dao.recordPending(transaction(nov25), id, nov25)
+        assertEquals(1, dao.observePendingCount().first())
+
+        dao.delete(dao.getById(id)!!)
+        assertEquals(0, dao.observePendingCount().first())
+    }
+
+    @Test
+    fun insertPending_unknownRecurring_isRejected() = runBlocking {
+        // IGNORE는 유니크 충돌에만 적용되고, 없는 반복 거래를 가리키는 외래 키 위반은 그대로 실패한다
+        val orphan = RecurringPendingPaymentEntity(recurringId = 99, dueDate = dec25)
+        val result = runCatching { dao.insertPending(listOf(orphan)) }
+
+        assertTrue(result.exceptionOrNull() is SQLiteConstraintException)
+        assertTrue(pendingRows().isEmpty())
     }
 }

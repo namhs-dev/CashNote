@@ -4,11 +4,13 @@ import com.namhs.cashnote.data.backup.BackupSettings
 import com.namhs.cashnote.data.backup.BudgetBackupDto
 import com.namhs.cashnote.data.backup.CategoryBackupDto
 import com.namhs.cashnote.data.backup.ForeignAmountBackupDto
+import com.namhs.cashnote.data.backup.RecurringPendingPaymentBackupDto
 import com.namhs.cashnote.data.backup.RecurringTransactionBackupDto
 import com.namhs.cashnote.data.backup.SettingsBackupDto
 import com.namhs.cashnote.data.backup.TransactionBackupDto
 import com.namhs.cashnote.data.local.entity.BudgetEntity
 import com.namhs.cashnote.data.local.entity.CategoryEntity
+import com.namhs.cashnote.data.local.entity.RecurringPendingPaymentEntity
 import com.namhs.cashnote.data.local.entity.RecurringTransactionEntity
 import com.namhs.cashnote.data.local.entity.TransactionEntity
 import com.namhs.cashnote.domain.model.NotificationSettings
@@ -113,6 +115,13 @@ fun RecurringTransactionBackupDto.toEntity(): RecurringTransactionEntity =
         lastRecordedDate = lastRecordedDate?.let(LocalDate::parse),
         amountVaries = amountVaries
     )
+
+fun RecurringPendingPaymentEntity.toBackupDto(): RecurringPendingPaymentBackupDto =
+    RecurringPendingPaymentBackupDto(recurringId = recurringId, dueDate = dueDate.toString())
+
+/** 행 id는 파일에 없으므로 0으로 두어 복원 때 새로 만든다 */
+fun RecurringPendingPaymentBackupDto.toEntity(): RecurringPendingPaymentEntity =
+    RecurringPendingPaymentEntity(recurringId = recurringId, dueDate = LocalDate.parse(dueDate))
 
 fun BudgetEntity.toBackupDto(): BudgetBackupDto =
     BudgetBackupDto(startMonth = startMonth.toString(), amount = amount)
