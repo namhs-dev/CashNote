@@ -1,9 +1,11 @@
 package com.namhs.cashnote.domain.usecase
 
+import com.namhs.cashnote.domain.model.AppLockSettings
 import com.namhs.cashnote.domain.model.BudgetLevel
 import com.namhs.cashnote.domain.model.NotificationSettings
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
+import com.namhs.cashnote.testing.FakeAppLockRepository
 import com.namhs.cashnote.testing.FakeBudgetRepository
 import com.namhs.cashnote.testing.FakeNotifier
 import com.namhs.cashnote.testing.FakeSettingsRepository
@@ -27,11 +29,13 @@ class CheckBudgetAlertUseCaseTest {
     private val budgetRepository = FakeBudgetRepository(mapOf(november to 100_000L))
     private val transactionRepository = FakeTransactionRepository()
     private val notifier = FakeNotifier()
+    private val appLockRepository = FakeAppLockRepository()
 
     private val checkBudgetAlert = CheckBudgetAlertUseCase(
         settingsRepository,
         GetBudgetStatusUseCase(budgetRepository, transactionRepository),
-        notifier
+        notifier,
+        ShouldHideNotificationAmountUseCase(appLockRepository)
     )
 
     private var nextId = 1L
@@ -135,5 +139,33 @@ class CheckBudgetAlertUseCaseTest {
 
         assertFalse(checkBudgetAlert(YearMonth.of(2026, 10)))
         assertTrue(notifier.budgetAlerts.isEmpty())
+    }
+
+    // 앱 잠금 중 금액 숨기기 (#206)
+
+    @Test
+    fun appLockOff_showsAmount() = runTest {
+        spend(80_000)
+
+        assertTrue(checkBudgetAlert(november))
+        assertEquals(listOf(false), notifier.budgetAlertHideAmount)
+    }
+
+    @Test
+    fun appLockOn_hidesAmount() = runTest {
+        appLockRepository.settings.value = AppLockSettings(enabled = true)
+        spend(80_000)
+
+        assertTrue(checkBudgetAlert(november))
+        assertEquals(listOf(true), notifier.budgetAlertHideAmount)
+    }
+
+    @Test
+    fun appLockReadFails_hidesAmountAndStillSends() = runTest {
+        appLockRepository.readError = IllegalStateException("읽기 실패")
+        spend(80_000)
+
+        assertTrue(checkBudgetAlert(november))
+        assertEquals(listOf(true), notifier.budgetAlertHideAmount)
     }
 }

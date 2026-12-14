@@ -56,18 +56,28 @@ class AndroidNotifier @Inject constructor(@ApplicationContext private val contex
         notifyIfAllowed(REMINDER_ID, notification)
     }
 
-    override fun showBudgetAlert(level: BudgetLevel, budget: Long, spent: Long) {
+    override fun showBudgetAlert(
+        level: BudgetLevel,
+        budget: Long,
+        spent: Long,
+        hideAmount: Boolean
+    ) {
         val titleRes = when (level) {
             BudgetLevel.NORMAL -> return
             BudgetLevel.WARNING -> R.string.notification_budget_warning_title
             BudgetLevel.EXCEEDED -> R.string.notification_budget_exceeded_title
         }
-        val format = NumberFormat.getNumberInstance(Locale.KOREA)
-        val text = context.getString(
-            R.string.notification_budget_text,
-            format.format(spent),
-            format.format(budget)
-        )
+        // 앱 잠금 중이면 휴대폰을 푼 뒤의 알림창에서도 금액을 보이지 않는다 (#206)
+        val text = if (hideAmount) {
+            context.getString(R.string.notification_budget_text_hidden)
+        } else {
+            val format = NumberFormat.getNumberInstance(Locale.KOREA)
+            context.getString(
+                R.string.notification_budget_text,
+                format.format(spent),
+                format.format(budget)
+            )
+        }
         // 잠금화면에서는 금액과 예산 단계가 없는 문구만 보인다(보안 잠금일 때)
         val publicVersion = NotificationCompat.Builder(context, NotificationChannels.BUDGET)
             .setSmallIcon(R.drawable.ic_notification)
@@ -93,18 +103,28 @@ class AndroidNotifier @Inject constructor(@ApplicationContext private val contex
         notifyIfAllowed(BUDGET_ID, notification)
     }
 
-    override fun showRecurringRecorded(recorded: List<Transaction>) {
+    override fun showRecurringRecorded(recorded: List<Transaction>, hideAmount: Boolean) {
         val first = recorded.firstOrNull() ?: return
         val (title, text, contentIntent) = if (recorded.size == 1) {
+            val date = first.date.format(dateFormatter())
             // 한 건이면 그 거래 수정 화면을 열어 금액을 바로 고칠 수 있게 한다
             Triple(
                 context.getString(R.string.notification_recurring_recorded_title),
-                context.getString(
-                    R.string.notification_recurring_recorded_text,
-                    first.memo,
-                    signedAmount(first),
-                    first.date.format(dateFormatter())
-                ),
+                // 앱 잠금 중이면 금액은 빼고 이름·날짜만 보인다 (#206)
+                if (hideAmount) {
+                    context.getString(
+                        R.string.notification_recurring_recorded_text_hidden,
+                        first.memo,
+                        date
+                    )
+                } else {
+                    context.getString(
+                        R.string.notification_recurring_recorded_text,
+                        first.memo,
+                        signedAmount(first),
+                        date
+                    )
+                },
                 launchIntent(
                     AppLaunchRequest(AppLaunchTarget.EDIT_TRANSACTION, transactionId = first.id),
                     REQUEST_RECURRING_RECORDED

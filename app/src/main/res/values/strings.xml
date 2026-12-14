@@ -50,6 +50,8 @@
     <string name="notification_budget_exceeded_title">이번 달 예산을 넘었습니다</string>
     <!-- %1$s: 이번 달 지출, %2$s: 월 예산 -->
     <string name="notification_budget_text">지출 %1$s원 / 예산 %2$s원</string>
+    <!-- 앱 잠금 중 예산 알림 본문. 금액을 뺀다 (#206) -->
+    <string name="notification_budget_text_hidden">눌러서 이번 달 지출을 확인하세요</string>
     <!-- 예산 알림의 잠금화면용 공개 버전. 금액과 예산 단계를 숨긴다 -->
     <string name="notification_budget_public_title">예산 알림</string>
     <string name="notification_budget_public_text">잠금을 해제하면 내용을 볼 수 있습니다</string>
@@ -62,6 +64,8 @@
     <string name="notification_recurring_recorded_title">반복 거래를 기록했습니다</string>
     <!-- %1$s: 반복 거래 이름, %2$s: 부호와 원이 붙은 금액(-500,000원), %3$s: 날짜(12월 25일) -->
     <string name="notification_recurring_recorded_text">%1$s %2$s · %3$s</string>
+    <!-- 앱 잠금 중 반복 거래 기록 알림 본문. 금액을 뺀다 (#206). %1$s: 반복 거래 이름, %2$s: 날짜(12월 25일) -->
+    <string name="notification_recurring_recorded_text_hidden">%1$s · %2$s</string>
     <!-- %1$d: 기록한 건수 -->
     <string name="notification_recurring_recorded_many_title">반복 거래 %1$d건을 기록했습니다</string>
     <!-- %1$s: 첫 반복 거래 이름, %2$d: 나머지 건수 -->
