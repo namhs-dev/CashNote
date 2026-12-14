@@ -45,4 +45,9 @@ interface SettingsRepository {
 
     /** [month]에 [level] 단계 알림을 보냈다고 기록한다. 다른 달의 기록은 덮어쓴다 */
     suspend fun setBudgetAlertedLevel(month: YearMonth, level: BudgetLevel)
+
+    /** 홈의 입력 대기 카드를 닫을 때 있던 가장 큰 대기 id. 닫은 적이 없으면 null (#187) */
+    fun observePendingCardDismissedId(): Flow<Long?>
+
+    suspend fun setPendingCardDismissedId(pendingId: Long)
 }

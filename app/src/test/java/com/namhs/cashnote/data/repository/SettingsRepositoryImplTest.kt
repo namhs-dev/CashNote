@@ -176,4 +176,20 @@ class SettingsRepositoryImplTest {
         assertNull(repository.getBudgetAlertedLevel(YearMonth.of(2026, 11)))
         assertEquals(BudgetLevel.WARNING, repository.getBudgetAlertedLevel(YearMonth.of(2026, 12)))
     }
+
+    // 입력 대기 카드 닫기 (#187)
+
+    @Test
+    fun pendingCardDismissedId_initiallyNull() = runTest {
+        assertNull(repository().observePendingCardDismissedId().first())
+    }
+
+    @Test
+    fun setPendingCardDismissedId_emitsSavedId() = runTest {
+        val repository = repository()
+
+        repository.setPendingCardDismissedId(12)
+
+        assertEquals(12L, repository.observePendingCardDismissedId().first())
+    }
 }

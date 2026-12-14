@@ -72,4 +72,13 @@ class FakeSettingsRepository(initialDefaultCurrency: String? = null) : SettingsR
     override suspend fun setBudgetAlertedLevel(month: YearMonth, level: BudgetLevel) {
         budgetAlerted = month to level
     }
+
+    /** 홈의 입력 대기 카드를 닫을 때 저장한 가장 큰 대기 id */
+    val pendingCardDismissedId = MutableStateFlow<Long?>(null)
+
+    override fun observePendingCardDismissedId(): Flow<Long?> = pendingCardDismissedId
+
+    override suspend fun setPendingCardDismissedId(pendingId: Long) {
+        pendingCardDismissedId.value = pendingId
+    }
 }

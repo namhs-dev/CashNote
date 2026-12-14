@@ -74,6 +74,18 @@ interface RecurringTransactionRepository {
     /** 입력 대기 결제 수 (#187) */
     fun observePendingPaymentCount(): Flow<Int>
 
+    /** 가장 최근에 생긴 입력 대기의 id. 없으면 null (#187). 새 대기는 항상 이전보다 큰 id를 받는다 */
+    fun observeLatestPendingPaymentId(): Flow<Long?>
+
+    /** 반복 거래 [recurringId]의 입력 대기 결제 수 (#187) */
+    suspend fun countPendingPayments(recurringId: Long): Int
+
+    /**
+     * [skipPendingPayment]로 뺀 입력 대기를 되돌린다 (#187).
+     * 이미 있으면 그대로 두고, 그사이 반복 거래가 지워졌으면 오류 없이 아무것도 하지 않는다
+     */
+    suspend fun restorePendingPayment(recurringId: Long, dueDate: LocalDate)
+
     /** 반복 거래 [recurringId]의 [dueDate] 입력 대기 결제를 기록하지 않고 뺀다(#187). 없으면 아무것도 하지 않는다 */
     suspend fun skipPendingPayment(recurringId: Long, dueDate: LocalDate)
 }

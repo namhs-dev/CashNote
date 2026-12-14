@@ -2,6 +2,7 @@ package com.namhs.cashnote.domain.usecase
 
 import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.PaymentMethod
+import com.namhs.cashnote.domain.model.PendingPaymentCard
 import com.namhs.cashnote.domain.model.RecurringAmountRequest
 import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.Transaction
@@ -9,6 +10,7 @@ import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.testing.FakeCategoryRepository
 import com.namhs.cashnote.testing.FakeNotifier
 import com.namhs.cashnote.testing.FakeRecurringTransactionRepository
+import com.namhs.cashnote.testing.FakeSettingsRepository
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -477,6 +479,109 @@ class RecurringTransactionUseCasesTest {
 
         skipPayment(recurringId = 1, dueDate = dec5)
         assertEquals(0, observePendingCount().first())
+    }
+
+    // 건너뛰기 실행 취소·반복 거래별 개수·홈 카드 (#187)
+
+    private val restorePayment = RestoreRecurringPaymentUseCase(repository)
+    private val countPending = CountRecurringPendingPaymentsUseCase(repository)
+    private val settingsRepository = FakeSettingsRepository()
+    private val observeCard = ObservePendingPaymentCardUseCase(repository, settingsRepository)
+    private val dismissCard = DismissPendingPaymentCardUseCase(repository, settingsRepository)
+
+    @Test
+    fun restorePayment_bringsBackSkippedPending() = runTest {
+        storedWithPending()
+        skipPayment(recurringId = 1, dueDate = nov5)
+
+        restorePayment(recurringId = 1, dueDate = nov5)
+
+        assertEquals(
+            setOf(RecurringAmountRequest(1, nov5), RecurringAmountRequest(1, dec5)),
+            repository.pendingPayments.value
+        )
+    }
+
+    @Test
+    fun restorePayment_alreadyPending_staysOne() = runTest {
+        storedWithPending()
+
+        restorePayment(recurringId = 1, dueDate = nov5)
+
+        assertEquals(2, repository.pendingPayments.value.size)
+    }
+
+    @Test
+    fun restorePayment_deletedRecurring_doesNothing() = runTest {
+        storedWithPending()
+        skipPayment(recurringId = 1, dueDate = nov5)
+        delete(repository.get(1)!!)
+
+        restorePayment(recurringId = 1, dueDate = nov5)
+
+        assertTrue(repository.pendingPayments.value.isEmpty())
+    }
+
+    @Test
+    fun countPending_countsOnlyThatRecurring() = runTest {
+        storedWithPending()
+        stored(repository.get(1)!!, recurring(id = 2))
+        repository.pendingPayments.value += RecurringAmountRequest(2, dec5)
+
+        assertEquals(2, countPending(1))
+        assertEquals(1, countPending(2))
+        assertEquals(0, countPending(3))
+    }
+
+    @Test
+    fun card_noPending_isHidden() = runTest {
+        assertEquals(PendingPaymentCard(count = 0, isVisible = false), observeCard().first())
+    }
+
+    @Test
+    fun card_dismissed_hidesUntilNewPending() = runTest {
+        storedWithPending()
+        assertEquals(PendingPaymentCard(count = 2, isVisible = true), observeCard().first())
+
+        dismissCard()
+        assertEquals(PendingPaymentCard(count = 2, isVisible = false), observeCard().first())
+
+        // 하나 건너뛰고 새 대기가 하나 생기면 개수는 같지만 새 대기라 다시 보인다
+        skipPayment(recurringId = 1, dueDate = nov5)
+        repository.items.value = listOf(
+            repository.get(1)!!.copy(lastRecordedDate = dec5),
+            recurring(id = 2, dayOfMonth = 10, lastRecordedDate = LocalDate.of(2026, 11, 10))
+                .copy(amountVaries = true)
+        )
+        recordDue()
+        assertEquals(PendingPaymentCard(count = 2, isVisible = true), observeCard().first())
+    }
+
+    @Test
+    fun card_dismissed_staysHiddenAfterResolvingOldPending() = runTest {
+        storedWithPending()
+        dismissCard()
+
+        recordPayment(payment(nov5), recurringId = 1, dueDate = nov5)
+
+        assertEquals(PendingPaymentCard(count = 1, isVisible = false), observeCard().first())
+    }
+
+    @Test
+    fun card_allResolved_isHidden() = runTest {
+        storedWithPending()
+
+        skipPayment(recurringId = 1, dueDate = nov5)
+        skipPayment(recurringId = 1, dueDate = dec5)
+
+        assertEquals(PendingPaymentCard(count = 0, isVisible = false), observeCard().first())
+    }
+
+    @Test
+    fun dismissCard_withoutPending_savesNothing() = runTest {
+        dismissCard()
+
+        assertNull(settingsRepository.pendingCardDismissedId.value)
     }
 
     @Test
