@@ -1,5 +1,6 @@
 package com.namhs.cashnote.presentation.settings
 
+import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -15,6 +16,8 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -78,6 +81,8 @@ import com.namhs.cashnote.domain.model.BackupSummary
 import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.model.NotificationSettings
 import com.namhs.cashnote.domain.model.ThemeMode
+import com.namhs.cashnote.presentation.applock.AppLockPinMode
+import com.namhs.cashnote.presentation.applock.AppLockPinResult
 import com.namhs.cashnote.presentation.component.rememberWebPageOpener
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.math.BigDecimal
@@ -95,6 +100,10 @@ fun SettingsRoute(
     onNavigateToRecurringList: () -> Unit,
     onNavigateToOssLicenses: () -> Unit,
     onNavigateToOnboarding: () -> Unit,
+    onNavigateToAppLockPin: (AppLockPinMode) -> Unit,
+    // PIN 입력 화면에서 돌아올 때 받은 결과. 스낵바로 알린 뒤 onAppLockPinResultShown으로 지운다
+    appLockPinResult: AppLockPinResult?,
+    onAppLockPinResultShown: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -135,6 +144,19 @@ fun SettingsRoute(
         viewModel.onIntent(
             SettingsIntent.NotificationPermissionChecked(canPostNotifications(context))
         )
+        // 휴대폰 화면 잠금과 지문 등록도 보안 설정에서 바꾸고 돌아올 수 있다 (#150)
+        viewModel.onIntent(
+            SettingsIntent.DeviceSecurityChecked(
+                isDeviceSecure = isDeviceSecure(context),
+                isBiometricAvailable = isBiometricAvailable(context)
+            )
+        )
+    }
+
+    LaunchedEffect(appLockPinResult) {
+        appLockPinResult ?: return@LaunchedEffect
+        viewModel.onIntent(SettingsIntent.AppLockPinFinished(appLockPinResult))
+        onAppLockPinResultShown()
     }
 
     LaunchedEffect(viewModel) {
@@ -230,6 +252,10 @@ fun SettingsRoute(
                         }
                     }
 
+                is SettingsSideEffect.NavigateToAppLockPin -> onNavigateToAppLockPin(effect.mode)
+
+                SettingsSideEffect.OpenSecuritySettings -> openSecuritySettings(context)
+
                 is SettingsSideEffect.ShowRestored -> launch {
                     snackbarHostState.showSnackbar(
                         resources.getString(R.string.backup_restored, effect.transactionCount)
@@ -249,6 +275,28 @@ fun SettingsRoute(
 /** Android 13+ 권한이 있고 사용자가 앱 알림을 꺼 두지 않았다 */
 private fun canPostNotifications(context: Context): Boolean =
     NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+/** 휴대폰에 PIN·패턴·비밀번호 화면 잠금이 있다 */
+private fun isDeviceSecure(context: Context): Boolean =
+    context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
+
+/**
+ * 지문처럼 강한 생체인식을 지원하고 등록해 두었다.
+ *
+ * 사진으로 풀릴 수 있는 약한 얼굴 인식은 가족이 열지 못하게 한다는 앱 잠금의 목적에 맞지 않아 넣지 않는다
+ */
+private fun isBiometricAvailable(context: Context): Boolean =
+    BiometricManager.from(context).canAuthenticate(BIOMETRIC_STRONG) ==
+        BiometricManager.BIOMETRIC_SUCCESS
+
+/** 휴대폰의 보안(화면 잠금) 설정. 일부 기기에서 열 수 없으면 설정 첫 화면을 연다 */
+private fun openSecuritySettings(context: Context) {
+    try {
+        context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+    } catch (e: ActivityNotFoundException) {
+        context.startActivity(Intent(Settings.ACTION_SETTINGS))
+    }
+}
 
 /** Android 13+에서 아직 알림 권한을 받지 않았다 */
 private fun needsRuntimePermission(context: Context): Boolean =
@@ -349,7 +397,7 @@ fun SettingsScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
-        // 설정 묶음(일반·알림·도움말·앱 정보)을 위에서부터 쌓는다. 묶음 사이에만 구분선을 둔다
+        // 설정 묶음(일반·알림·데이터·보안·도움말·앱 정보)을 위에서부터 쌓는다. 묶음 사이에만 구분선을 둔다
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -375,6 +423,9 @@ fun SettingsScreen(
             )
             SettingsSection(title = stringResource(R.string.settings_section_data)) {
                 DataItems(isWorking = state.isBackupWorking, onIntent = onIntent)
+            }
+            SettingsSection(title = stringResource(R.string.settings_section_security)) {
+                SecurityItems(state = state, onIntent = onIntent)
             }
             SettingsSection(title = stringResource(R.string.settings_section_help)) {
                 // 문의하기 전에 스스로 답을 찾을 수 있게 맨 위에 둔다
@@ -566,6 +617,51 @@ private fun DataItems(isWorking: Boolean, onIntent: (SettingsIntent) -> Unit) {
 }
 
 /**
+ * 보안 묶음: 앱 잠금, PIN 변경, 지문으로 잠금 해제 (#150).
+ *
+ * 휴대폰 화면 잠금이 없으면 PIN을 잊었을 때 본인을 확인할 방법이 없어 켜지 못하게 하고,
+ * 휴대폰 보안 설정으로 가는 버튼을 보여 준다. 앱이 휴대폰 잠금을 대신 정할 수는 없다
+ */
+@Composable
+private fun SecurityItems(state: SettingsUiState, onIntent: (SettingsIntent) -> Unit) {
+    SwitchItem(
+        title = stringResource(R.string.settings_app_lock),
+        description = stringResource(R.string.settings_app_lock_description),
+        checked = state.appLock.enabled,
+        enabled = !state.isAppLockBlocked,
+        onCheckedChange = { onIntent(SettingsIntent.AppLockToggled(it)) }
+    )
+    if (state.isAppLockBlocked) {
+        Text(
+            text = stringResource(R.string.settings_app_lock_needs_device_lock),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+        TextButton(
+            onClick = { onIntent(SettingsIntent.OpenSecuritySettingsClicked) },
+            modifier = Modifier.padding(horizontal = 4.dp)
+        ) {
+            Text(stringResource(R.string.settings_open_security_settings))
+        }
+    }
+    if (state.appLock.enabled) {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.app_lock_change_title)) },
+            modifier = Modifier.clickable { onIntent(SettingsIntent.ChangePinClicked) }
+        )
+    }
+    if (state.isBiometricOptionVisible) {
+        SwitchItem(
+            title = stringResource(R.string.settings_app_lock_biometric),
+            description = stringResource(R.string.settings_app_lock_biometric_description),
+            checked = state.appLock.biometricEnabled,
+            onCheckedChange = { onIntent(SettingsIntent.BiometricToggled(it)) }
+        )
+    }
+}
+
+/**
  * 백업으로 바꾸기 전에 묻는 대화상자. 카테고리 삭제 확인처럼 위험한 동작 버튼은 오류 색으로 쓴다.
  *
  * 복원 중에는 두 버튼을 막고 바깥을 눌러도 닫히지 않는다(두 번 눌러 복원이 두 번 도는 일 방지).
@@ -726,18 +822,25 @@ private fun SwitchItem(
     title: String,
     description: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true
 ) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = { Text(description) },
         // 행 전체가 클릭을 받으므로 Switch 자체의 클릭은 끈다
-        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
-        modifier = Modifier.toggleable(
-            value = checked,
-            onValueChange = onCheckedChange,
-            role = Role.Switch
-        )
+        trailingContent = {
+            Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        },
+        modifier = Modifier
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                onValueChange = onCheckedChange,
+                role = Role.Switch
+            )
+            // 누를 수 없으면 글자도 비활성 항목처럼 흐리게 보인다
+            .alpha(if (enabled) 1f else DISABLED_ALPHA)
     )
 }
 

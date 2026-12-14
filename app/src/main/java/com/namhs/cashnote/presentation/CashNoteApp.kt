@@ -25,6 +25,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.namhs.cashnote.presentation.applock.AppLockPinResult
+import com.namhs.cashnote.presentation.applock.AppLockPinRoute
 import com.namhs.cashnote.presentation.category.CategoryManageRoute
 import com.namhs.cashnote.presentation.home.HomeRoute
 import com.namhs.cashnote.presentation.licenses.OssLicensesRoute
@@ -142,8 +144,19 @@ fun CashNoteApp(
                 )
             }
             composable<CashNoteDestination.Statistics> { StatisticsRoute() }
-            composable<CashNoteDestination.Settings> {
+            composable<CashNoteDestination.Settings> { entry ->
+                // PIN 입력 화면이 돌려준 결과. 설정 화면의 자리에 남겨 두고, 스낵바로 알린 뒤 지운다
+                val appLockPinResult by entry.savedStateHandle
+                    .getStateFlow<String?>(KEY_APP_LOCK_PIN_RESULT, null)
+                    .collectAsStateWithLifecycle()
                 SettingsRoute(
+                    onNavigateToAppLockPin = { mode ->
+                        navController.navigate(CashNoteDestination.AppLockPin(mode))
+                    },
+                    appLockPinResult = appLockPinResult?.let(AppLockPinResult::valueOf),
+                    onAppLockPinResultShown = {
+                        entry.savedStateHandle[KEY_APP_LOCK_PIN_RESULT] = null
+                    },
                     onNavigateToCategoryManage = {
                         navController.navigate(CashNoteDestination.CategoryManage)
                     },
@@ -191,6 +204,16 @@ fun CashNoteApp(
                             )
                         )
                     }
+                )
+            }
+            composable<CashNoteDestination.AppLockPin> {
+                AppLockPinRoute(
+                    onFinished = { result ->
+                        navController.previousBackStackEntry?.savedStateHandle
+                            ?.set(KEY_APP_LOCK_PIN_RESULT, result.name)
+                        navController.navigateUp()
+                    },
+                    onNavigateBack = { navController.navigateUp() }
                 )
             }
             composable<CashNoteDestination.OssLicenses> {
@@ -250,3 +273,6 @@ private fun NavHostController.navigateToTab(tab: TopLevelDestination) {
         restoreState = true
     }
 }
+
+/** PIN 입력 화면이 설정 화면에 켜기·변경·끄기 결과(AppLockPinResult 이름)를 남기는 키 (#150) */
+private const val KEY_APP_LOCK_PIN_RESULT = "app_lock_pin_result"

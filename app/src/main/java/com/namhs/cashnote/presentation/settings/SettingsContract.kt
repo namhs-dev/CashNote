@@ -1,10 +1,13 @@
 package com.namhs.cashnote.presentation.settings
 
 import androidx.annotation.StringRes
+import com.namhs.cashnote.domain.model.AppLockSettings
 import com.namhs.cashnote.domain.model.BackupSummary
 import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.model.NotificationSettings
 import com.namhs.cashnote.domain.model.ThemeMode
+import com.namhs.cashnote.presentation.applock.AppLockPinMode
+import com.namhs.cashnote.presentation.applock.AppLockPinResult
 import java.time.LocalTime
 
 /** 설정 화면 상태 */
@@ -29,8 +32,25 @@ data class SettingsUiState(
     /** 백업 만들기·파일 읽기·복원 중이다. 데이터 묶음 항목과 복원 확인 버튼을 막는다 */
     val isBackupWorking: Boolean = false,
     /** 검증을 통과한 백업 파일의 요약. null이 아니면 복원 확인 대화상자를 띄운다 */
-    val restoreConfirm: BackupSummary? = null
+    val restoreConfirm: BackupSummary? = null,
+    /** 앱 잠금 켜짐과 지문 사용 여부 (#150) */
+    val appLock: AppLockSettings = AppLockSettings(),
+    /**
+     * 휴대폰에 화면 잠금(PIN·패턴·비밀번호)이 있다. 없으면 앱 잠금을 켤 수 없다.
+     * PIN을 잊었을 때 휴대폰 잠금으로 본인을 확인하기 때문이다. 화면이 보일 때마다 Route가 확인해 알려 준다
+     */
+    val isDeviceSecure: Boolean = true,
+    /** 기기가 지문 같은 강한 생체인식을 지원하고 등록돼 있다. 화면이 보일 때마다 Route가 확인해 알려 준다 */
+    val isBiometricAvailable: Boolean = false
 ) {
+    /** 휴대폰 화면 잠금이 없어 앱 잠금을 켤 수 없다. 이미 켜져 있으면 끌 수는 있으므로 막지 않는다 */
+    val isAppLockBlocked: Boolean
+        get() = !appLock.enabled && !isDeviceSecure
+
+    /** 지문 항목은 잠금이 켜져 있고 기기에서 쓸 수 있을 때만 보인다 */
+    val isBiometricOptionVisible: Boolean
+        get() = appLock.enabled && isBiometricAvailable
+
     /** 기본 통화로 고를 수 있는 외화. 저장된 환율 통화에, 목록에 없는 현재 기본 통화를 더한다 */
     val foreignCurrencyOptions: List<String>
         get() = (exchangeRates.map { it.currencyCode } + listOfNotNull(defaultCurrency)).distinct()
@@ -123,6 +143,27 @@ sealed interface SettingsIntent {
 
     /** 복원 확인 대화상자의 "취소" 또는 바깥 탭 */
     data object RestoreCancelled : SettingsIntent
+
+    /** 보안의 "앱 잠금" 스위치. 켜기·끄기 모두 PIN 입력 화면을 거친다 (#150) */
+    data class AppLockToggled(val enabled: Boolean) : SettingsIntent
+
+    /** 보안의 "PIN 변경" */
+    data object ChangePinClicked : SettingsIntent
+
+    /** 보안의 "지문으로 잠금 해제" 스위치 */
+    data class BiometricToggled(val enabled: Boolean) : SettingsIntent
+
+    /** 화면이 다시 보일 때 Route가 확인한 휴대폰 화면 잠금과 생체인식 사용 가능 여부 */
+    data class DeviceSecurityChecked(
+        val isDeviceSecure: Boolean,
+        val isBiometricAvailable: Boolean
+    ) : SettingsIntent
+
+    /** 휴대폰 화면 잠금이 없다는 안내의 "보안 설정 열기" */
+    data object OpenSecuritySettingsClicked : SettingsIntent
+
+    /** PIN 입력 화면에서 켜기·변경·끄기를 마치고 돌아왔다 */
+    data class AppLockPinFinished(val result: AppLockPinResult) : SettingsIntent
 }
 
 /** 설정 화면의 일회성 이벤트 */
@@ -165,6 +206,12 @@ sealed interface SettingsSideEffect {
 
     /** 복원을 마쳤다. 복원한 내역 수를 알린다 */
     data class ShowRestored(val transactionCount: Int) : SettingsSideEffect
+
+    /** 앱 잠금 PIN 입력 화면을 [mode] 용도로 연다 (#150) */
+    data class NavigateToAppLockPin(val mode: AppLockPinMode) : SettingsSideEffect
+
+    /** 휴대폰의 보안(화면 잠금) 설정 화면을 연다 */
+    data object OpenSecuritySettings : SettingsSideEffect
 }
 
 /** 설정에서 여는 GitHub Pages 문서. 주소는 Route가 strings.xml에서 고른다 */
