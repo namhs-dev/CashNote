@@ -342,6 +342,48 @@ class RecurringTransactionDaoTest {
     }
 
     @Test
+    fun restorePending_reinsertsOnceAndIgnoresDeletedRecurring() = runBlocking {
+        val id = insertWithPending()
+        dao.deletePending(id, nov25)
+
+        dao.restorePending(id, nov25)
+        // 이미 있으면 그대로 하나다
+        dao.restorePending(id, nov25)
+        assertEquals(listOf(id to nov25, id to dec25), pendingRows())
+
+        // 반복 거래가 지워졌으면 외래 키 오류 없이 아무것도 넣지 않는다
+        dao.delete(dao.getById(id)!!)
+        dao.restorePending(id, nov25)
+        assertTrue(pendingRows().isEmpty())
+    }
+
+    @Test
+    fun latestPendingId_growsAndIsNotReused() = runBlocking {
+        assertNull(dao.observeLatestPendingId().first())
+        val id = insertWithPending()
+        val latest = dao.observeLatestPendingId().first()!!
+
+        // 가장 최근 대기를 지우고 다시 넣어도 이전보다 큰 id를 받는다(AUTOINCREMENT)
+        dao.deletePending(id, dec25)
+        dao.restorePending(id, dec25)
+
+        assertTrue(dao.observeLatestPendingId().first()!! > latest)
+    }
+
+    @Test
+    fun countPending_countsOnlyThatRecurring() = runBlocking {
+        val gas = insertWithPending()
+        val power = dao.insert(recurring().copy(name = "전기세", amountVaries = true))
+        dao.insertPending(
+            listOf(RecurringPendingPaymentEntity(recurringId = power, dueDate = dec25))
+        )
+
+        assertEquals(2, dao.countPending(gas))
+        assertEquals(1, dao.countPending(power))
+        assertEquals(0, dao.countPending(99))
+    }
+
+    @Test
     fun insertPending_unknownRecurring_isRejected() = runBlocking {
         // IGNORE는 유니크 충돌에만 적용되고, 없는 반복 거래를 가리키는 외래 키 위반은 그대로 실패한다
         val orphan = RecurringPendingPaymentEntity(recurringId = 99, dueDate = dec25)

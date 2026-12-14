@@ -3,6 +3,7 @@ package com.namhs.cashnote.presentation.home
 import androidx.annotation.StringRes
 import com.namhs.cashnote.domain.model.BudgetStatus
 import com.namhs.cashnote.domain.model.MonthlySummary
+import com.namhs.cashnote.domain.model.PendingPaymentCard
 import com.namhs.cashnote.domain.model.TransactionWithCategory
 import java.time.LocalDate
 import java.time.YearMonth
@@ -21,7 +22,9 @@ data class HomeUiState(
     /** 예산 입력 다이얼로그 표시 여부 */
     val isBudgetDialogVisible: Boolean = false,
     /** CSV를 만드는 중. 이때는 내보내기 버튼을 막는다 */
-    val isExporting: Boolean = false
+    val isExporting: Boolean = false,
+    /** 위쪽의 "금액 입력이 필요한 결제 N건" 카드 (#187). 표시 중인 월과 상관없다 */
+    val pendingCard: PendingPaymentCard = PendingPaymentCard()
 ) {
     /** 불러오기가 끝났는데 거래가 하나도 없다 */
     val isEmpty: Boolean
@@ -60,12 +63,21 @@ sealed interface HomeIntent {
 
     /** 상단 바의 내보내기 버튼. 표시 중인 월을 CSV로 공유한다 */
     data object ExportClicked : HomeIntent
+
+    /** 입력 대기 카드를 눌러 대기 목록으로 간다 (#187) */
+    data object PendingCardClicked : HomeIntent
+
+    /** 입력 대기 카드의 닫기. 새 대기가 생길 때까지 숨긴다 (#187) */
+    data object PendingCardDismissed : HomeIntent
 }
 
 /** 홈 화면의 일회성 이벤트 */
 sealed interface HomeSideEffect {
     /** 입력·수정 화면으로 이동한다. 0이면 새 거래 */
     data class NavigateToEdit(val transactionId: Long) : HomeSideEffect
+
+    /** 금액 입력 대기 목록으로 이동한다 (#187) */
+    data object NavigateToPendingList : HomeSideEffect
 
     /** 삭제 완료. 실행 취소 스낵바를 띄운다 */
     data object ShowDeleteUndo : HomeSideEffect

@@ -207,6 +207,32 @@
     <!-- %1$s: 반복 거래 이름 -->
     <string name="recurring_delete_confirm_title">\'%1$s\' 반복 거래를 삭제할까요?</string>
     <string name="recurring_delete_confirm_message">이미 기록된 내역은 그대로 남습니다</string>
+    <!-- 삭제할 반복 거래에 입력 대기가 있을 때 확인 문구 아래에 덧붙인다 (#187). %1$d: 대기 개수 -->
+    <string name="recurring_delete_confirm_pending">입력 대기 중인 결제 %1$d건도 함께 삭제됩니다</string>
+    <!-- 반복 거래 목록 맨 위 줄. 누르면 입력 대기 목록으로 간다 (#187). %1$d: 대기 개수 -->
+    <string name="recurring_pending_entry">입력 대기 중인 결제 %1$d건</string>
+    <!-- 금액 입력 대기 (#187) -->
+    <string name="pending_title">금액 입력 대기</string>
+    <string name="pending_due_date_pattern">M월 d일</string>
+    <!-- %1$s: 결제일("12월 20일") -->
+    <string name="pending_row_detail">%1$s 결제</string>
+    <!-- %1$s: 결제일("12월 20일"), %2$s: 예상 금액(쉼표 포함 숫자) -->
+    <string name="pending_row_detail_expected">%1$s 결제 · 예상 %2$s원</string>
+    <!-- 줄을 눌렀을 때 하는 일(스크린리더) -->
+    <string name="pending_record">금액 입력</string>
+    <string name="pending_skip">건너뛰기</string>
+    <!-- 건너뛰기 버튼의 스크린리더 이름. %1$s: 반복 거래 이름, %2$s: 결제일 -->
+    <string name="pending_skip_description">%1$s %2$s 결제 건너뛰기</string>
+    <!-- %1$s: 반복 거래 이름 -->
+    <string name="pending_skipped_message">%1$s 결제를 건너뛰었습니다</string>
+    <string name="pending_skip_failed">건너뛰지 못했습니다. 다시 시도해 주세요</string>
+    <string name="pending_undo_failed">되돌리지 못했습니다. 다시 시도해 주세요</string>
+    <string name="pending_empty_title">금액을 입력할 결제가 없습니다</string>
+    <string name="pending_empty_description">금액이 매번 다른 반복 거래의 결제일이 지나면 여기에 모입니다</string>
+    <!-- 홈 위 카드. %1$d: 대기 개수 -->
+    <string name="pending_card_title">금액 입력이 필요한 결제 %1$d건</string>
+    <string name="pending_card_description">눌러서 금액을 입력하거나 건너뛰세요</string>
+    <string name="pending_card_dismiss">카드 닫기</string>
     <string name="statistics_chart_description">카테고리별 지출 차트</string>
     <string name="statistics_total_expense">총 지출</string>
     <string name="statistics_empty">이 기간의 지출이 없습니다</string>

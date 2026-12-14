@@ -98,6 +98,15 @@ class RecurringTransactionRepositoryImpl @Inject constructor(
 
     override fun observePendingPaymentCount(): Flow<Int> = dao.observePendingCount()
 
+    override fun observeLatestPendingPaymentId(): Flow<Long?> = dao.observeLatestPendingId()
+
+    override suspend fun countPendingPayments(recurringId: Long): Int =
+        dao.countPending(recurringId)
+
+    override suspend fun restorePendingPayment(recurringId: Long, dueDate: LocalDate) {
+        dao.restorePending(recurringId, dueDate)
+    }
+
     override suspend fun skipPendingPayment(recurringId: Long, dueDate: LocalDate) {
         dao.deletePending(recurringId, dueDate)
     }

@@ -6,19 +6,27 @@ import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.model.BudgetStatus
 import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.MonthlySummary
+import com.namhs.cashnote.domain.model.PaymentMethod
+import com.namhs.cashnote.domain.model.PendingPaymentCard
+import com.namhs.cashnote.domain.model.RecurringAmountRequest
+import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.domain.usecase.AddTransactionUseCase
 import com.namhs.cashnote.domain.usecase.DeleteTransactionUseCase
+import com.namhs.cashnote.domain.usecase.DismissPendingPaymentCardUseCase
 import com.namhs.cashnote.domain.usecase.ExportMonthlyCsvUseCase
 import com.namhs.cashnote.domain.usecase.GetBudgetStatusUseCase
 import com.namhs.cashnote.domain.usecase.GetMonthlySummaryUseCase
 import com.namhs.cashnote.domain.usecase.GetMonthlyTransactionsUseCase
+import com.namhs.cashnote.domain.usecase.ObservePendingPaymentCardUseCase
 import com.namhs.cashnote.domain.usecase.SetMonthlyBudgetUseCase
 import com.namhs.cashnote.domain.usecase.ShareMonthlyCsvUseCase
 import com.namhs.cashnote.testing.FakeBudgetRepository
 import com.namhs.cashnote.testing.FakeCategoryRepository
 import com.namhs.cashnote.testing.FakeExportFileRepository
+import com.namhs.cashnote.testing.FakeRecurringTransactionRepository
+import com.namhs.cashnote.testing.FakeSettingsRepository
 import com.namhs.cashnote.testing.FakeTransactionRepository
 import com.namhs.cashnote.testing.MainDispatcherRule
 import java.io.IOException
@@ -58,6 +66,8 @@ class HomeViewModelTest {
     private val categoryRepository = FakeCategoryRepository(listOf(food))
     private val budgetRepository = FakeBudgetRepository()
     private val exportFileRepository = FakeExportFileRepository()
+    private val recurringRepository = FakeRecurringTransactionRepository()
+    private val settingsRepository = FakeSettingsRepository()
 
     // 목록
 
@@ -390,8 +400,74 @@ class HomeViewModelTest {
         shareMonthlyCsv = ShareMonthlyCsvUseCase(
             ExportMonthlyCsvUseCase(repository, categoryRepository),
             exportFileRepository
+        ),
+        observePendingPaymentCard = ObservePendingPaymentCardUseCase(
+            recurringRepository,
+            settingsRepository
+        ),
+        dismissPendingPaymentCard = DismissPendingPaymentCardUseCase(
+            recurringRepository,
+            settingsRepository
         )
     )
+
+    // 입력 대기 카드 (#187)
+
+    private val gas = RecurringTransaction(
+        id = 1,
+        name = "가스비",
+        amount = 0,
+        type = TransactionType.EXPENSE,
+        categoryId = food.id,
+        paymentMethod = PaymentMethod.BANK_TRANSFER,
+        dayOfMonth = 20,
+        startDate = LocalDate.of(2026, 10, 1),
+        amountVaries = true
+    )
+
+    @Test
+    fun pendingCard_noPending_isHidden() {
+        assertEquals(PendingPaymentCard(), viewModel().uiState.value.pendingCard)
+    }
+
+    @Test
+    fun pendingCard_showsCountAndHidesAfterDismiss() = runTest {
+        recurringRepository.items.value = listOf(gas)
+        recurringRepository.pendingPayments.value = setOf(
+            RecurringAmountRequest(gas.id, LocalDate.of(2026, 11, 20)),
+            RecurringAmountRequest(gas.id, LocalDate.of(2026, 12, 20))
+        )
+        val viewModel = viewModel()
+        assertEquals(PendingPaymentCard(2, isVisible = true), viewModel.uiState.value.pendingCard)
+
+        viewModel.onIntent(HomeIntent.PendingCardDismissed)
+
+        assertEquals(PendingPaymentCard(2, isVisible = false), viewModel.uiState.value.pendingCard)
+        assertEquals(2L, settingsRepository.pendingCardDismissedId.value)
+    }
+
+    @Test
+    fun pendingCard_staysAcrossMonths() {
+        recurringRepository.items.value = listOf(gas)
+        recurringRepository.pendingPayments.value =
+            setOf(RecurringAmountRequest(gas.id, LocalDate.of(2026, 11, 20)))
+        val viewModel = viewModel()
+
+        viewModel.onIntent(HomeIntent.NextMonthClicked)
+
+        assertTrue(viewModel.uiState.value.pendingCard.isVisible)
+    }
+
+    @Test
+    fun pendingCardClicked_navigatesToPendingList() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(HomeIntent.PendingCardClicked)
+
+            assertEquals(HomeSideEffect.NavigateToPendingList, awaitItem())
+        }
+    }
 
     // CSV 내보내기
 

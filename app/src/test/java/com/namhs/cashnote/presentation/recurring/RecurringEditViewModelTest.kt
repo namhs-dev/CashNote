@@ -5,9 +5,11 @@ import app.cash.turbine.test
 import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.PaymentMethod
+import com.namhs.cashnote.domain.model.RecurringAmountRequest
 import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.domain.usecase.AddRecurringTransactionUseCase
+import com.namhs.cashnote.domain.usecase.CountRecurringPendingPaymentsUseCase
 import com.namhs.cashnote.domain.usecase.DeleteRecurringTransactionUseCase
 import com.namhs.cashnote.domain.usecase.GetCategoriesUseCase
 import com.namhs.cashnote.domain.usecase.GetRecurringTransactionUseCase
@@ -66,7 +68,8 @@ class RecurringEditViewModelTest {
         getCategories = GetCategoriesUseCase(categoryRepository),
         addRecurringTransaction = AddRecurringTransactionUseCase(recurringRepository, clock),
         updateRecurringTransaction = UpdateRecurringTransactionUseCase(recurringRepository, clock),
-        deleteRecurringTransaction = DeleteRecurringTransactionUseCase(recurringRepository)
+        deleteRecurringTransaction = DeleteRecurringTransactionUseCase(recurringRepository),
+        countPendingPayments = CountRecurringPendingPaymentsUseCase(recurringRepository)
     )
 
     private fun RecurringEditViewModel.fillValidForm() {
@@ -381,6 +384,32 @@ class RecurringEditViewModelTest {
             assertEquals(RecurringEditSideEffect.NavigateBack, awaitItem())
         }
         assertTrue(recurringRepository.items.value.isEmpty())
+    }
+
+    @Test
+    fun deleteClicked_noPending_countIsZero() {
+        val viewModel = viewModel(recurringId = stored.id)
+
+        viewModel.onIntent(RecurringEditIntent.DeleteClicked)
+
+        assertTrue(viewModel.uiState.value.isConfirmingDelete)
+        assertEquals(0, viewModel.uiState.value.pendingPaymentCount)
+    }
+
+    @Test
+    fun deleteClicked_countsPendingOfThisRecurringOnly() {
+        recurringRepository.items.value = listOf(stored, stored.copy(id = 8, name = "가스비"))
+        recurringRepository.pendingPayments.value = setOf(
+            RecurringAmountRequest(stored.id, LocalDate.of(2026, 10, 25)),
+            RecurringAmountRequest(stored.id, LocalDate.of(2026, 11, 25)),
+            RecurringAmountRequest(8, LocalDate.of(2026, 11, 25))
+        )
+        val viewModel = viewModel(recurringId = stored.id)
+
+        viewModel.onIntent(RecurringEditIntent.DeleteClicked)
+
+        assertTrue(viewModel.uiState.value.isConfirmingDelete)
+        assertEquals(2, viewModel.uiState.value.pendingPaymentCount)
     }
 
     @Test

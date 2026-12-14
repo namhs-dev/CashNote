@@ -29,6 +29,10 @@ sealed interface CashNoteDestination {
     @Serializable
     data class RecurringEdit(val recurringId: Long = 0) : CashNoteDestination
 
+    // 금액 입력 대기 목록 (탭 아님, #187). 홈 카드와 반복 거래 목록 맨 위 줄에서 연다
+    @Serializable
+    data object PendingPaymentList : CashNoteDestination
+
     // 설정 > 오픈소스 라이선스 화면 (탭 아님)
     @Serializable
     data object OssLicenses : CashNoteDestination

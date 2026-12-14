@@ -173,4 +173,22 @@ class RecurringListScreenTest {
 
         assertEquals(listOf(RecurringListIntent.AddClicked), intents)
     }
+
+    // 입력 대기 진입 줄 (#187)
+
+    @Test
+    fun noPending_hidesEntry() {
+        setScreen(twoItems)
+
+        composeRule.onNodeWithText("입력 대기 중인 결제", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun pendingEntry_showsCountAndSendsClick() {
+        setScreen(twoItems.copy(pendingCount = 2))
+
+        composeRule.onNodeWithText("입력 대기 중인 결제 2건").performClick()
+
+        assertEquals(listOf(RecurringListIntent.PendingEntryClicked), intents)
+    }
 }

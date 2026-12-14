@@ -156,7 +156,12 @@ fun RecurringEditScreen(
     }
 
     if (state.isConfirmingDelete) {
-        DeleteConfirmDialog(name = state.name, isDeleting = state.isSaving, onIntent = onIntent)
+        DeleteConfirmDialog(
+            name = state.name,
+            pendingPaymentCount = state.pendingPaymentCount,
+            isDeleting = state.isSaving,
+            onIntent = onIntent
+        )
     }
 }
 
@@ -346,13 +351,27 @@ private fun DayOfMonthSelector(
 @Composable
 private fun DeleteConfirmDialog(
     name: String,
+    pendingPaymentCount: Int,
     isDeleting: Boolean,
     onIntent: (RecurringEditIntent) -> Unit
 ) {
     AlertDialog(
         onDismissRequest = { onIntent(RecurringEditIntent.DeleteCancelled) },
         title = { Text(stringResource(R.string.recurring_delete_confirm_title, name)) },
-        text = { Text(stringResource(R.string.recurring_delete_confirm_message)) },
+        text = {
+            // 입력 대기가 있을 때만 함께 지워진다는 줄을 덧붙인다 (#187)
+            val message = stringResource(R.string.recurring_delete_confirm_message)
+            Text(
+                if (pendingPaymentCount > 0) {
+                    message + "\n" + stringResource(
+                        R.string.recurring_delete_confirm_pending,
+                        pendingPaymentCount
+                    )
+                } else {
+                    message
+                }
+            )
+        },
         confirmButton = {
             TextButton(
                 onClick = { onIntent(RecurringEditIntent.DeleteConfirmed) },

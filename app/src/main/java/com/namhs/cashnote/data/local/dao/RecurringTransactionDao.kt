@@ -138,6 +138,32 @@ interface RecurringTransactionDao {
     @Query("SELECT COUNT(*) FROM recurring_pending_payments")
     fun observePendingCount(): Flow<Int>
 
+    /**
+     * 가장 최근에 생긴 입력 대기의 id. 없으면 null (#187).
+     * id는 AUTOINCREMENT라 지운 번호를 다시 쓰지 않으므로, 새 대기는 항상 이보다 큰 id를 받는다
+     */
+    @Query("SELECT MAX(id) FROM recurring_pending_payments")
+    fun observeLatestPendingId(): Flow<Long?>
+
+    /** 반복 거래 [recurringId]의 입력 대기 결제 수 (#187) */
+    @Query("SELECT COUNT(*) FROM recurring_pending_payments WHERE recurring_id = :recurringId")
+    suspend fun countPending(recurringId: Long): Int
+
+    /**
+     * 건너뛴 입력 대기를 되돌린다 (#187).
+     *
+     * 같은 대기가 이미 있으면(IGNORE) 넣지 않는다. 그사이 반복 거래가 지워졌으면
+     * 외래 키 오류 없이 아무것도 넣지 않도록 반복 거래가 있을 때만 넣는다.
+     */
+    @Query(
+        """
+        INSERT OR IGNORE INTO recurring_pending_payments (recurring_id, due_date)
+        SELECT :recurringId, :dueDate
+        WHERE EXISTS (SELECT 1 FROM recurring_transactions WHERE id = :recurringId)
+        """
+    )
+    suspend fun restorePending(recurringId: Long, dueDate: LocalDate)
+
     /** 입력 대기 결제 하나를 지운다. 지운 행 수(0 또는 1)를 반환한다 */
     @Query(
         "DELETE FROM recurring_pending_payments WHERE recurring_id = :recurringId AND due_date = :dueDate"

@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.namhs.cashnote.domain.model.BudgetLevel
 import com.namhs.cashnote.domain.model.NotificationSettings
@@ -103,6 +104,13 @@ class SettingsRepositoryImpl @Inject constructor(private val dataStore: DataStor
         }
     }
 
+    override fun observePendingCardDismissedId(): Flow<Long?> =
+        dataStore.data.map { it[PENDING_CARD_DISMISSED_ID] }.distinctUntilChanged()
+
+    override suspend fun setPendingCardDismissedId(pendingId: Long) {
+        dataStore.edit { it[PENDING_CARD_DISMISSED_ID] = pendingId }
+    }
+
     private fun String.toLocalTimeOrNull(): LocalTime? = try {
         LocalTime.parse(this)
     } catch (e: DateTimeParseException) {
@@ -119,5 +127,6 @@ class SettingsRepositoryImpl @Inject constructor(private val dataStore: DataStor
         val BUDGET_ALERT_ENABLED = booleanPreferencesKey("budget_alert_enabled")
         val BUDGET_ALERTED_MONTH = stringPreferencesKey("budget_alerted_month")
         val BUDGET_ALERTED_LEVEL = stringPreferencesKey("budget_alerted_level")
+        val PENDING_CARD_DISMISSED_ID = longPreferencesKey("pending_card_dismissed_id")
     }
 }
