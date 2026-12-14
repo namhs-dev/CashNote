@@ -14,6 +14,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -451,6 +453,27 @@ class BackupFormatTest {
         assertEquals(PaymentMethod.OTHER, transfer.paymentMethod)
         assertEquals(PaymentMethod.OTHER, result.content.recurringTransactions[0].paymentMethod)
         assertEquals(ThemeMode.SYSTEM, result.content.settings.themeMode)
+    }
+
+    // 앱 잠금 (#150)
+
+    @Test
+    fun settingsBackup_hasNoAppLockValues() {
+        // 백업을 복원해도 잠금 설정·PIN은 지금 기기 그대로여야 하므로 설정 백업 항목에 넣지 않는다
+        val keys = Json { encodeDefaults = true }
+            .encodeToJsonElement(SettingsBackupDto.serializer(), SettingsBackupDto())
+            .jsonObject.keys
+
+        assertEquals(
+            setOf(
+                "defaultCurrency",
+                "themeMode",
+                "reminderEnabled",
+                "reminderTime",
+                "budgetAlertEnabled"
+            ),
+            keys
+        )
     }
 
     private fun assertInvalid(result: BackupDecodeResult) {
