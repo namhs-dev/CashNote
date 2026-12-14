@@ -10,6 +10,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import javax.inject.Qualifier
 import javax.inject.Singleton
 
 /**
@@ -27,5 +28,24 @@ object DataStoreModule {
             produceFile = { context.preferencesDataStoreFile(SETTINGS_FILE_NAME) }
         )
 
+    /**
+     * 앱 잠금 설정과 PIN 해시용 DataStore (#150).
+     *
+     * 설정 파일과 나눠 두어 자동 백업·기기 이전에서 빠지게 한다(백업 규칙은 적어 둔 파일만 백업한다).
+     */
+    @Provides
+    @Singleton
+    @AppLockDataStore
+    fun provideAppLockDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
+        PreferenceDataStoreFactory.create(
+            produceFile = { context.preferencesDataStoreFile(APP_LOCK_FILE_NAME) }
+        )
+
     private const val SETTINGS_FILE_NAME = "settings"
+    private const val APP_LOCK_FILE_NAME = "app_lock"
 }
+
+/** 앱 잠금용 DataStore를 설정 DataStore와 구분한다 */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class AppLockDataStore
