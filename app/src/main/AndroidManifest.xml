@@ -66,6 +66,20 @@
             android:name=".data.notification.NotificationActionReceiver"
             android:exported="false" />
 
+        <!-- 이번 달 지출 홈 화면 위젯 (#113). 위젯 추가·갱신 요청은 시스템(AppWidgetManager)이 보내므로 exported여야 한다.
+             다른 앱이 같은 요청을 보내도 이 앱의 데이터를 다시 읽어 그릴 뿐이라 바뀌거나 새는 것이 없다 -->
+        <receiver
+            android:name=".presentation.widget.ExpenseWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_expense_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/expense_widget_info" />
+        </receiver>
+
         <!-- WorkManager 기본 초기화를 끄고 CashNoteApplication의 HiltWorkerFactory 설정으로 초기화한다 -->
         <provider
             android:name="androidx.startup.InitializationProvider"

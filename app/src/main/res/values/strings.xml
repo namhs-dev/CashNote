@@ -372,6 +372,22 @@
     <string name="app_lock_credential_subtitle">휴대폰 잠금으로 본인을 확인하면 새 PIN을 정할 수 있습니다</string>
     <string name="app_lock_device_lock_required_title">휴대폰 화면 잠금이 필요합니다</string>
     <string name="app_lock_device_lock_required_text">PIN을 잊었을 때는 휴대폰 화면 잠금으로 본인을 확인합니다. 휴대폰 화면 잠금을 설정한 뒤 다시 시도해 주세요</string>
+    <!-- 홈 화면 위젯 (#113) -->
+    <string name="widget_expense_name">이번 달 지출</string>
+    <string name="widget_expense_description">이번 달 지출과 남은 예산을 보고 바로 기록합니다</string>
+    <!-- %1$d: 월(12) -->
+    <string name="widget_expense_month">%1$d월 지출</string>
+    <!-- %1$s: 천 단위 구분 기호가 들어간 금액 -->
+    <string name="widget_amount">%1$s원</string>
+    <string name="widget_budget_remaining">남은 예산 %1$s원</string>
+    <string name="widget_budget_exceeded">예산 %1$s원 초과</string>
+    <!-- 위젯 버튼 글자. 화면 읽기는 action_add_transaction("내역 추가")으로 읽는다 -->
+    <string name="widget_add">추가</string>
+    <!-- 위젯 선택 화면 미리보기의 예시 값 -->
+    <string name="widget_preview_month">12월 지출</string>
+    <string name="widget_preview_expense">352,000원</string>
+    <string name="widget_preview_remaining">남은 예산 148,000원</string>
+    <string name="widget_preview_add">+ 추가</string>
     <string name="app_lock_mismatch">PIN이 일치하지 않습니다. 처음부터 다시 입력해 주세요</string>
     <!-- %1$d: 대기가 시작되기 전까지 더 입력할 수 있는 횟수 -->
     <string name="app_lock_wrong">PIN이 틀렸습니다. %1$d번 더 틀리면 잠시 기다려야 합니다</string>
