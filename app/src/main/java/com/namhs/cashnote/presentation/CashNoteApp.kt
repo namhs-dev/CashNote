@@ -34,6 +34,7 @@ import com.namhs.cashnote.presentation.navigation.CashNoteDestination
 import com.namhs.cashnote.presentation.navigation.CashNoteNavigationBar
 import com.namhs.cashnote.presentation.navigation.TopLevelDestination
 import com.namhs.cashnote.presentation.onboarding.OnboardingRoute
+import com.namhs.cashnote.presentation.pending.PendingPaymentListRoute
 import com.namhs.cashnote.presentation.recurring.RecurringEditRoute
 import com.namhs.cashnote.presentation.recurring.RecurringListRoute
 import com.namhs.cashnote.presentation.settings.SettingsRoute
@@ -134,6 +135,9 @@ fun CashNoteApp(
                 HomeRoute(
                     onNavigateToEdit = { transactionId ->
                         navController.navigate(CashNoteDestination.TransactionEdit(transactionId))
+                    },
+                    onNavigateToPendingList = {
+                        navController.navigate(CashNoteDestination.PendingPaymentList)
                     }
                 )
             }
@@ -164,6 +168,9 @@ fun CashNoteApp(
             composable<CashNoteDestination.RecurringList> {
                 RecurringListRoute(
                     onBack = { navController.navigateUp() },
+                    onNavigateToPendingList = {
+                        navController.navigate(CashNoteDestination.PendingPaymentList)
+                    },
                     onNavigateToEdit = { recurringId ->
                         navController.navigate(CashNoteDestination.RecurringEdit(recurringId))
                     }
@@ -171,6 +178,20 @@ fun CashNoteApp(
             }
             composable<CashNoteDestination.RecurringEdit> {
                 RecurringEditRoute(onBack = { navController.navigateUp() })
+            }
+            // 줄을 누르면 알림과 같은 채워진 입력 화면을 열고, 저장하고 돌아오면 그 줄이 빠져 있다
+            composable<CashNoteDestination.PendingPaymentList> {
+                PendingPaymentListRoute(
+                    onBack = { navController.navigateUp() },
+                    onNavigateToRecord = { recurringId, dueDate ->
+                        navController.navigate(
+                            CashNoteDestination.TransactionEdit(
+                                recurringId = recurringId,
+                                recurringDueDate = dueDate.toEpochDay()
+                            )
+                        )
+                    }
+                )
             }
             composable<CashNoteDestination.OssLicenses> {
                 OssLicensesRoute(onBack = { navController.navigateUp() })

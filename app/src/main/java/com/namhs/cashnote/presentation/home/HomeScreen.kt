@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -86,6 +87,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun HomeRoute(
     onNavigateToEdit: (transactionId: Long) -> Unit,
+    onNavigateToPendingList: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -97,6 +99,8 @@ fun HomeRoute(
         viewModel.sideEffect.collect { effect ->
             when (effect) {
                 is HomeSideEffect.NavigateToEdit -> onNavigateToEdit(effect.transactionId)
+
+                HomeSideEffect.NavigateToPendingList -> onNavigateToPendingList()
 
                 // 스낵바가 닫힐 때까지 다음 이벤트 처리가 막히지 않도록 따로 띄운다
                 HomeSideEffect.ShowDeleteUndo -> launch {
@@ -203,6 +207,14 @@ fun HomeScreen(
                 .padding(innerPadding)
                 .fillMaxSize()
         ) {
+            if (state.pendingCard.isVisible) {
+                PendingPaymentCard(
+                    count = state.pendingCard.count,
+                    onClick = { onIntent(HomeIntent.PendingCardClicked) },
+                    onDismiss = { onIntent(HomeIntent.PendingCardDismissed) },
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                )
+            }
             SummaryCard(
                 summary = state.summary,
                 budget = state.budget,
@@ -230,6 +242,53 @@ fun HomeScreen(
                 onSave = { onIntent(HomeIntent.BudgetSaved(it)) },
                 onDismiss = { onIntent(HomeIntent.BudgetDialogDismissed) }
             )
+        }
+    }
+}
+
+/**
+ * "금액 입력이 필요한 결제 N건" 카드 (#187). 누르면 대기 목록으로 가고, X로 닫는다.
+ * 요약 카드와 구분되도록 강조 색(tertiaryContainer)을 쓴다.
+ */
+@Composable
+private fun PendingPaymentCard(
+    count: Int,
+    onClick: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(vertical = 8.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.pending_card_title, count),
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Text(
+                    text = stringResource(R.string.pending_card_description),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            IconButton(onClick = onDismiss) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_close),
+                    contentDescription = stringResource(R.string.pending_card_dismiss)
+                )
+            }
         }
     }
 }

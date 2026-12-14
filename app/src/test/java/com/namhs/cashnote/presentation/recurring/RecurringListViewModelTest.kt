@@ -4,9 +4,11 @@ import app.cash.turbine.test
 import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.PaymentMethod
+import com.namhs.cashnote.domain.model.RecurringAmountRequest
 import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.domain.usecase.GetRecurringTransactionsUseCase
+import com.namhs.cashnote.domain.usecase.ObservePendingRecurringPaymentCountUseCase
 import com.namhs.cashnote.domain.usecase.SetRecurringTransactionEnabledUseCase
 import com.namhs.cashnote.testing.FakeCategoryRepository
 import com.namhs.cashnote.testing.FakeRecurringTransactionRepository
@@ -58,7 +60,8 @@ class RecurringListViewModelTest {
         setRecurringTransactionEnabled = SetRecurringTransactionEnabledUseCase(
             recurringRepository,
             clock
-        )
+        ),
+        observePendingCount = ObservePendingRecurringPaymentCountUseCase(recurringRepository)
     )
 
     @Test
@@ -160,6 +163,32 @@ class RecurringListViewModelTest {
             viewModel.onIntent(RecurringListIntent.BackClicked)
 
             assertEquals(RecurringListSideEffect.NavigateBack, awaitItem())
+        }
+    }
+
+    // 입력 대기 진입 줄 (#187)
+
+    @Test
+    fun pendingCount_followsPendingPayments() {
+        val viewModel = viewModel()
+        assertEquals(0, viewModel.uiState.value.pendingCount)
+
+        recurringRepository.pendingPayments.value = setOf(
+            RecurringAmountRequest(rent.id, LocalDate.of(2026, 11, 25)),
+            RecurringAmountRequest(rent.id, LocalDate.of(2026, 12, 25))
+        )
+
+        assertEquals(2, viewModel.uiState.value.pendingCount)
+    }
+
+    @Test
+    fun pendingEntryClicked_navigatesToPendingList() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(RecurringListIntent.PendingEntryClicked)
+
+            assertEquals(RecurringListSideEffect.NavigateToPendingList, awaitItem())
         }
     }
 }

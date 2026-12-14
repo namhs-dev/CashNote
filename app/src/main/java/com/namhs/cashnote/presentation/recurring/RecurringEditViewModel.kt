@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.usecase.AddRecurringTransactionUseCase
+import com.namhs.cashnote.domain.usecase.CountRecurringPendingPaymentsUseCase
 import com.namhs.cashnote.domain.usecase.DeleteRecurringTransactionUseCase
 import com.namhs.cashnote.domain.usecase.GetCategoriesUseCase
 import com.namhs.cashnote.domain.usecase.GetRecurringTransactionUseCase
@@ -30,7 +31,8 @@ class RecurringEditViewModel @Inject constructor(
     private val getCategories: GetCategoriesUseCase,
     private val addRecurringTransaction: AddRecurringTransactionUseCase,
     private val updateRecurringTransaction: UpdateRecurringTransactionUseCase,
-    private val deleteRecurringTransaction: DeleteRecurringTransactionUseCase
+    private val deleteRecurringTransaction: DeleteRecurringTransactionUseCase,
+    private val countPendingPayments: CountRecurringPendingPaymentsUseCase
 ) : MviViewModel<RecurringEditUiState, RecurringEditIntent, RecurringEditSideEffect>(
     LocalDate.now(clock).let { today ->
         RecurringEditUiState(dayOfMonth = today.dayOfMonth, startDate = today)
@@ -86,10 +88,7 @@ class RecurringEditViewModel @Inject constructor(
 
             RecurringEditIntent.BackClicked -> postSideEffect(RecurringEditSideEffect.NavigateBack)
 
-            RecurringEditIntent.DeleteClicked -> {
-                if (original == null || !currentState.isSaveEnabled) return
-                setState { copy(isConfirmingDelete = true) }
-            }
+            RecurringEditIntent.DeleteClicked -> confirmDelete()
 
             RecurringEditIntent.DeleteConfirmed -> delete()
 
@@ -193,6 +192,22 @@ class RecurringEditViewModel @Inject constructor(
                 setState { copy(isSaving = false) }
                 postSideEffect(RecurringEditSideEffect.ShowMessage(R.string.recurring_save_failed))
             }
+        }
+    }
+
+    // 함께 지워질 입력 대기 수를 센 뒤 확인 창을 띄운다 (#187). 세지 못하면 0건으로 보고 기본 문구만 보인다
+    private fun confirmDelete() {
+        val recurring = original ?: return
+        if (!currentState.isSaveEnabled || currentState.isConfirmingDelete) return
+        viewModelScope.launch {
+            val count = try {
+                countPendingPayments(recurring.id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                0
+            }
+            setState { copy(isConfirmingDelete = true, pendingPaymentCount = count) }
         }
     }
 

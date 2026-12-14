@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +64,7 @@ import kotlinx.coroutines.launch
 fun RecurringListRoute(
     onBack: () -> Unit,
     onNavigateToEdit: (Long) -> Unit,
+    onNavigateToPendingList: () -> Unit,
     viewModel: RecurringListViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -75,6 +77,8 @@ fun RecurringListRoute(
                 RecurringListSideEffect.NavigateBack -> onBack()
 
                 is RecurringListSideEffect.NavigateToEdit -> onNavigateToEdit(effect.id)
+
+                RecurringListSideEffect.NavigateToPendingList -> onNavigateToPendingList()
 
                 // 스낵바가 닫힐 때까지 다음 이벤트 처리가 막히지 않도록 따로 띄운다
                 is RecurringListSideEffect.ShowMessage -> launch {
@@ -139,11 +143,47 @@ fun RecurringListScreen(
                 modifier = contentModifier,
                 contentPadding = PaddingValues(bottom = 88.dp)
             ) {
+                // 대기는 반복 거래가 있어야 생기므로 빈 목록일 때는 이 줄도 없다
+                if (state.pendingCount > 0) {
+                    item(key = PENDING_ENTRY_KEY) {
+                        PendingEntryRow(
+                            count = state.pendingCount,
+                            onClick = { onIntent(RecurringListIntent.PendingEntryClicked) }
+                        )
+                    }
+                }
                 items(items = state.items, key = { it.recurring.id }) { item ->
                     RecurringRow(item = item, onIntent = onIntent)
                 }
             }
         }
+    }
+}
+
+/** 목록 맨 위 "입력 대기 중인 결제 N건 >" 줄 (#187). 누르면 대기 목록으로 간다 */
+@Composable
+private fun PendingEntryRow(count: Int, onClick: () -> Unit) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.recurring_pending_entry, count),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                painter = painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
+        HorizontalDivider()
     }
 }
 
@@ -277,6 +317,9 @@ private fun EmptyContent(modifier: Modifier = Modifier) {
     }
 }
 
+// 반복 거래 id(Long)와 겹치지 않는 대기 줄의 LazyColumn 키
+private const val PENDING_ENTRY_KEY = "pending_entry"
+
 /** 꺼진 반복 거래의 글자·색 점 투명도. 스위치는 흐리게 하지 않는다 */
 private const val DISABLED_CONTENT_ALPHA = 0.6f
 
@@ -322,7 +365,11 @@ private val previewItems = listOf(
 private fun RecurringListScreenPreview() {
     CashNoteTheme {
         RecurringListScreen(
-            state = RecurringListUiState(isLoading = false, items = previewItems),
+            state = RecurringListUiState(
+                isLoading = false,
+                items = previewItems,
+                pendingCount = 2
+            ),
             onIntent = {}
         )
     }
