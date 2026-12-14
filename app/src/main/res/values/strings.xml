@@ -345,6 +345,20 @@
     <string name="app_lock_pin_delete">지우기</string>
     <!-- PIN 점의 화면 읽기 설명. %1$d는 전체 자릿수, %2$d는 입력한 자릿수 -->
     <string name="app_lock_pin_progress">%1$d자리 중 %2$d자리 입력함</string>
+    <string name="app_lock_enable_title">앱 잠금 켜기</string>
+    <string name="app_lock_change_title">PIN 변경</string>
+    <string name="app_lock_disable_title">앱 잠금 끄기</string>
+    <string name="app_lock_prompt_current">현재 PIN을 입력해 주세요</string>
+    <string name="app_lock_prompt_new">새 PIN 4자리를 입력해 주세요</string>
+    <string name="app_lock_prompt_confirm">한 번 더 입력해 주세요</string>
+    <string name="app_lock_mismatch">PIN이 일치하지 않습니다. 처음부터 다시 입력해 주세요</string>
+    <!-- %1$d: 대기가 시작되기 전까지 더 입력할 수 있는 횟수 -->
+    <string name="app_lock_wrong">PIN이 틀렸습니다. %1$d번 더 틀리면 잠시 기다려야 합니다</string>
+    <!-- %1$s: 남은 대기 시간(app_lock_wait_*) -->
+    <string name="app_lock_locked_out">여러 번 틀렸습니다. %1$s 뒤에 다시 입력해 주세요</string>
+    <string name="app_lock_wait_minutes">%1$d분 %2$d초</string>
+    <string name="app_lock_wait_seconds">%1$d초</string>
+    <string name="app_lock_save_failed">저장하지 못했습니다. 다시 시도해 주세요</string>
 
     <string name="whats_new_title">새로워진 점</string>
     <string-array name="whats_new">

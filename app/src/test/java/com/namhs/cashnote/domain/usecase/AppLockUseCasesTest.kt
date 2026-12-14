@@ -5,11 +5,9 @@ import com.namhs.cashnote.domain.model.PinAttemptPolicy
 import com.namhs.cashnote.domain.model.PinFailures
 import com.namhs.cashnote.domain.model.PinVerification
 import com.namhs.cashnote.testing.FakeAppLockRepository
-import java.time.Clock
+import com.namhs.cashnote.testing.MutableClock
 import java.time.Duration
 import java.time.Instant
-import java.time.ZoneId
-import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -21,19 +19,6 @@ import org.junit.Test
 
 /** 앱 잠금 PIN 설정·확인·변경·끄기와 틀린 횟수 제한 (#150) */
 class AppLockUseCasesTest {
-    /** 테스트에서 시간을 앞뒤로 옮길 수 있는 시계 */
-    private class MutableClock(var now: Instant) : Clock() {
-        override fun instant(): Instant = now
-
-        override fun getZone(): ZoneId = ZoneOffset.UTC
-
-        override fun withZone(zone: ZoneId?): Clock = this
-
-        fun advance(duration: Duration) {
-            now = now.plus(duration)
-        }
-    }
-
     private val start = Instant.parse("2026-12-14T10:00:00Z")
     private val clock = MutableClock(start)
     private val repository = FakeAppLockRepository()
@@ -44,6 +29,7 @@ class AppLockUseCasesTest {
     private val disableLock = DisableAppLockUseCase(verifyPin, repository)
     private val setBiometric = SetAppLockBiometricEnabledUseCase(repository)
     private val observeSettings = ObserveAppLockSettingsUseCase(repository)
+    private val getLockout = GetAppLockLockoutUseCase(repository, clock)
 
     private suspend fun failTimes(times: Int): PinVerification {
         var last: PinVerification = PinVerification.Success
@@ -184,6 +170,38 @@ class AppLockUseCasesTest {
         val limited = clock.now.plus(PinAttemptPolicy.MAX_LOCKOUT)
         assertEquals(PinVerification.LockedOut(limited), result)
         assertEquals(limited, repository.failures.lockedUntil)
+    }
+
+    // 대기 조회
+
+    @Test
+    fun lockout_noneWithoutLockout() = runTest {
+        setPin("1234")
+        failTimes(4)
+
+        assertNull(getLockout())
+    }
+
+    @Test
+    fun lockout_returnsEndWhileWaitingAndNullAfter() = runTest {
+        setPin("1234")
+        failTimes(5)
+
+        assertEquals(start.plusSeconds(30), getLockout())
+
+        clock.advance(Duration.ofSeconds(30))
+        assertNull(getLockout())
+    }
+
+    @Test
+    fun lockout_clockMovedBack_limitedWithoutSaving() = runTest {
+        setPin("1234")
+        failTimes(5)
+        val saved = repository.failures
+        clock.now = start.minus(Duration.ofDays(1))
+
+        assertEquals(clock.now.plus(PinAttemptPolicy.MAX_LOCKOUT), getLockout())
+        assertEquals(saved, repository.failures)
     }
 
     @Test
