@@ -448,9 +448,9 @@
 
     <string name="whats_new_title">새로워진 점</string>
     <string-array name="whats_new">
-        <item>설정에서 백업 파일을 만들고 복원할 수 있어요</item>
-        <item>매달 나가는 결제를 반복 거래로 등록하면 결제일에 기록하거나 알려 드려요</item>
-        <item>통계를 주·월·년, 원하는 기간으로 볼 수 있어요</item>
-        <item>카테고리 순서를 끌어서 바꿀 수 있어요</item>
+        <item>카드 결제 알림에서 금액을 찾아 기록을 도와 드려요(설정에서 켜기)</item>
+        <item>PIN과 지문으로 앱을 잠글 수 있어요</item>
+        <item>홈 화면 위젯으로 이번 달 지출을 보고 바로 기록할 수 있어요</item>
+        <item>금액이 매번 다른 반복 거래는 입력할 때까지 홈에서 알려 드려요</item>
     </string-array>
 </resources>
