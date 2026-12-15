@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.model.BudgetStatus
+import com.namhs.cashnote.domain.model.CardCancelNotice
 import com.namhs.cashnote.domain.model.CardCompany
 import com.namhs.cashnote.domain.model.CardNotificationSource
 import com.namhs.cashnote.domain.model.Category
@@ -15,8 +16,10 @@ import com.namhs.cashnote.domain.model.RecurringAmountRequest
 import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
+import com.namhs.cashnote.domain.model.TransactionWithCategory
 import com.namhs.cashnote.domain.usecase.AddTransactionUseCase
 import com.namhs.cashnote.domain.usecase.DeleteTransactionUseCase
+import com.namhs.cashnote.domain.usecase.DismissCancelNoticeUseCase
 import com.namhs.cashnote.domain.usecase.DismissCardPaymentCardUseCase
 import com.namhs.cashnote.domain.usecase.DismissPendingPaymentCardUseCase
 import com.namhs.cashnote.domain.usecase.ExportMonthlyCsvUseCase
@@ -24,6 +27,7 @@ import com.namhs.cashnote.domain.usecase.GetBudgetStatusUseCase
 import com.namhs.cashnote.domain.usecase.GetMonthlySummaryUseCase
 import com.namhs.cashnote.domain.usecase.GetMonthlyTransactionsUseCase
 import com.namhs.cashnote.domain.usecase.ObserveCardPaymentCardUseCase
+import com.namhs.cashnote.domain.usecase.ObserveLatestCancelNoticeUseCase
 import com.namhs.cashnote.domain.usecase.ObservePendingPaymentCardUseCase
 import com.namhs.cashnote.domain.usecase.SetMonthlyBudgetUseCase
 import com.namhs.cashnote.domain.usecase.ShareMonthlyCsvUseCase
@@ -39,6 +43,7 @@ import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -424,7 +429,9 @@ class HomeViewModelTest {
         dismissCardPaymentCard = DismissCardPaymentCardUseCase(
             cardPaymentRepository,
             settingsRepository
-        )
+        ),
+        observeLatestCancelNotice = ObserveLatestCancelNoticeUseCase(cardPaymentRepository),
+        dismissCancelNotice = DismissCancelNoticeUseCase(cardPaymentRepository)
     )
 
     // 입력 대기 카드 (#187)
@@ -543,6 +550,84 @@ class HomeViewModelTest {
             assertEquals(HomeSideEffect.NavigateToCardPaymentList, awaitItem())
         }
     }
+
+    // 카드 결제 취소 안내 (#130)
+
+    private fun noonOf(date: LocalDate) =
+        date.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant()
+
+    private fun addCancelNotice(amount: Long, date: LocalDate) = runBlocking {
+        cardPaymentRepository.addCancelNotice(
+            CardCancelNotice(amount = amount, postedAt = noonOf(date))
+        )
+    }
+
+    @Test
+    fun cancelNotice_showsLatestAndNextAfterDismiss() = runTest {
+        addCancelNotice(12_000, day2)
+        addCancelNotice(8_000, day1)
+        val viewModel = viewModel()
+        assertEquals(12_000L, viewModel.uiState.value.cancelNotice?.amount)
+
+        viewModel.onIntent(HomeIntent.CancelNoticeDismissed)
+
+        assertEquals(8_000L, viewModel.uiState.value.cancelNotice?.amount)
+        viewModel.onIntent(HomeIntent.CancelNoticeDismissed)
+        assertNull(viewModel.uiState.value.cancelNotice)
+    }
+
+    @Test
+    fun cancelNoticeClicked_fromOtherMonth_movesMonthThenScrolls() = runTest {
+        addCancelNotice(12_000, day2)
+        val viewModel = viewModel(savedStateHandle = savedMonth(nextMonth.toString()))
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(HomeIntent.CancelNoticeClicked)
+
+            assertEquals(HomeSideEffect.ScrollToDate(day2), awaitItem())
+        }
+        val state = viewModel.uiState.value
+        assertEquals(thisMonth, state.month)
+        // 스크롤을 보낼 때는 이미 그 달 목록이 들어와 있다
+        assertEquals(listOf(day2, day1), state.dailyGroups.map { it.date })
+        // 안내는 사용자가 닫을 때까지 남는다
+        assertEquals(12_000L, state.cancelNotice?.amount)
+    }
+
+    @Test
+    fun cancelNoticeClicked_inSameMonth_scrollsRightAway() = runTest {
+        addCancelNotice(12_000, day1)
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(HomeIntent.CancelNoticeClicked)
+
+            assertEquals(HomeSideEffect.ScrollToDate(day1), awaitItem())
+        }
+        assertEquals(thisMonth, viewModel.uiState.value.month)
+    }
+
+    @Test
+    fun headerIndexOf_findsDateOrEarlierGroup() {
+        val day5 = thisMonth.atDay(5)
+        // 최신 날짜가 위: 5일(1건), 2일(2건), 1일(1건) → 머리글 위치 0, 2, 5
+        val groups = listOf(
+            DailyTransactions(day5, listOf(item(breakfast))),
+            DailyTransactions(day2, listOf(item(lunch), item(dinner))),
+            DailyTransactions(day1, listOf(item(breakfast)))
+        )
+
+        assertEquals(0, groups.headerIndexOf(day5))
+        assertEquals(2, groups.headerIndexOf(day2))
+        assertEquals(5, groups.headerIndexOf(day1))
+        // 그날 내역이 없으면 바로 앞(더 이른) 날짜 묶음
+        assertEquals(2, groups.headerIndexOf(thisMonth.atDay(3)))
+        // 더 늦은 날이면 맨 위 묶음, 더 이른 묶음이 없으면 맨 위
+        assertEquals(0, groups.headerIndexOf(thisMonth.atDay(20)))
+        assertEquals(0, emptyList<DailyTransactions>().headerIndexOf(day1))
+    }
+
+    private fun item(transaction: Transaction) = TransactionWithCategory(transaction, food)
 
     // CSV 내보내기
 

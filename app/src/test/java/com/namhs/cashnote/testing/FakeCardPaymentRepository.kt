@@ -83,4 +83,8 @@ class FakeCardPaymentRepository : CardPaymentRepository {
     }
 
     override fun observeCancelNotices(): Flow<List<CardCancelNotice>> = cancelNotices
+
+    override suspend fun deleteCancelNotice(id: Long) {
+        cancelNotices.value = cancelNotices.value.filterNot { it.id == id }
+    }
 }

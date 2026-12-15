@@ -50,4 +50,7 @@ interface CardPaymentRepository {
 
     /** 먼저 온 취소부터 */
     fun observeCancelNotices(): Flow<List<CardCancelNotice>>
+
+    /** 홈에서 닫은 취소 안내를 지운다 */
+    suspend fun deleteCancelNotice(id: Long)
 }

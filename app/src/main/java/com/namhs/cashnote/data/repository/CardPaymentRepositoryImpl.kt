@@ -54,4 +54,8 @@ class CardPaymentRepositoryImpl @Inject constructor(private val dao: CardNotific
 
     override fun observeCancelNotices(): Flow<List<CardCancelNotice>> =
         dao.observeCancelNotices().map { list -> list.map { it.toDomain() } }
+
+    override suspend fun deleteCancelNotice(id: Long) {
+        dao.deleteCancelNotice(id)
+    }
 }

@@ -203,4 +203,8 @@ private class FakeCardNotificationDao : CardNotificationDao {
     }
 
     override fun observeCancelNotices(): Flow<List<CardCancelNoticeEntity>> = notices
+
+    override suspend fun deleteCancelNotice(id: Long) {
+        notices.value = notices.value.filterNot { it.id == id }
+    }
 }

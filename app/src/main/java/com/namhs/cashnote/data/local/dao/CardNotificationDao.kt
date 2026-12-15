@@ -83,4 +83,7 @@ interface CardNotificationDao {
     /** 먼저 온 취소부터 */
     @Query("SELECT * FROM card_cancel_notices ORDER BY posted_at, id")
     fun observeCancelNotices(): Flow<List<CardCancelNoticeEntity>>
+
+    @Query("DELETE FROM card_cancel_notices WHERE id = :id")
+    suspend fun deleteCancelNotice(id: Long)
 }

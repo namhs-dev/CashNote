@@ -274,6 +274,10 @@
     <!-- %1$d: 대기 개수 -->
     <string name="card_payment_card_title">카드 결제 %1$d건 기록 대기</string>
     <string name="card_payment_card_description">눌러서 내역으로 기록하거나 건너뛰세요</string>
+    <!-- 홈 맨 위의 카드 결제 취소 안내. %1$s: 날짜(card_cancel_notice_date_pattern), %2$s: 금액(쉼표 포함) -->
+    <string name="card_cancel_notice_text">%1$s %2$s원 결제 취소 알림이 있었습니다. 기록한 내역이 있다면 삭제해 주세요.</string>
+    <string name="card_cancel_notice_date_pattern">M월 d일</string>
+    <string name="card_cancel_notice_dismiss">취소 안내 닫기</string>
     <!-- 카드 결제 대기에서 연 입력 화면의 메모 칸 아래 안내. %1$s: 카드사 이름 -->
     <string name="transaction_memo_card_hint">%1$s 결제 내용을 입력하세요</string>
     <string name="card_company_samsung">삼성카드</string>
