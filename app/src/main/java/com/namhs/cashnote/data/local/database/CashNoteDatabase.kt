@@ -7,11 +7,14 @@ import androidx.room.TypeConverters
 import com.namhs.cashnote.data.local.converter.Converters
 import com.namhs.cashnote.data.local.dao.BackupDao
 import com.namhs.cashnote.data.local.dao.BudgetDao
+import com.namhs.cashnote.data.local.dao.CardNotificationDao
 import com.namhs.cashnote.data.local.dao.CategoryDao
 import com.namhs.cashnote.data.local.dao.ExchangeRateDao
 import com.namhs.cashnote.data.local.dao.RecurringTransactionDao
 import com.namhs.cashnote.data.local.dao.TransactionDao
 import com.namhs.cashnote.data.local.entity.BudgetEntity
+import com.namhs.cashnote.data.local.entity.CardCancelNoticeEntity
+import com.namhs.cashnote.data.local.entity.CardPaymentPendingEntity
 import com.namhs.cashnote.data.local.entity.CategoryEntity
 import com.namhs.cashnote.data.local.entity.ExchangeRateEntity
 import com.namhs.cashnote.data.local.entity.RecurringPendingPaymentEntity
@@ -30,7 +33,9 @@ import com.namhs.cashnote.data.local.entity.TransactionEntity
         BudgetEntity::class,
         ExchangeRateEntity::class,
         RecurringTransactionEntity::class,
-        RecurringPendingPaymentEntity::class
+        RecurringPendingPaymentEntity::class,
+        CardPaymentPendingEntity::class,
+        CardCancelNoticeEntity::class
     ],
     version = CashNoteDatabase.VERSION,
     exportSchema = true,
@@ -50,7 +55,9 @@ import com.namhs.cashnote.data.local.entity.TransactionEntity
         // 8: recurring_transactions에 amount_varies 추가. 기본값(0)이 있어 기존 행은 금액 고정이 된다
         AutoMigration(from = 7, to = 8),
         // 9: recurring_pending_payments 테이블 추가(#187). 테이블만 늘어나고, 이미 지나간 결제는 소급해 넣지 않는다
-        AutoMigration(from = 8, to = 9)
+        AutoMigration(from = 8, to = 9),
+        // 10: card_payment_pending·card_cancel_notices 테이블 추가(#130). 테이블만 늘어나므로 자동 migration으로 충분하다
+        AutoMigration(from = 9, to = 10)
     ]
 )
 @TypeConverters(Converters::class)
@@ -67,11 +74,13 @@ abstract class CashNoteDatabase : RoomDatabase() {
 
     abstract fun recurringTransactionDao(): RecurringTransactionDao
 
+    abstract fun cardNotificationDao(): CardNotificationDao
+
     companion object {
         /** DB 파일 이름 */
         const val NAME = "cashnote.db"
 
         /** DB 스키마 버전. 백업 파일에 참고용으로도 남긴다(#124) */
-        const val VERSION = 9
+        const val VERSION = 10
     }
 }

@@ -192,4 +192,22 @@ class SettingsRepositoryImplTest {
 
         assertEquals(12L, repository.observePendingCardDismissedId().first())
     }
+
+    // 카드 결제 알림 자동 입력 (#130)
+
+    @Test
+    fun cardNotificationEnabled_initiallyOff() = runTest {
+        assertEquals(false, repository().observeCardNotificationEnabled().first())
+    }
+
+    @Test
+    fun setCardNotificationEnabled_emitsSavedValue() = runTest {
+        val repository = repository()
+
+        repository.setCardNotificationEnabled(true)
+        assertEquals(true, repository.observeCardNotificationEnabled().first())
+
+        repository.setCardNotificationEnabled(false)
+        assertEquals(false, repository.observeCardNotificationEnabled().first())
+    }
 }

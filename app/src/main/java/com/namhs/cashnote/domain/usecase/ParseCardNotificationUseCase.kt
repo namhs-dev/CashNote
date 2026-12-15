@@ -3,6 +3,7 @@ package com.namhs.cashnote.domain.usecase
 import com.namhs.cashnote.domain.model.CardCompany
 import com.namhs.cashnote.domain.model.CardNotification
 import com.namhs.cashnote.domain.model.CardNotificationResult
+import com.namhs.cashnote.domain.model.CardNotificationSource
 import javax.inject.Inject
 
 /**
@@ -23,8 +24,20 @@ class ParseCardNotificationUseCase @Inject constructor() {
         return if (CANCEL_WORD in text) {
             CardNotificationResult.Cancellation(amount, notification.postedAt)
         } else {
-            CardNotificationResult.Payment(company, amount, notification.postedAt)
+            CardNotificationResult.Payment(
+                company = company,
+                amount = amount,
+                postedAt = notification.postedAt,
+                source = sourceOf(notification.packageName)
+            )
         }
+    }
+
+    /** 출처가 확정된 알림이 온 곳. 카카오톡·문자 앱이 아니면 카드사 앱이다 */
+    private fun sourceOf(packageName: String): CardNotificationSource = when (packageName) {
+        CardNotification.KAKAO_TALK_PACKAGE -> CardNotificationSource.KAKAO_TALK
+        in CardNotification.SMS_PACKAGES -> CardNotificationSource.SMS
+        else -> CardNotificationSource.CARD_APP
     }
 
     /** 1단계: 출처. 패키지로 먼저 거르고, 카카오톡·문자는 제목이나 본문 첫머리의 카드사 이름을 본다 */

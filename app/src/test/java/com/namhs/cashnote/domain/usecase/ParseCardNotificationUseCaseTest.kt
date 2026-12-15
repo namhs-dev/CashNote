@@ -3,6 +3,10 @@ package com.namhs.cashnote.domain.usecase
 import com.namhs.cashnote.domain.model.CardCompany
 import com.namhs.cashnote.domain.model.CardNotification
 import com.namhs.cashnote.domain.model.CardNotificationResult
+import com.namhs.cashnote.domain.model.CardNotificationSource
+import com.namhs.cashnote.domain.model.CardNotificationSource.CARD_APP
+import com.namhs.cashnote.domain.model.CardNotificationSource.KAKAO_TALK
+import com.namhs.cashnote.domain.model.CardNotificationSource.SMS
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -24,8 +28,11 @@ class ParseCardNotificationUseCaseTest {
 
     private fun sms(sender: String?, text: String?) = notification(SAMSUNG_MESSAGES, sender, text)
 
-    private fun payment(amount: Long, company: CardCompany = CardCompany.SAMSUNG) =
-        CardNotificationResult.Payment(company, amount, postedAt)
+    private fun payment(
+        amount: Long,
+        source: CardNotificationSource,
+        company: CardCompany = CardCompany.SAMSUNG
+    ) = CardNotificationResult.Payment(company, amount, postedAt, source)
 
     private fun cancellation(amount: Long) = CardNotificationResult.Cancellation(amount, postedAt)
 
@@ -43,7 +50,7 @@ class ParseCardNotificationUseCaseTest {
             누적금액: 345,600원
         """.trimIndent()
 
-        assertEquals(payment(12_000), parse(kakao("삼성카드", text)))
+        assertEquals(payment(12_000, KAKAO_TALK), parse(kakao("삼성카드", text)))
     }
 
     @Test
@@ -58,7 +65,7 @@ class ParseCardNotificationUseCaseTest {
             누적금액: 705,600원
         """.trimIndent()
 
-        assertEquals(payment(360_000), parse(kakao("삼성카드", text)))
+        assertEquals(payment(360_000, KAKAO_TALK), parse(kakao("삼성카드", text)))
     }
 
     @Test
@@ -87,7 +94,7 @@ class ParseCardNotificationUseCaseTest {
             누적345,600원
         """.trimIndent()
 
-        assertEquals(payment(12_000), parse(sms("15888900", text)))
+        assertEquals(payment(12_000, SMS), parse(sms("15888900", text)))
     }
 
     @Test
@@ -99,13 +106,13 @@ class ParseCardNotificationUseCaseTest {
             12/15 12:34 가나다식당
         """.trimIndent()
 
-        assertEquals(payment(12_000), parse(sms("15888900", text)))
+        assertEquals(payment(12_000, SMS), parse(sms("15888900", text)))
     }
 
     @Test
     fun sms_bracketNameWithoutWebHeader_isPayment() {
         assertEquals(
-            payment(12_000),
+            payment(12_000, SMS),
             parse(sms("15888900", "[삼성카드] 김*수님 12,000원 일시불 승인 12/15 12:34 가나다식당"))
         )
     }
@@ -118,7 +125,7 @@ class ParseCardNotificationUseCaseTest {
             김*수님 12,000원 일시불 승인
         """.trimIndent()
 
-        assertEquals(payment(12_000), parse(sms("삼성카드", text)))
+        assertEquals(payment(12_000, SMS), parse(sms("삼성카드", text)))
     }
 
     @Test
@@ -131,7 +138,7 @@ class ParseCardNotificationUseCaseTest {
             누적2,695,600원
         """.trimIndent()
 
-        assertEquals(payment(2_350_000), parse(sms("15888900", text)))
+        assertEquals(payment(2_350_000, SMS), parse(sms("15888900", text)))
     }
 
     @Test
@@ -149,11 +156,11 @@ class ParseCardNotificationUseCaseTest {
     @Test
     fun sms_otherCardNames_areRecognized() {
         assertEquals(
-            payment(8_500, CardCompany.KB),
+            payment(8_500, SMS, CardCompany.KB),
             parse(sms("15881688", "[Web발신]\n[KB국민카드]0000승인\n김*수님\n8,500원 일시불"))
         )
         assertEquals(
-            payment(8_500, CardCompany.SHINHAN),
+            payment(8_500, SMS, CardCompany.SHINHAN),
             parse(sms("15447200", "[Web발신]\n신한카드(0000)승인 김*수 8,500원(일시불)"))
         )
     }
@@ -163,7 +170,7 @@ class ParseCardNotificationUseCaseTest {
     @Test
     fun cardApp_isPaymentByPackage() {
         assertEquals(
-            payment(45_000, CardCompany.HYUNDAI),
+            payment(45_000, CARD_APP, CardCompany.HYUNDAI),
             parse(notification("com.hyundaicard.appcard", "결제 알림", "45,000원 결제가 승인되었습니다"))
         )
     }
