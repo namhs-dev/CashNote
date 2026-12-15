@@ -4,6 +4,7 @@ import com.namhs.cashnote.domain.model.BudgetLevel
 import com.namhs.cashnote.domain.model.NotificationSettings
 import com.namhs.cashnote.domain.model.ThemeMode
 import com.namhs.cashnote.domain.repository.SettingsRepository
+import java.time.Instant
 import java.time.LocalTime
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
@@ -89,5 +90,24 @@ class FakeSettingsRepository(initialDefaultCurrency: String? = null) : SettingsR
 
     override suspend fun setCardNotificationEnabled(enabled: Boolean) {
         cardNotificationEnabled.value = enabled
+    }
+
+    /** 홈의 카드 결제 대기 카드를 닫을 때 저장한 가장 큰 대기 id (#130) */
+    val cardPaymentCardDismissedId = MutableStateFlow<Long?>(null)
+
+    override fun observeCardPaymentCardDismissedId(): Flow<Long?> = cardPaymentCardDismissedId
+
+    override suspend fun setCardPaymentCardDismissedId(pendingId: Long) {
+        cardPaymentCardDismissedId.value = pendingId
+    }
+
+    /** 카드 결제 알림을 받는 곳마다 마지막으로 처리한 메시지 시각 (#130) */
+    val cardNotificationProcessedAt = mutableMapOf<String, Instant>()
+
+    override suspend fun getCardNotificationProcessedAt(channel: String): Instant? =
+        cardNotificationProcessedAt[channel]
+
+    override suspend fun setCardNotificationProcessedAt(channel: String, processedAt: Instant) {
+        cardNotificationProcessedAt[channel] = processedAt
     }
 }

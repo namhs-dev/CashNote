@@ -62,7 +62,7 @@ class CardNotificationListener : NotificationListenerService() {
         val notification = cardNotificationOf(
             packageName = sbn.packageName,
             notification = sbn.notification,
-            postedAt = Instant.ofEpochMilli(sbn.postTime)
+            postTime = Instant.ofEpochMilli(sbn.postTime)
         ) ?: return
         if (!recent.markIfNew(sbn.key, notification.text)) return
 

@@ -99,6 +99,7 @@ fun SettingsRoute(
     onNavigateToCategoryManage: () -> Unit,
     onNavigateToRecurringList: () -> Unit,
     onNavigateToOssLicenses: () -> Unit,
+    onNavigateToCardNotification: () -> Unit,
     onNavigateToOnboarding: () -> Unit,
     onNavigateToAppLockPin: (AppLockPinMode) -> Unit,
     // PIN 입력 화면에서 돌아올 때 받은 결과. 스낵바로 알린 뒤 onAppLockPinResultShown으로 지운다
@@ -167,6 +168,8 @@ fun SettingsRoute(
                 SettingsSideEffect.NavigateToRecurringList -> onNavigateToRecurringList()
 
                 SettingsSideEffect.NavigateToOssLicenses -> onNavigateToOssLicenses()
+
+                SettingsSideEffect.NavigateToCardNotification -> onNavigateToCardNotification()
 
                 SettingsSideEffect.NavigateToOnboarding -> onNavigateToOnboarding()
 
@@ -799,6 +802,13 @@ private fun NotificationItems(
         description = stringResource(R.string.settings_budget_alert_description),
         checked = settings.budgetAlertEnabled,
         onCheckedChange = { onIntent(SettingsIntent.BudgetAlertToggled(it)) }
+    )
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.card_notification_title)) },
+        supportingContent = {
+            Text(stringResource(R.string.settings_card_notification_description))
+        },
+        modifier = Modifier.clickable { onIntent(SettingsIntent.CardNotificationClicked) }
     )
 }
 

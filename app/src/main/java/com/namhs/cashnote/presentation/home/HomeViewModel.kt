@@ -7,16 +7,22 @@ import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionWithCategory
 import com.namhs.cashnote.domain.usecase.AddTransactionUseCase
 import com.namhs.cashnote.domain.usecase.DeleteTransactionUseCase
+import com.namhs.cashnote.domain.usecase.DismissCancelNoticeUseCase
+import com.namhs.cashnote.domain.usecase.DismissCardPaymentCardUseCase
 import com.namhs.cashnote.domain.usecase.DismissPendingPaymentCardUseCase
 import com.namhs.cashnote.domain.usecase.GetBudgetStatusUseCase
 import com.namhs.cashnote.domain.usecase.GetMonthlySummaryUseCase
 import com.namhs.cashnote.domain.usecase.GetMonthlyTransactionsUseCase
+import com.namhs.cashnote.domain.usecase.ObserveCardPaymentCardUseCase
+import com.namhs.cashnote.domain.usecase.ObserveLatestCancelNoticeUseCase
 import com.namhs.cashnote.domain.usecase.ObservePendingPaymentCardUseCase
 import com.namhs.cashnote.domain.usecase.SetMonthlyBudgetUseCase
 import com.namhs.cashnote.domain.usecase.ShareMonthlyCsvUseCase
 import com.namhs.cashnote.presentation.base.MviViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,7 +45,11 @@ class HomeViewModel @Inject constructor(
     private val setMonthlyBudget: SetMonthlyBudgetUseCase,
     private val shareMonthlyCsv: ShareMonthlyCsvUseCase,
     observePendingPaymentCard: ObservePendingPaymentCardUseCase,
-    private val dismissPendingPaymentCard: DismissPendingPaymentCardUseCase
+    private val dismissPendingPaymentCard: DismissPendingPaymentCardUseCase,
+    observeCardPaymentCard: ObserveCardPaymentCardUseCase,
+    private val dismissCardPaymentCard: DismissCardPaymentCardUseCase,
+    observeLatestCancelNotice: ObserveLatestCancelNoticeUseCase,
+    private val dismissCancelNotice: DismissCancelNoticeUseCase
 ) : MviViewModel<HomeUiState, HomeIntent, HomeSideEffect>(
     // 프로세스가 정리됐다가 복원되면 보던 월에서 다시 시작한다
     HomeUiState(
@@ -50,11 +60,21 @@ class HomeViewModel @Inject constructor(
     // 실행 취소용으로 마지막에 삭제한 거래를 보관한다. 새로 삭제하면 덮어쓴다
     private var recentlyDeleted: Transaction? = null
 
+    // 취소 안내를 눌러 옮겨 간 달의 목록이 불러와지면 스크롤할 날짜 (#130)
+    private var pendingScrollDate: LocalDate? = null
+
     init {
         observeMonth()
         // 입력 대기는 월과 상관없이 모든 달에서 같은 카드를 보여 준다 (#187)
         observePendingPaymentCard()
             .onEach { card -> setState { copy(pendingCard = card) } }
+            .launchIn(viewModelScope)
+        // 카드 결제 대기도 월과 상관없이 같은 카드를 보여 준다 (#130)
+        observeCardPaymentCard()
+            .onEach { card -> setState { copy(cardPaymentCard = card) } }
+            .launchIn(viewModelScope)
+        observeLatestCancelNotice()
+            .onEach { notice -> setState { copy(cancelNotice = notice) } }
             .launchIn(viewModelScope)
     }
 
@@ -83,15 +103,27 @@ class HomeViewModel @Inject constructor(
 
             HomeIntent.PendingCardClicked -> postSideEffect(HomeSideEffect.NavigateToPendingList)
 
-            HomeIntent.PendingCardDismissed -> dismissPendingCard()
+            HomeIntent.PendingCardDismissed -> dismissCard { dismissPendingPaymentCard() }
+
+            HomeIntent.CardPaymentCardClicked ->
+                postSideEffect(HomeSideEffect.NavigateToCardPaymentList)
+
+            HomeIntent.CardPaymentCardDismissed -> dismissCard { dismissCardPaymentCard() }
+
+            HomeIntent.CancelNoticeClicked -> showCancelNoticeDate()
+
+            HomeIntent.CancelNoticeDismissed -> {
+                val id = currentState.cancelNotice?.id ?: return
+                dismissCard { dismissCancelNotice(id) }
+            }
         }
     }
 
     // 닫은 id가 저장되면 카드 Flow가 숨김으로 바뀐다. 실패해도 카드가 남을 뿐이라 따로 알리지 않는다
-    private fun dismissPendingCard() {
+    private fun dismissCard(dismiss: suspend () -> Unit) {
         viewModelScope.launch {
             try {
-                dismissPendingPaymentCard()
+                dismiss()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -137,9 +169,10 @@ class HomeViewModel @Inject constructor(
                         getMonthlySummary(month),
                         getBudgetStatus(month),
                         ::Triple
-                    )
+                    ).map { month to it }
                 }
-                .collect { (items, summary, budget) ->
+                .collect { (month, content) ->
+                    val (items, summary, budget) = content
                     setState {
                         copy(
                             isLoading = false,
@@ -148,6 +181,7 @@ class HomeViewModel @Inject constructor(
                             budget = budget
                         )
                     }
+                    scrollIfPending(loadedMonth = month)
                 }
         }
     }
@@ -169,9 +203,35 @@ class HomeViewModel @Inject constructor(
     }
 
     private fun moveMonth(offset: Long) {
-        val month = currentState.month.plusMonths(offset)
+        showMonth(currentState.month.plusMonths(offset))
+    }
+
+    private fun showMonth(month: YearMonth) {
         savedStateHandle[KEY_MONTH] = month.toString()
         setState { copy(month = month) }
+    }
+
+    /**
+     * 취소 안내의 날짜가 있는 달로 옮기고, 그 달 목록을 불러온 뒤 그 날짜 묶음까지 스크롤한다 (#130).
+     * 이미 그 달을 보고 있으면 바로 스크롤한다. 안내는 사용자가 닫을 때까지 남긴다
+     */
+    private fun showCancelNoticeDate() {
+        val notice = currentState.cancelNotice ?: return
+        val date = notice.postedAt.atZone(ZoneId.systemDefault()).toLocalDate()
+        pendingScrollDate = date
+        if (YearMonth.from(date) == currentState.month) {
+            scrollIfPending(loadedMonth = currentState.month)
+        } else {
+            showMonth(YearMonth.from(date))
+        }
+    }
+
+    // 옮겨 간 달의 목록이 화면 상태에 들어간 뒤에만 스크롤을 보낸다. 이전 달 목록이 늦게 도착해도 보내지 않는다
+    private fun scrollIfPending(loadedMonth: YearMonth) {
+        val date = pendingScrollDate ?: return
+        if (YearMonth.from(date) != loadedMonth) return
+        pendingScrollDate = null
+        postSideEffect(HomeSideEffect.ScrollToDate(date))
     }
 
     private fun delete(transactionId: Long) {

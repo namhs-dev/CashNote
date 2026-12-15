@@ -39,6 +39,14 @@ sealed interface CashNoteDestination {
     @Serializable
     data class AppLockPin(val mode: AppLockPinMode) : CashNoteDestination
 
+    // 카드 결제 기록 대기 목록 (탭 아님, #130). 홈 카드에서 연다
+    @Serializable
+    data object CardPaymentList : CashNoteDestination
+
+    // 설정 > 카드 결제 알림으로 입력 켜기·끄기 (탭 아님, #130)
+    @Serializable
+    data object CardNotificationSettings : CashNoteDestination
+
     // 설정 > 오픈소스 라이선스 화면 (탭 아님)
     @Serializable
     data object OssLicenses : CashNoteDestination
@@ -54,6 +62,8 @@ sealed interface CashNoteDestination {
     data class TransactionEdit(
         val transactionId: Long = 0,
         val recurringId: Long = 0,
-        val recurringDueDate: Long = 0
+        val recurringDueDate: Long = 0,
+        // 새 거래에서 0이 아니면 그 카드 결제 대기(알림의 금액·날짜·카드사)로 채운다 (#130)
+        val cardPaymentId: Long = 0
     ) : CashNoteDestination
 }

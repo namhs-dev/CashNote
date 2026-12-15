@@ -4,11 +4,14 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.model.BudgetLevel
+import com.namhs.cashnote.domain.model.CardCompany
+import com.namhs.cashnote.domain.model.CardNotificationSource
 import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.model.ForeignAmount
 import com.namhs.cashnote.domain.model.NotificationSettings
 import com.namhs.cashnote.domain.model.PaymentMethod
+import com.namhs.cashnote.domain.model.PendingCardPayment
 import com.namhs.cashnote.domain.model.RecurringAmountRequest
 import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.Transaction
@@ -19,16 +22,19 @@ import com.namhs.cashnote.domain.usecase.GetBudgetStatusUseCase
 import com.namhs.cashnote.domain.usecase.GetCategoriesUseCase
 import com.namhs.cashnote.domain.usecase.GetDefaultCurrencyUseCase
 import com.namhs.cashnote.domain.usecase.GetExchangeRatesUseCase
+import com.namhs.cashnote.domain.usecase.GetPendingCardPaymentUseCase
 import com.namhs.cashnote.domain.usecase.GetRecurringTransactionUseCase
 import com.namhs.cashnote.domain.usecase.GetTransactionUseCase
 import com.namhs.cashnote.domain.usecase.ObserveNetworkStatusUseCase
 import com.namhs.cashnote.domain.usecase.ObserveShouldHideAmountUseCase
+import com.namhs.cashnote.domain.usecase.RecordCardPaymentUseCase
 import com.namhs.cashnote.domain.usecase.RecordRecurringPaymentUseCase
 import com.namhs.cashnote.domain.usecase.RefreshExchangeRatesUseCase
 import com.namhs.cashnote.domain.usecase.ShouldHideAmountUseCase
 import com.namhs.cashnote.domain.usecase.UpdateTransactionUseCase
 import com.namhs.cashnote.testing.FakeAppLockRepository
 import com.namhs.cashnote.testing.FakeBudgetRepository
+import com.namhs.cashnote.testing.FakeCardPaymentRepository
 import com.namhs.cashnote.testing.FakeCategoryRepository
 import com.namhs.cashnote.testing.FakeExchangeRateRepository
 import com.namhs.cashnote.testing.FakeNetworkMonitor
@@ -42,6 +48,7 @@ import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -103,6 +110,10 @@ class TransactionEditViewModelTest {
         amountVaries = true
     )
     private val recurringRepository = FakeRecurringTransactionRepository(listOf(gasBill))
+
+    // 카드 결제 대기 (#130). 한국 시간 낮이라 어느 시간대에서도 날짜가 크게 어긋나지 않는다
+    private val cardPaymentRepository = FakeCardPaymentRepository()
+    private val cardPostedAt = Instant.parse("2026-12-15T03:34:00Z")
 
     // 반복 거래 금액 입력 알림으로 열기 (#104)
 
@@ -232,6 +243,126 @@ class TransactionEditViewModelTest {
         assertEquals(1, transactionRepository.added.size)
         assertEquals(setOf(pending), recurringRepository.pendingPayments.value)
         assertTrue(notifier.recurringAmountCanceled.isEmpty())
+    }
+
+    // 카드 결제 대기에서 열기 (#130)
+
+    @Test
+    fun init_fromCardPayment_fillsAmountDateAndCard() {
+        // 기본 통화를 외화로 정해 두어도 카드 결제 알림은 원화로 채운다
+        settingsRepository.defaultCurrency.value = "USD"
+        addCardPayment()
+
+        val state = viewModel(cardPaymentId = 1).uiState.value
+
+        assertFalse(state.isEditMode)
+        assertFalse(state.isLoading)
+        assertNull(state.currencyCode)
+        assertEquals(TransactionType.EXPENSE, state.type)
+        assertEquals("12000", state.amountInput)
+        assertEquals(cardPostedAt.atZone(ZoneId.systemDefault()).toLocalDate(), state.date)
+        assertEquals(PaymentMethod.CARD, state.paymentMethod)
+        assertEquals(CardCompany.SAMSUNG, state.cardCompany)
+        // 카테고리와 메모는 사용자가 채운다
+        assertNull(state.selectedCategoryId)
+        assertEquals("", state.memo)
+    }
+
+    @Test
+    fun memoHint_fromCardPayment_showsOnlyWhileMemoEmpty() {
+        addCardPayment()
+        val viewModel = viewModel(cardPaymentId = 1)
+        assertEquals(CardCompany.SAMSUNG, viewModel.uiState.value.memoHintCompany)
+
+        viewModel.onIntent(TransactionEditIntent.MemoChanged("점"))
+        assertNull(viewModel.uiState.value.memoHintCompany)
+
+        // 메모를 다 지우면 다시 보인다
+        viewModel.onIntent(TransactionEditIntent.MemoChanged(""))
+        assertEquals(CardCompany.SAMSUNG, viewModel.uiState.value.memoHintCompany)
+    }
+
+    @Test
+    fun memoHint_otherForms_neverShown() {
+        // 새 거래, 수정, 반복 거래 결제는 카드사가 없으므로 메모 칸 아래 안내가 없다
+        assertNull(viewModel().uiState.value.memoHintCompany)
+        assertNull(viewModel(transactionId = existing.id).uiState.value.memoHintCompany)
+        assertNull(
+            viewModel(recurringId = gasBill.id, recurringDueDate = LocalDate.of(2026, 11, 20))
+                .uiState.value.memoHintCompany
+        )
+    }
+
+    @Test
+    fun init_fromMissingCardPayment_showsMessageAndEmptyForm() = runTest {
+        val viewModel = viewModel(cardPaymentId = 99)
+
+        viewModel.sideEffect.test {
+            assertEquals(
+                TransactionEditSideEffect.ShowMessage(R.string.card_payment_not_found),
+                awaitItem()
+            )
+        }
+        val state = viewModel.uiState.value
+        assertFalse(state.isLoading)
+        assertEquals("", state.amountInput)
+        assertNull(state.cardCompany)
+    }
+
+    @Test
+    fun saveFromCardPayment_recordsAndRemovesPending() = runTest {
+        addCardPayment()
+        addCardPayment(amount = 8_000)
+        val viewModel = viewModel(cardPaymentId = 1)
+        viewModel.onIntent(TransactionEditIntent.CategorySelected(food.id))
+        viewModel.onIntent(TransactionEditIntent.MemoChanged("점심"))
+        // 날짜를 바꿔 저장해도 연 대기가 빠진다
+        viewModel.onIntent(TransactionEditIntent.DateSelected(LocalDate.of(2026, 12, 14)))
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(TransactionEditIntent.SaveClicked)
+
+            assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
+        }
+        // 대기 해소와 한 트랜잭션으로 저장한다
+        assertTrue(transactionRepository.added.isEmpty())
+        val saved = cardPaymentRepository.recorded.single()
+        assertEquals(12_000L, saved.amount)
+        assertEquals(LocalDate.of(2026, 12, 14), saved.date)
+        assertEquals("점심", saved.memo)
+        assertEquals(food.id, saved.categoryId)
+        assertEquals(PaymentMethod.CARD, saved.paymentMethod)
+        assertEquals(listOf(2L), cardPaymentRepository.pending.value.map { it.id })
+    }
+
+    @Test
+    fun saveFromCardPayment_failure_keepsPendingAndShowsMessage() = runTest {
+        addCardPayment()
+        cardPaymentRepository.failRecord = true
+        val viewModel = viewModel(cardPaymentId = 1)
+        viewModel.onIntent(TransactionEditIntent.CategorySelected(food.id))
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(TransactionEditIntent.SaveClicked)
+
+            assertEquals(
+                TransactionEditSideEffect.ShowMessage(R.string.transaction_save_failed),
+                awaitItem()
+            )
+        }
+        assertEquals(1, cardPaymentRepository.pending.value.size)
+        assertFalse(viewModel.uiState.value.isSaving)
+    }
+
+    private fun addCardPayment(amount: Long = 12_000) = runBlocking {
+        cardPaymentRepository.addPending(
+            PendingCardPayment(
+                company = CardCompany.SAMSUNG,
+                amount = amount,
+                postedAt = cardPostedAt,
+                source = CardNotificationSource.SMS
+            )
+        )
     }
 
     // 초기 상태
@@ -818,12 +949,14 @@ class TransactionEditViewModelTest {
     private fun viewModel(
         transactionId: Long = 0,
         recurringId: Long = 0,
-        recurringDueDate: LocalDate? = null
+        recurringDueDate: LocalDate? = null,
+        cardPaymentId: Long = 0
     ) = TransactionEditViewModel(
         savedStateHandle = SavedStateHandle(
             buildMap {
                 put(TransactionEditViewModel.ARG_TRANSACTION_ID, transactionId)
                 put(TransactionEditViewModel.ARG_RECURRING_ID, recurringId)
+                put(TransactionEditViewModel.ARG_CARD_PAYMENT_ID, cardPaymentId)
                 recurringDueDate?.let {
                     put(TransactionEditViewModel.ARG_RECURRING_DUE_DATE, it.toEpochDay())
                 }
@@ -844,7 +977,9 @@ class TransactionEditViewModelTest {
             ShouldHideAmountUseCase(ObserveShouldHideAmountUseCase(FakeAppLockRepository()))
         ),
         getRecurringTransaction = GetRecurringTransactionUseCase(recurringRepository),
-        recordRecurringPayment = RecordRecurringPaymentUseCase(recurringRepository, notifier)
+        recordRecurringPayment = RecordRecurringPaymentUseCase(recurringRepository, notifier),
+        getPendingCardPayment = GetPendingCardPaymentUseCase(cardPaymentRepository),
+        recordCardPayment = RecordCardPaymentUseCase(cardPaymentRepository)
     )
 
     // 예산 알림

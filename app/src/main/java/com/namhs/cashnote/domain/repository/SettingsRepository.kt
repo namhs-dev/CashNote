@@ -3,6 +3,7 @@ package com.namhs.cashnote.domain.repository
 import com.namhs.cashnote.domain.model.BudgetLevel
 import com.namhs.cashnote.domain.model.NotificationSettings
 import com.namhs.cashnote.domain.model.ThemeMode
+import java.time.Instant
 import java.time.LocalTime
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
@@ -58,4 +59,17 @@ interface SettingsRepository {
     fun observeCardNotificationEnabled(): Flow<Boolean>
 
     suspend fun setCardNotificationEnabled(enabled: Boolean)
+
+    /** 홈의 카드 결제 대기 카드를 닫을 때 있던 가장 큰 대기 id. 닫은 적이 없으면 null (#130) */
+    fun observeCardPaymentCardDismissedId(): Flow<Long?>
+
+    suspend fun setCardPaymentCardDismissedId(pendingId: Long)
+
+    /**
+     * 카드 결제 알림을 받는 곳([channel])마다 마지막으로 처리한 메시지 시각 (#130). 처리한 적이 없으면 null.
+     * 앱이 다시 시작된 뒤 다시 올라온 알림을 거를 때 쓴다. 앱 백업 파일에는 넣지 않는다
+     */
+    suspend fun getCardNotificationProcessedAt(channel: String): Instant?
+
+    suspend fun setCardNotificationProcessedAt(channel: String, processedAt: Instant)
 }

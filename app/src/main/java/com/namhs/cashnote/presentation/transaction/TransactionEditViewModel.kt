@@ -5,15 +5,19 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.model.ForeignAmount
+import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.Transaction
+import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.domain.usecase.AddTransactionUseCase
 import com.namhs.cashnote.domain.usecase.CheckBudgetAlertUseCase
 import com.namhs.cashnote.domain.usecase.GetCategoriesUseCase
 import com.namhs.cashnote.domain.usecase.GetDefaultCurrencyUseCase
 import com.namhs.cashnote.domain.usecase.GetExchangeRatesUseCase
+import com.namhs.cashnote.domain.usecase.GetPendingCardPaymentUseCase
 import com.namhs.cashnote.domain.usecase.GetRecurringTransactionUseCase
 import com.namhs.cashnote.domain.usecase.GetTransactionUseCase
 import com.namhs.cashnote.domain.usecase.ObserveNetworkStatusUseCase
+import com.namhs.cashnote.domain.usecase.RecordCardPaymentUseCase
 import com.namhs.cashnote.domain.usecase.RecordRecurringPaymentUseCase
 import com.namhs.cashnote.domain.usecase.RefreshExchangeRatesUseCase
 import com.namhs.cashnote.domain.usecase.UpdateTransactionUseCase
@@ -22,6 +26,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -44,7 +49,9 @@ class TransactionEditViewModel @Inject constructor(
     private val getDefaultCurrency: GetDefaultCurrencyUseCase,
     private val checkBudgetAlert: CheckBudgetAlertUseCase,
     private val getRecurringTransaction: GetRecurringTransactionUseCase,
-    private val recordRecurringPayment: RecordRecurringPaymentUseCase
+    private val recordRecurringPayment: RecordRecurringPaymentUseCase,
+    private val getPendingCardPayment: GetPendingCardPaymentUseCase,
+    private val recordCardPayment: RecordCardPaymentUseCase
 ) : MviViewModel<TransactionEditUiState, TransactionEditIntent, TransactionEditSideEffect>(
     TransactionEditUiState(date = LocalDate.now())
 ) {
@@ -54,6 +61,9 @@ class TransactionEditViewModel @Inject constructor(
     // 금액 변동 반복 거래의 금액 입력 알림으로 열었을 때 채울 반복 거래와 결제일 (#104)
     private val recurringId: Long = savedStateHandle.get<Long>(ARG_RECURRING_ID) ?: 0L
     private val recurringDueDate: Long = savedStateHandle.get<Long>(ARG_RECURRING_DUE_DATE) ?: 0L
+
+    // 카드 결제 알림으로 감지한 결제 대기에서 열었을 때 채울 대기 (#130)
+    private val cardPaymentId: Long = savedStateHandle.get<Long>(ARG_CARD_PAYMENT_ID) ?: 0L
 
     // 수정 모드에서 불러온 원본. 저장 시 id와 createdAt, 같은 통화의 적용 환율을 유지하는 데 쓴다
     private var original: Transaction? = null
@@ -72,6 +82,8 @@ class TransactionEditViewModel @Inject constructor(
                 recurringId,
                 LocalDate.ofEpochDay(recurringDueDate)
             )
+
+            cardPaymentId != 0L -> fillFromCardPayment(cardPaymentId)
 
             else -> applyDefaultCurrency()
         }
@@ -248,6 +260,35 @@ class TransactionEditViewModel @Inject constructor(
         }
     }
 
+    /**
+     * 카드 결제 대기로 새 지출 입력을 채운다: 원화, 카드, 알림의 금액, 알림 시각의 날짜.
+     * 카테고리와 메모는 사용자가 채우도록 비워 두고, 메모 칸에 카드사 이름으로 안내만 한다.
+     * 대기가 이미 없으면(건너뛰었거나 기록함) 빈 입력 화면으로 두고 알린다
+     */
+    private fun fillFromCardPayment(id: Long) {
+        setState { copy(isLoading = true) }
+        viewModelScope.launch {
+            val payment = getPendingCardPayment(id)
+            if (payment == null) {
+                setState { copy(isLoading = false) }
+                showMessage(R.string.card_payment_not_found)
+                applyDefaultCurrency()
+                return@launch
+            }
+            setState {
+                copy(
+                    isLoading = false,
+                    currencyCode = null,
+                    type = TransactionType.EXPENSE,
+                    amountInput = payment.amount.toString(),
+                    date = payment.postedAt.atZone(ZoneId.systemDefault()).toLocalDate(),
+                    paymentMethod = PaymentMethod.CARD,
+                    cardCompany = payment.company
+                ).withResolvedRate()
+            }
+        }
+    }
+
     private fun save() {
         val state = currentState
         if (!state.isSaveEnabled) return
@@ -292,7 +333,10 @@ class TransactionEditViewModel @Inject constructor(
                         foreign = foreign,
                         paymentMethod = state.paymentMethod
                     )
-                    if (recurringId != 0L) {
+                    if (cardPaymentId != 0L) {
+                        // 카드 결제 대기에서 열었으면 저장하면서 대기에서 뺀다 (#130)
+                        recordCardPayment(transaction, cardPaymentId)
+                    } else if (recurringId != 0L) {
                         // 반복 거래 결제로 열었으면 저장하면서 입력 대기에서 뺀다(#187). 날짜를 바꿔도 연 결제일로 찾는다
                         recordRecurringPayment(
                             transaction,
@@ -350,6 +394,9 @@ class TransactionEditViewModel @Inject constructor(
 
         /** CashNoteDestination.TransactionEdit.recurringDueDate (epochDay) */
         internal const val ARG_RECURRING_DUE_DATE = "recurringDueDate"
+
+        /** CashNoteDestination.TransactionEdit.cardPaymentId */
+        internal const val ARG_CARD_PAYMENT_ID = "cardPaymentId"
 
         // 999,999,999,999원까지 입력할 수 있다
         private const val MAX_AMOUNT_DIGITS = 12

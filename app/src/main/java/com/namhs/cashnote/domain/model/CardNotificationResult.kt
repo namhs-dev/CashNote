@@ -13,7 +13,13 @@ sealed interface CardNotificationResult {
     ) : CardNotificationResult
 
     /** 승인 취소·환불. 기록한 내역을 지우라는 홈 안내에만 쓴다. 내역을 자동으로 지우지 않는다 */
-    data class Cancellation(val amount: Long, val postedAt: Instant) : CardNotificationResult
+    // company·source는 같은 알림이 다시 올라온 것인지 가릴 때만 쓰고 저장하지 않는다
+    data class Cancellation(
+        val company: CardCompany,
+        val amount: Long,
+        val postedAt: Instant,
+        val source: CardNotificationSource
+    ) : CardNotificationResult
 
     /** 카드사 알림이 아니거나 금액을 찾지 못했다. 아무것도 남기지 않는다 */
     data object Ignored : CardNotificationResult

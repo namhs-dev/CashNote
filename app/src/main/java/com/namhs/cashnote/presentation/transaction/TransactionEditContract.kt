@@ -1,6 +1,7 @@
 package com.namhs.cashnote.presentation.transaction
 
 import androidx.annotation.StringRes
+import com.namhs.cashnote.domain.model.CardCompany
 import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.model.ForeignAmount
@@ -44,12 +45,18 @@ data class TransactionEditUiState(
      * 값으로 채우지 않고 금액 칸 안내로만 보여 준다 (#104)
      */
     val expectedAmount: Long? = null,
+    /** 카드 결제 대기에서 열었을 때 그 카드사. 메모 칸 안내에만 쓴다 (#130) */
+    val cardCompany: CardCompany? = null,
     /** 저장 시 금액이 비었거나 0 이하였다 */
     val isAmountError: Boolean = false,
     /** 저장 시 카테고리를 고르지 않았다 */
     val isCategoryError: Boolean = false,
     val isSaving: Boolean = false
 ) {
+    /** 메모 칸 아래 "○○카드 결제 내용을 입력하세요" 안내의 카드사. 카드 결제 대기에서 열었고 메모가 비어 있을 때만 있다 (#130) */
+    val memoHintCompany: CardCompany?
+        get() = cardCompany?.takeIf { memo.isEmpty() }
+
     /** 불러오거나 저장하는 중에는 저장 버튼을 막는다 */
     val isSaveEnabled: Boolean
         get() = !isLoading && !isSaving
