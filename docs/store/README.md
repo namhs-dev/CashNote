@@ -10,6 +10,7 @@
 | `screenshots/04-category-manage.png` | 카테고리 관리 |
 | `screenshots/05-home-dark.png` | 내역 다크 모드 |
 | `screenshots/06-recurring.png` | 반복 거래: 매달 결제일 자동 기록, 금액 변동은 알림 후 입력 |
+| `screenshots/07-card-payment.png` | 카드 결제 기록 대기: 카드 결제 알림에서 찾은 금액을 확인 후 기록 |
 
 모두 1080×1920(9:16), 알파 채널 없는 24비트 PNG로 Play 규격에 맞는다.
 

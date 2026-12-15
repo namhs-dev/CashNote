@@ -1,12 +1,15 @@
 package com.namhs.cashnote.store
 
 import com.namhs.cashnote.domain.model.BudgetStatus
+import com.namhs.cashnote.domain.model.CardCompany
+import com.namhs.cashnote.domain.model.CardNotificationSource
 import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.CategoryExpense
 import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.model.ForeignAmount
 import com.namhs.cashnote.domain.model.MonthlySummary
 import com.namhs.cashnote.domain.model.PaymentMethod
+import com.namhs.cashnote.domain.model.PendingCardPayment
 import com.namhs.cashnote.domain.model.PercentRounding
 import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.RecurringTransactionWithCategory
@@ -14,6 +17,7 @@ import com.namhs.cashnote.domain.model.StatisticsPeriod
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.domain.model.TransactionWithCategory
+import com.namhs.cashnote.presentation.cardpayment.CardPaymentListUiState
 import com.namhs.cashnote.presentation.category.CategoryManageUiState
 import com.namhs.cashnote.presentation.home.DailyTransactions
 import com.namhs.cashnote.presentation.home.HomeUiState
@@ -153,6 +157,42 @@ object StoreSampleData {
             recurring(4, "가스비", 48_000, housing, PaymentMethod.BANK_TRANSFER, 25, varies = true)
         )
     )
+
+    // 카드 결제 알림으로 모인 기록 대기 (#130). 먼저 온 순서. 시각은 한국 시각 11월 17일
+    val cardPaymentList = CardPaymentListUiState(
+        isLoading = false,
+        items = listOf(
+            pendingCard(
+                1,
+                CardCompany.SAMSUNG,
+                12_000,
+                "2026-11-17T03:34:00Z",
+                CardNotificationSource.KAKAO_TALK
+            ),
+            pendingCard(
+                2,
+                CardCompany.HYUNDAI,
+                45_000,
+                "2026-11-17T06:12:00Z",
+                CardNotificationSource.CARD_APP
+            ),
+            pendingCard(
+                3,
+                CardCompany.SHINHAN,
+                8_500,
+                "2026-11-17T10:48:00Z",
+                CardNotificationSource.SMS
+            )
+        )
+    )
+
+    private fun pendingCard(
+        id: Long,
+        company: CardCompany,
+        amount: Long,
+        postedAt: String,
+        source: CardNotificationSource
+    ) = PendingCardPayment(id, company, amount, Instant.parse(postedAt), source)
 
     private fun recurring(
         id: Long,
