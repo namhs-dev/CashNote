@@ -4,6 +4,7 @@ import com.namhs.cashnote.domain.model.CardCancelNotice
 import com.namhs.cashnote.domain.model.CardCompany
 import com.namhs.cashnote.domain.model.CardNotificationSource
 import com.namhs.cashnote.domain.model.PendingCardPayment
+import com.namhs.cashnote.domain.model.Transaction
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
@@ -23,6 +24,15 @@ interface CardPaymentRepository {
         from: Instant,
         to: Instant
     ): Boolean
+
+    /** 없거나(건너뛰었거나 이미 기록함) 카드사·출처를 모르면 null */
+    suspend fun getPending(id: Long): PendingCardPayment?
+
+    /**
+     * 결제 대기 [pendingId]를 [transaction]으로 기록하고 대기에서 뺀다. 저장한 거래의 id를 반환한다.
+     * 대기가 이미 없어도 거래는 저장한다
+     */
+    suspend fun recordPending(transaction: Transaction, pendingId: Long): Long
 
     suspend fun addCancelNotice(notice: CardCancelNotice): Long
 

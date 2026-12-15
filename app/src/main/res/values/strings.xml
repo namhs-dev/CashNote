@@ -261,6 +261,18 @@
     <string name="card_notification_disclosure_text">포켓장부가 휴대폰에 오는 알림 가운데 카드사 앱, 카카오톡 카드사 알림톡, 카드사 문자 알림을 읽어 결제 금액을 찾습니다.\n\n• 저장: 금액, 알림 시각, 카드사\n• 저장하지 않음: 알림 원문, 가맹점, 카드번호, 다른 앱의 알림\n• 기기 밖으로 보내지 않습니다\n• 자동으로 기록하지 않습니다. 홈의 기록 대기에서 확인하고 저장해야 기록됩니다\n\n동의하면 알림 접근 설정 화면으로 이동합니다. 그곳에서 포켓장부를 허용해 주세요.</string>
     <string name="card_notification_disclosure_accept">동의하고 계속</string>
     <string name="card_notification_save_failed">설정을 저장하지 못했습니다</string>
+    <string name="card_payment_not_found">이미 기록했거나 건너뛴 결제입니다</string>
+    <!-- 메모 칸 안내. %1$s: 카드사 이름 -->
+    <string name="transaction_memo_card_placeholder">%1$s 결제 내용을 입력하세요</string>
+    <string name="card_company_samsung">삼성카드</string>
+    <string name="card_company_shinhan">신한카드</string>
+    <string name="card_company_hyundai">현대카드</string>
+    <string name="card_company_kb">KB국민카드</string>
+    <string name="card_company_lotte">롯데카드</string>
+    <string name="card_company_woori">우리카드</string>
+    <string name="card_company_hana">하나카드</string>
+    <string name="card_company_bc">BC카드</string>
+    <string name="card_company_nh">NH농협카드</string>
     <string name="card_notification_settings_unavailable">알림 접근 설정을 열 수 없습니다. 휴대폰 설정에서 \"알림 접근\"을 찾아 허용해 주세요</string>
     <string name="statistics_chart_description">카테고리별 지출 차트</string>
     <string name="statistics_total_expense">총 지출</string>

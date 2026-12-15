@@ -3,11 +3,17 @@ package com.namhs.cashnote.data.repository
 import com.namhs.cashnote.data.local.dao.CardNotificationDao
 import com.namhs.cashnote.data.local.entity.CardCancelNoticeEntity
 import com.namhs.cashnote.data.local.entity.CardPaymentPendingEntity
+import com.namhs.cashnote.data.local.entity.TransactionEntity
+import com.namhs.cashnote.data.repository.mapper.toEntity
 import com.namhs.cashnote.domain.model.CardCancelNotice
 import com.namhs.cashnote.domain.model.CardCompany
 import com.namhs.cashnote.domain.model.CardNotificationSource
+import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.PendingCardPayment
+import com.namhs.cashnote.domain.model.Transaction
+import com.namhs.cashnote.domain.model.TransactionType
 import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -82,6 +88,39 @@ class CardPaymentRepositoryImplTest {
     }
 
     @Test
+    fun getPending_unknownCompanyIsNull() = runBlocking {
+        dao.pending.value = listOf(
+            CardPaymentPendingEntity(1, "SAMSUNG", 12_000, postedAt, "SMS"),
+            CardPaymentPendingEntity(2, "GONE_CARD", 8_000, postedAt, "SMS")
+        )
+
+        assertEquals(CardCompany.SAMSUNG, repository.getPending(1)?.company)
+        assertNull(repository.getPending(2))
+        assertNull(repository.getPending(3))
+    }
+
+    @Test
+    fun recordPending_savesTransactionAndRemovesPending() = runBlocking {
+        dao.pending.value = listOf(CardPaymentPendingEntity(1, "SAMSUNG", 12_000, postedAt, "SMS"))
+        val transaction = Transaction(
+            id = 99,
+            amount = 12_000,
+            type = TransactionType.EXPENSE,
+            categoryId = 1,
+            memo = "점심",
+            date = LocalDate.of(2026, 12, 15),
+            createdAt = postedAt,
+            paymentMethod = PaymentMethod.CARD
+        )
+
+        repository.recordPending(transaction, pendingId = 1)
+
+        // 새 거래로 넣으므로 id는 0으로 바꿔 넣는다
+        assertEquals(listOf(transaction.copy(id = 0).toEntity()), dao.transactions)
+        assertEquals(emptyList<CardPaymentPendingEntity>(), dao.pending.value)
+    }
+
+    @Test
     fun cancelNotice_roundTrips() = runBlocking {
         repository.addCancelNotice(CardCancelNotice(amount = 12_000, postedAt = postedAt))
 
@@ -115,6 +154,22 @@ private class FakeCardNotificationDao : CardNotificationDao {
     ): Boolean {
         lastExistsArgs = listOf(cardCompany, amount, source, from, to)
         return exists
+    }
+
+    val transactions = mutableListOf<TransactionEntity>()
+
+    override suspend fun getPending(id: Long): CardPaymentPendingEntity? =
+        pending.value.firstOrNull { it.id == id }
+
+    override suspend fun deletePending(id: Long): Int {
+        val before = pending.value.size
+        pending.value = pending.value.filterNot { it.id == id }
+        return before - pending.value.size
+    }
+
+    override suspend fun insertTransaction(transaction: TransactionEntity): Long {
+        transactions += transaction
+        return transactions.size.toLong()
     }
 
     override suspend fun insertCancelNotice(notice: CardCancelNoticeEntity): Long {

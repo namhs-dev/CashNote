@@ -58,6 +58,7 @@ import com.namhs.cashnote.presentation.component.DateField
 import com.namhs.cashnote.presentation.component.PaymentMethodSelector
 import com.namhs.cashnote.presentation.component.TypeSelector
 import com.namhs.cashnote.presentation.component.formatAmount
+import com.namhs.cashnote.presentation.component.labelRes
 import com.namhs.cashnote.presentation.component.withNoBreakSpaces
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.math.BigDecimal
@@ -215,6 +216,17 @@ private fun TransactionEditForm(
             onValueChange = { onIntent(TransactionEditIntent.MemoChanged(it)) },
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.transaction_memo_label)) },
+            // 카드 결제 대기에서 열었으면 무엇을 적을지 안내만 하고 값은 비워 둔다 (#130)
+            placeholder = state.cardCompany?.let { company ->
+                {
+                    Text(
+                        stringResource(
+                            R.string.transaction_memo_card_placeholder,
+                            stringResource(company.labelRes())
+                        )
+                    )
+                }
+            },
             singleLine = true
         )
 

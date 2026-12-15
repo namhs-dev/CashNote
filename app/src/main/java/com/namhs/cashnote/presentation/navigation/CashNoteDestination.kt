@@ -58,6 +58,8 @@ sealed interface CashNoteDestination {
     data class TransactionEdit(
         val transactionId: Long = 0,
         val recurringId: Long = 0,
-        val recurringDueDate: Long = 0
+        val recurringDueDate: Long = 0,
+        // 새 거래에서 0이 아니면 그 카드 결제 대기(알림의 금액·날짜·카드사)로 채운다 (#130)
+        val cardPaymentId: Long = 0
     ) : CashNoteDestination
 }
