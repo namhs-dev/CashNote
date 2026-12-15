@@ -245,6 +245,23 @@
     <string name="pending_card_title">금액 입력이 필요한 결제 %1$d건</string>
     <string name="pending_card_description">눌러서 금액을 입력하거나 건너뛰세요</string>
     <string name="pending_card_dismiss">카드 닫기</string>
+
+    <!-- 카드 결제 알림으로 입력 (#130) -->
+    <string name="card_notification_title">카드 결제 알림으로 입력</string>
+    <string name="settings_card_notification_description">카드사 알림의 금액으로 입력 화면을 채웁니다</string>
+    <string name="card_notification_toggle">사용</string>
+    <string name="card_notification_status_off">꺼짐</string>
+    <string name="card_notification_status_on">켜짐. 카드 결제 알림이 오면 홈에 기록 대기로 보여 줍니다</string>
+    <string name="card_notification_status_needs_access">알림 접근을 허용해야 동작합니다</string>
+    <string name="card_notification_access_needed">알림 접근이 꺼져 있어 카드 결제 알림을 읽지 못합니다. 눌러서 허용하세요</string>
+    <string name="card_notification_description">카드사 앱, 카카오톡 카드사 알림톡, 카드사 문자 알림에서 결제 금액만 찾아 기록 대기로 둡니다. 저장하는 것은 금액·시각·카드사뿐이며, 알림 원문과 가맹점·카드번호는 저장하지 않고 기기 밖으로 보내지 않습니다. 내역은 입력 화면에서 직접 확인하고 저장해야 기록됩니다.</string>
+    <string name="card_notification_open_access">알림 접근 설정 열기</string>
+    <string name="card_notification_open_access_description">여기서 꺼도 알림 접근 권한은 남아 있습니다. 거두려면 설정에서 끄세요</string>
+    <string name="card_notification_disclosure_title">알림을 읽도록 허용할까요?</string>
+    <string name="card_notification_disclosure_text">포켓장부가 휴대폰에 오는 알림 가운데 카드사 앱, 카카오톡 카드사 알림톡, 카드사 문자 알림을 읽어 결제 금액을 찾습니다.\n\n• 저장: 금액, 알림 시각, 카드사\n• 저장하지 않음: 알림 원문, 가맹점, 카드번호, 다른 앱의 알림\n• 기기 밖으로 보내지 않습니다\n• 자동으로 기록하지 않습니다. 홈의 기록 대기에서 확인하고 저장해야 기록됩니다\n\n동의하면 알림 접근 설정 화면으로 이동합니다. 그곳에서 포켓장부를 허용해 주세요.</string>
+    <string name="card_notification_disclosure_accept">동의하고 계속</string>
+    <string name="card_notification_save_failed">설정을 저장하지 못했습니다</string>
+    <string name="card_notification_settings_unavailable">알림 접근 설정을 열 수 없습니다. 휴대폰 설정에서 \"알림 접근\"을 찾아 허용해 주세요</string>
     <string name="statistics_chart_description">카테고리별 지출 차트</string>
     <string name="statistics_total_expense">총 지출</string>
     <string name="statistics_empty">이 기간의 지출이 없습니다</string>

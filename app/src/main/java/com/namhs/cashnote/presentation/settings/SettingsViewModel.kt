@@ -99,6 +99,9 @@ class SettingsViewModel @Inject constructor(
             SettingsIntent.RecurringClicked ->
                 postSideEffect(SettingsSideEffect.NavigateToRecurringList)
 
+            SettingsIntent.CardNotificationClicked ->
+                postSideEffect(SettingsSideEffect.NavigateToCardNotification)
+
             SettingsIntent.OssLicensesClicked ->
                 postSideEffect(SettingsSideEffect.NavigateToOssLicenses)
 

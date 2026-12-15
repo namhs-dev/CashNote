@@ -160,6 +160,17 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun cardNotificationClicked_navigatesToCardNotificationSettings() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(SettingsIntent.CardNotificationClicked)
+
+            assertEquals(SettingsSideEffect.NavigateToCardNotification, awaitItem())
+        }
+    }
+
+    @Test
     fun init_appVersionIsBuildVersionName() {
         val version = viewModel().uiState.value.appVersion
 

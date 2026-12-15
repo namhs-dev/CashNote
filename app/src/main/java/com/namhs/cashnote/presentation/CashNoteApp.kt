@@ -27,6 +27,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.namhs.cashnote.presentation.applock.AppLockPinResult
 import com.namhs.cashnote.presentation.applock.AppLockPinRoute
+import com.namhs.cashnote.presentation.cardnotification.CardNotificationSettingsRoute
 import com.namhs.cashnote.presentation.category.CategoryManageRoute
 import com.namhs.cashnote.presentation.home.HomeRoute
 import com.namhs.cashnote.presentation.licenses.OssLicensesRoute
@@ -166,6 +167,9 @@ fun CashNoteApp(
                     onNavigateToOssLicenses = {
                         navController.navigate(CashNoteDestination.OssLicenses)
                     },
+                    onNavigateToCardNotification = {
+                        navController.navigate(CashNoteDestination.CardNotificationSettings)
+                    },
                     onNavigateToOnboarding = {
                         navController.navigate(CashNoteDestination.Onboarding)
                     }
@@ -215,6 +219,9 @@ fun CashNoteApp(
                     },
                     onNavigateBack = { navController.navigateUp() }
                 )
+            }
+            composable<CashNoteDestination.CardNotificationSettings> {
+                CardNotificationSettingsRoute(onBack = { navController.navigateUp() })
             }
             composable<CashNoteDestination.OssLicenses> {
                 OssLicensesRoute(onBack = { navController.navigateUp() })

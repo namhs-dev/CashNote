@@ -77,6 +77,9 @@ sealed interface SettingsIntent {
     /** 반복 거래 목록 (#104) */
     data object RecurringClicked : SettingsIntent
 
+    /** 알림의 "카드 결제 알림으로 입력" (#130) */
+    data object CardNotificationClicked : SettingsIntent
+
     data object OssLicensesClicked : SettingsIntent
 
     /** 도움말의 "자주 묻는 질문" (#115) */
@@ -171,6 +174,9 @@ sealed interface SettingsSideEffect {
     data object NavigateToCategoryManage : SettingsSideEffect
 
     data object NavigateToRecurringList : SettingsSideEffect
+
+    /** 카드 결제 알림으로 입력 설정 화면 (#130) */
+    data object NavigateToCardNotification : SettingsSideEffect
 
     data object NavigateToOssLicenses : SettingsSideEffect
 

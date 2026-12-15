@@ -39,6 +39,10 @@ sealed interface CashNoteDestination {
     @Serializable
     data class AppLockPin(val mode: AppLockPinMode) : CashNoteDestination
 
+    // 설정 > 카드 결제 알림으로 입력 켜기·끄기 (탭 아님, #130)
+    @Serializable
+    data object CardNotificationSettings : CashNoteDestination
+
     // 설정 > 오픈소스 라이선스 화면 (탭 아님)
     @Serializable
     data object OssLicenses : CashNoteDestination
