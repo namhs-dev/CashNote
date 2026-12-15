@@ -30,6 +30,18 @@ class CardPaymentRepositoryImpl @Inject constructor(private val dao: CardNotific
         to: Instant
     ): Boolean = dao.existsFromOtherSource(company.name, amount, source.name, from, to)
 
+    override fun observePendingCount(): Flow<Int> = dao.observePendingCount()
+
+    override fun observeLatestPendingId(): Flow<Long?> = dao.observeLatestPendingId()
+
+    override suspend fun skipPending(id: Long) {
+        dao.deletePending(id)
+    }
+
+    override suspend fun restorePending(payment: PendingCardPayment) {
+        dao.restorePending(payment.toEntity())
+    }
+
     // 카드사·출처를 모르는 행(앞으로 항목을 지운 경우)은 채울 수 없으므로 없는 것으로 본다
     override suspend fun getPending(id: Long): PendingCardPayment? =
         dao.getPending(id)?.toDomain()?.takeIf { it.company != null }

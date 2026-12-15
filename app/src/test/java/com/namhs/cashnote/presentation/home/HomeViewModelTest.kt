@@ -4,9 +4,12 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.model.BudgetStatus
+import com.namhs.cashnote.domain.model.CardCompany
+import com.namhs.cashnote.domain.model.CardNotificationSource
 import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.MonthlySummary
 import com.namhs.cashnote.domain.model.PaymentMethod
+import com.namhs.cashnote.domain.model.PendingCardPayment
 import com.namhs.cashnote.domain.model.PendingPaymentCard
 import com.namhs.cashnote.domain.model.RecurringAmountRequest
 import com.namhs.cashnote.domain.model.RecurringTransaction
@@ -14,15 +17,18 @@ import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.domain.usecase.AddTransactionUseCase
 import com.namhs.cashnote.domain.usecase.DeleteTransactionUseCase
+import com.namhs.cashnote.domain.usecase.DismissCardPaymentCardUseCase
 import com.namhs.cashnote.domain.usecase.DismissPendingPaymentCardUseCase
 import com.namhs.cashnote.domain.usecase.ExportMonthlyCsvUseCase
 import com.namhs.cashnote.domain.usecase.GetBudgetStatusUseCase
 import com.namhs.cashnote.domain.usecase.GetMonthlySummaryUseCase
 import com.namhs.cashnote.domain.usecase.GetMonthlyTransactionsUseCase
+import com.namhs.cashnote.domain.usecase.ObserveCardPaymentCardUseCase
 import com.namhs.cashnote.domain.usecase.ObservePendingPaymentCardUseCase
 import com.namhs.cashnote.domain.usecase.SetMonthlyBudgetUseCase
 import com.namhs.cashnote.domain.usecase.ShareMonthlyCsvUseCase
 import com.namhs.cashnote.testing.FakeBudgetRepository
+import com.namhs.cashnote.testing.FakeCardPaymentRepository
 import com.namhs.cashnote.testing.FakeCategoryRepository
 import com.namhs.cashnote.testing.FakeExportFileRepository
 import com.namhs.cashnote.testing.FakeRecurringTransactionRepository
@@ -33,6 +39,7 @@ import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -68,6 +75,7 @@ class HomeViewModelTest {
     private val exportFileRepository = FakeExportFileRepository()
     private val recurringRepository = FakeRecurringTransactionRepository()
     private val settingsRepository = FakeSettingsRepository()
+    private val cardPaymentRepository = FakeCardPaymentRepository()
 
     // 목록
 
@@ -408,6 +416,14 @@ class HomeViewModelTest {
         dismissPendingPaymentCard = DismissPendingPaymentCardUseCase(
             recurringRepository,
             settingsRepository
+        ),
+        observeCardPaymentCard = ObserveCardPaymentCardUseCase(
+            cardPaymentRepository,
+            settingsRepository
+        ),
+        dismissCardPaymentCard = DismissCardPaymentCardUseCase(
+            cardPaymentRepository,
+            settingsRepository
         )
     )
 
@@ -466,6 +482,65 @@ class HomeViewModelTest {
             viewModel.onIntent(HomeIntent.PendingCardClicked)
 
             assertEquals(HomeSideEffect.NavigateToPendingList, awaitItem())
+        }
+    }
+
+    // 카드 결제 대기 카드 (#130)
+
+    private fun addCardPayment(amount: Long) = runBlocking {
+        cardPaymentRepository.addPending(
+            PendingCardPayment(
+                company = CardCompany.SAMSUNG,
+                amount = amount,
+                postedAt = Instant.parse("2026-12-15T03:34:00Z"),
+                source = CardNotificationSource.SMS
+            )
+        )
+    }
+
+    @Test
+    fun cardPaymentCard_noPending_isHidden() {
+        assertEquals(PendingPaymentCard(), viewModel().uiState.value.cardPaymentCard)
+    }
+
+    @Test
+    fun cardPaymentCard_dismissedUntilNewPayment() = runTest {
+        addCardPayment(12_000)
+        addCardPayment(8_000)
+        val viewModel = viewModel()
+        assertEquals(
+            PendingPaymentCard(2, isVisible = true),
+            viewModel.uiState.value.cardPaymentCard
+        )
+
+        viewModel.onIntent(HomeIntent.CardPaymentCardDismissed)
+
+        assertEquals(
+            PendingPaymentCard(2, isVisible = false),
+            viewModel.uiState.value.cardPaymentCard
+        )
+        assertEquals(2L, settingsRepository.cardPaymentCardDismissedId.value)
+        // 반복 거래 입력 대기 카드의 닫힘과는 따로 저장한다
+        assertNull(settingsRepository.pendingCardDismissedId.value)
+
+        // 하나를 건너뛰고 새 결제가 오면 개수는 같아도 다시 보인다
+        cardPaymentRepository.skipPending(1)
+        addCardPayment(5_000)
+
+        assertEquals(
+            PendingPaymentCard(2, isVisible = true),
+            viewModel.uiState.value.cardPaymentCard
+        )
+    }
+
+    @Test
+    fun cardPaymentCardClicked_navigatesToCardPaymentList() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(HomeIntent.CardPaymentCardClicked)
+
+            assertEquals(HomeSideEffect.NavigateToCardPaymentList, awaitItem())
         }
     }
 

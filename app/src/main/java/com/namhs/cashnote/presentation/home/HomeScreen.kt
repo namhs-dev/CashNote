@@ -88,6 +88,7 @@ import kotlinx.coroutines.launch
 fun HomeRoute(
     onNavigateToEdit: (transactionId: Long) -> Unit,
     onNavigateToPendingList: () -> Unit,
+    onNavigateToCardPaymentList: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -101,6 +102,8 @@ fun HomeRoute(
                 is HomeSideEffect.NavigateToEdit -> onNavigateToEdit(effect.transactionId)
 
                 HomeSideEffect.NavigateToPendingList -> onNavigateToPendingList()
+
+                HomeSideEffect.NavigateToCardPaymentList -> onNavigateToCardPaymentList()
 
                 // 스낵바가 닫힐 때까지 다음 이벤트 처리가 막히지 않도록 따로 띄운다
                 HomeSideEffect.ShowDeleteUndo -> launch {
@@ -207,9 +210,23 @@ fun HomeScreen(
                 .padding(innerPadding)
                 .fillMaxSize()
         ) {
+            // 카드 결제 대기는 새로 생기는 일이 많아 반복 거래 입력 대기보다 위에 둔다 (#130)
+            if (state.cardPaymentCard.isVisible) {
+                PendingPaymentCard(
+                    title = stringResource(
+                        R.string.card_payment_card_title,
+                        state.cardPaymentCard.count
+                    ),
+                    description = stringResource(R.string.card_payment_card_description),
+                    onClick = { onIntent(HomeIntent.CardPaymentCardClicked) },
+                    onDismiss = { onIntent(HomeIntent.CardPaymentCardDismissed) },
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                )
+            }
             if (state.pendingCard.isVisible) {
                 PendingPaymentCard(
-                    count = state.pendingCard.count,
+                    title = stringResource(R.string.pending_card_title, state.pendingCard.count),
+                    description = stringResource(R.string.pending_card_description),
                     onClick = { onIntent(HomeIntent.PendingCardClicked) },
                     onDismiss = { onIntent(HomeIntent.PendingCardDismissed) },
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
@@ -247,12 +264,14 @@ fun HomeScreen(
 }
 
 /**
- * "금액 입력이 필요한 결제 N건" 카드 (#187). 누르면 대기 목록으로 가고, X로 닫는다.
+ * 홈 위쪽의 대기 카드. "금액 입력이 필요한 결제 N건"(#187)과 "카드 결제 N건 기록 대기"(#130)가 함께 쓴다.
+ * 누르면 대기 목록으로 가고, X로 닫는다.
  * 요약 카드와 구분되도록 강조 색(tertiaryContainer)을 쓴다.
  */
 @Composable
 private fun PendingPaymentCard(
-    count: Int,
+    title: String,
+    description: String,
     onClick: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
@@ -275,11 +294,11 @@ private fun PendingPaymentCard(
                     .padding(vertical = 8.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.pending_card_title, count),
+                    text = title,
                     style = MaterialTheme.typography.titleSmall
                 )
                 Text(
-                    text = stringResource(R.string.pending_card_description),
+                    text = description,
                     style = MaterialTheme.typography.bodySmall
                 )
             }

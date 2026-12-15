@@ -10,6 +10,7 @@ import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 
 /** 메모리에 카드 결제 대기·취소 안내를 두는 가짜 Repository (#130). 중복 조회는 DB 쿼리와 같은 조건이다 */
 class FakeCardPaymentRepository : CardPaymentRepository {
@@ -24,6 +25,26 @@ class FakeCardPaymentRepository : CardPaymentRepository {
     }
 
     override fun observePending(): Flow<List<PendingCardPayment>> = pending
+
+    override fun observePendingCount(): Flow<Int> = pending.map { it.size }
+
+    override fun observeLatestPendingId(): Flow<Long?> = pending.map { list ->
+        list.maxOfOrNull { it.id }
+    }
+
+    /** true면 [skipPending]·[restorePending]이 실패한다 */
+    var failSkip = false
+
+    override suspend fun skipPending(id: Long) {
+        if (failSkip) throw IOException("건너뛰기 실패")
+        pending.value = pending.value.filterNot { it.id == id }
+    }
+
+    override suspend fun restorePending(payment: PendingCardPayment) {
+        if (failSkip) throw IOException("되돌리기 실패")
+        if (pending.value.any { it.id == payment.id }) return
+        pending.value = (pending.value + payment).sortedWith(compareBy({ it.postedAt }, { it.id }))
+    }
 
     override suspend fun hasPendingFromOtherSource(
         company: CardCompany,

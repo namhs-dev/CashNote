@@ -118,6 +118,13 @@ class SettingsRepositoryImpl @Inject constructor(private val dataStore: DataStor
         dataStore.edit { it[CARD_NOTIFICATION_ENABLED] = enabled }
     }
 
+    override fun observeCardPaymentCardDismissedId(): Flow<Long?> =
+        dataStore.data.map { it[CARD_PAYMENT_CARD_DISMISSED_ID] }.distinctUntilChanged()
+
+    override suspend fun setCardPaymentCardDismissedId(pendingId: Long) {
+        dataStore.edit { it[CARD_PAYMENT_CARD_DISMISSED_ID] = pendingId }
+    }
+
     private fun String.toLocalTimeOrNull(): LocalTime? = try {
         LocalTime.parse(this)
     } catch (e: DateTimeParseException) {
@@ -136,5 +143,6 @@ class SettingsRepositoryImpl @Inject constructor(private val dataStore: DataStor
         val BUDGET_ALERTED_LEVEL = stringPreferencesKey("budget_alerted_level")
         val PENDING_CARD_DISMISSED_ID = longPreferencesKey("pending_card_dismissed_id")
         val CARD_NOTIFICATION_ENABLED = booleanPreferencesKey("card_notification_enabled")
+        val CARD_PAYMENT_CARD_DISMISSED_ID = longPreferencesKey("card_payment_card_dismissed_id")
     }
 }

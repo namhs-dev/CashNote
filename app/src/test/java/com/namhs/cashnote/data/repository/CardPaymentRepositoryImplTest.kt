@@ -17,6 +17,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -121,6 +122,20 @@ class CardPaymentRepositoryImplTest {
     }
 
     @Test
+    fun skipAndRestore_keepSameId() = runBlocking {
+        val entity = CardPaymentPendingEntity(5, "HANA", 30_000, postedAt, "CARD_APP")
+        dao.pending.value = listOf(entity)
+        val payment = repository.observePending().first().single()
+
+        repository.skipPending(5)
+        assertEquals(0, repository.observePendingCount().first())
+
+        repository.restorePending(payment)
+        assertEquals(listOf(entity), dao.pending.value)
+        assertEquals(5L, repository.observeLatestPendingId().first())
+    }
+
+    @Test
     fun cancelNotice_roundTrips() = runBlocking {
         repository.addCancelNotice(CardCancelNotice(amount = 12_000, postedAt = postedAt))
 
@@ -157,6 +172,16 @@ private class FakeCardNotificationDao : CardNotificationDao {
     }
 
     val transactions = mutableListOf<TransactionEntity>()
+
+    override fun observePendingCount(): Flow<Int> = pending.map { it.size }
+
+    override fun observeLatestPendingId(): Flow<Long?> = pending.map { list ->
+        list.maxOfOrNull { it.id }
+    }
+
+    override suspend fun restorePending(payment: CardPaymentPendingEntity) {
+        if (pending.value.none { it.id == payment.id }) pending.value += payment
+    }
 
     override suspend fun getPending(id: Long): CardPaymentPendingEntity? =
         pending.value.firstOrNull { it.id == id }

@@ -193,6 +193,17 @@ class SettingsRepositoryImplTest {
         assertEquals(12L, repository.observePendingCardDismissedId().first())
     }
 
+    @Test
+    fun cardPaymentCardDismissedId_isSeparateFromPendingCard() = runTest {
+        val repository = repository()
+        assertNull(repository.observeCardPaymentCardDismissedId().first())
+
+        repository.setCardPaymentCardDismissedId(7)
+
+        assertEquals(7L, repository.observeCardPaymentCardDismissedId().first())
+        assertNull(repository.observePendingCardDismissedId().first())
+    }
+
     // 카드 결제 알림 자동 입력 (#130)
 
     @Test

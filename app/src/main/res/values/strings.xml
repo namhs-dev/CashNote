@@ -262,6 +262,18 @@
     <string name="card_notification_disclosure_accept">동의하고 계속</string>
     <string name="card_notification_save_failed">설정을 저장하지 못했습니다</string>
     <string name="card_payment_not_found">이미 기록했거나 건너뛴 결제입니다</string>
+    <!-- 카드 결제 기록 대기 목록과 홈 카드 -->
+    <string name="card_payment_list_title">카드 결제 기록 대기</string>
+    <!-- %1$s: 카드사 이름, %2$s: 금액(쉼표 포함) -->
+    <string name="card_payment_row_title">%1$s · %2$s원</string>
+    <string name="card_payment_record">내역으로 기록</string>
+    <string name="card_payment_skip_description">%1$s %2$s원 결제 건너뛰기</string>
+    <string name="card_payment_skipped_message">%1$s %2$s원 결제를 건너뛰었습니다</string>
+    <string name="card_payment_empty_title">기록할 카드 결제가 없습니다</string>
+    <string name="card_payment_empty_description">카드 결제 알림이 오면 여기에 모입니다</string>
+    <!-- %1$d: 대기 개수 -->
+    <string name="card_payment_card_title">카드 결제 %1$d건 기록 대기</string>
+    <string name="card_payment_card_description">눌러서 내역으로 기록하거나 건너뛰세요</string>
     <!-- 메모 칸 안내. %1$s: 카드사 이름 -->
     <string name="transaction_memo_card_placeholder">%1$s 결제 내용을 입력하세요</string>
     <string name="card_company_samsung">삼성카드</string>

@@ -2,6 +2,7 @@ package com.namhs.cashnote.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import com.namhs.cashnote.data.local.entity.CardCancelNoticeEntity
@@ -37,6 +38,21 @@ interface CardNotificationDao {
         from: Instant,
         to: Instant
     ): Boolean
+
+    /** 결제 대기 수. 홈 카드에 쓴다 */
+    @Query("SELECT COUNT(*) FROM card_payment_pending")
+    fun observePendingCount(): Flow<Int>
+
+    /**
+     * 가장 최근에 생긴 결제 대기 id. 홈 카드를 닫은 뒤 새 대기가 생겼는지 비교한다.
+     * id는 AUTOINCREMENT라 지운 번호를 다시 쓰지 않으므로, 새 대기는 항상 이보다 큰 id를 받는다
+     */
+    @Query("SELECT MAX(id) FROM card_payment_pending")
+    fun observeLatestPendingId(): Flow<Long?>
+
+    /** 건너뛴 대기를 같은 id로 되돌린다. 그새 같은 id가 있으면(이미 되돌림) 그대로 둔다 */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restorePending(payment: CardPaymentPendingEntity)
 
     @Query("SELECT * FROM card_payment_pending WHERE id = :id")
     suspend fun getPending(id: Long): CardPaymentPendingEntity?

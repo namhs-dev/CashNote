@@ -7,10 +7,12 @@ import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionWithCategory
 import com.namhs.cashnote.domain.usecase.AddTransactionUseCase
 import com.namhs.cashnote.domain.usecase.DeleteTransactionUseCase
+import com.namhs.cashnote.domain.usecase.DismissCardPaymentCardUseCase
 import com.namhs.cashnote.domain.usecase.DismissPendingPaymentCardUseCase
 import com.namhs.cashnote.domain.usecase.GetBudgetStatusUseCase
 import com.namhs.cashnote.domain.usecase.GetMonthlySummaryUseCase
 import com.namhs.cashnote.domain.usecase.GetMonthlyTransactionsUseCase
+import com.namhs.cashnote.domain.usecase.ObserveCardPaymentCardUseCase
 import com.namhs.cashnote.domain.usecase.ObservePendingPaymentCardUseCase
 import com.namhs.cashnote.domain.usecase.SetMonthlyBudgetUseCase
 import com.namhs.cashnote.domain.usecase.ShareMonthlyCsvUseCase
@@ -39,7 +41,9 @@ class HomeViewModel @Inject constructor(
     private val setMonthlyBudget: SetMonthlyBudgetUseCase,
     private val shareMonthlyCsv: ShareMonthlyCsvUseCase,
     observePendingPaymentCard: ObservePendingPaymentCardUseCase,
-    private val dismissPendingPaymentCard: DismissPendingPaymentCardUseCase
+    private val dismissPendingPaymentCard: DismissPendingPaymentCardUseCase,
+    observeCardPaymentCard: ObserveCardPaymentCardUseCase,
+    private val dismissCardPaymentCard: DismissCardPaymentCardUseCase
 ) : MviViewModel<HomeUiState, HomeIntent, HomeSideEffect>(
     // 프로세스가 정리됐다가 복원되면 보던 월에서 다시 시작한다
     HomeUiState(
@@ -55,6 +59,10 @@ class HomeViewModel @Inject constructor(
         // 입력 대기는 월과 상관없이 모든 달에서 같은 카드를 보여 준다 (#187)
         observePendingPaymentCard()
             .onEach { card -> setState { copy(pendingCard = card) } }
+            .launchIn(viewModelScope)
+        // 카드 결제 대기도 월과 상관없이 같은 카드를 보여 준다 (#130)
+        observeCardPaymentCard()
+            .onEach { card -> setState { copy(cardPaymentCard = card) } }
             .launchIn(viewModelScope)
     }
 
@@ -83,15 +91,20 @@ class HomeViewModel @Inject constructor(
 
             HomeIntent.PendingCardClicked -> postSideEffect(HomeSideEffect.NavigateToPendingList)
 
-            HomeIntent.PendingCardDismissed -> dismissPendingCard()
+            HomeIntent.PendingCardDismissed -> dismissCard { dismissPendingPaymentCard() }
+
+            HomeIntent.CardPaymentCardClicked ->
+                postSideEffect(HomeSideEffect.NavigateToCardPaymentList)
+
+            HomeIntent.CardPaymentCardDismissed -> dismissCard { dismissCardPaymentCard() }
         }
     }
 
     // 닫은 id가 저장되면 카드 Flow가 숨김으로 바뀐다. 실패해도 카드가 남을 뿐이라 따로 알리지 않는다
-    private fun dismissPendingCard() {
+    private fun dismissCard(dismiss: suspend () -> Unit) {
         viewModelScope.launch {
             try {
-                dismissPendingPaymentCard()
+                dismiss()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

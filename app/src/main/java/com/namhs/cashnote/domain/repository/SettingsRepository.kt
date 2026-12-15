@@ -58,4 +58,9 @@ interface SettingsRepository {
     fun observeCardNotificationEnabled(): Flow<Boolean>
 
     suspend fun setCardNotificationEnabled(enabled: Boolean)
+
+    /** 홈의 카드 결제 대기 카드를 닫을 때 있던 가장 큰 대기 id. 닫은 적이 없으면 null (#130) */
+    fun observeCardPaymentCardDismissedId(): Flow<Long?>
+
+    suspend fun setCardPaymentCardDismissedId(pendingId: Long)
 }

@@ -24,7 +24,9 @@ data class HomeUiState(
     /** CSV를 만드는 중. 이때는 내보내기 버튼을 막는다 */
     val isExporting: Boolean = false,
     /** 위쪽의 "금액 입력이 필요한 결제 N건" 카드 (#187). 표시 중인 월과 상관없다 */
-    val pendingCard: PendingPaymentCard = PendingPaymentCard()
+    val pendingCard: PendingPaymentCard = PendingPaymentCard(),
+    /** 위쪽의 "카드 결제 N건 기록 대기" 카드 (#130). 표시 중인 월과 상관없다 */
+    val cardPaymentCard: PendingPaymentCard = PendingPaymentCard()
 ) {
     /** 불러오기가 끝났는데 거래가 하나도 없다 */
     val isEmpty: Boolean
@@ -69,6 +71,12 @@ sealed interface HomeIntent {
 
     /** 입력 대기 카드의 닫기. 새 대기가 생길 때까지 숨긴다 (#187) */
     data object PendingCardDismissed : HomeIntent
+
+    /** 카드 결제 대기 카드를 눌러 카드 결제 대기 목록으로 간다 (#130) */
+    data object CardPaymentCardClicked : HomeIntent
+
+    /** 카드 결제 대기 카드의 닫기. 새 대기가 생길 때까지 숨긴다 (#130) */
+    data object CardPaymentCardDismissed : HomeIntent
 }
 
 /** 홈 화면의 일회성 이벤트 */
@@ -78,6 +86,9 @@ sealed interface HomeSideEffect {
 
     /** 금액 입력 대기 목록으로 이동한다 (#187) */
     data object NavigateToPendingList : HomeSideEffect
+
+    /** 카드 결제 기록 대기 목록으로 이동한다 (#130) */
+    data object NavigateToCardPaymentList : HomeSideEffect
 
     /** 삭제 완료. 실행 취소 스낵바를 띄운다 */
     data object ShowDeleteUndo : HomeSideEffect

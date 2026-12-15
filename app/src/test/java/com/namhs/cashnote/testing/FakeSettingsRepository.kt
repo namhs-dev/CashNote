@@ -90,4 +90,13 @@ class FakeSettingsRepository(initialDefaultCurrency: String? = null) : SettingsR
     override suspend fun setCardNotificationEnabled(enabled: Boolean) {
         cardNotificationEnabled.value = enabled
     }
+
+    /** 홈의 카드 결제 대기 카드를 닫을 때 저장한 가장 큰 대기 id (#130) */
+    val cardPaymentCardDismissedId = MutableStateFlow<Long?>(null)
+
+    override fun observeCardPaymentCardDismissedId(): Flow<Long?> = cardPaymentCardDismissedId
+
+    override suspend fun setCardPaymentCardDismissedId(pendingId: Long) {
+        cardPaymentCardDismissedId.value = pendingId
+    }
 }

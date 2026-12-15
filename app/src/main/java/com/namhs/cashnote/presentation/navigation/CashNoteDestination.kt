@@ -39,6 +39,10 @@ sealed interface CashNoteDestination {
     @Serializable
     data class AppLockPin(val mode: AppLockPinMode) : CashNoteDestination
 
+    // 카드 결제 기록 대기 목록 (탭 아님, #130). 홈 카드에서 연다
+    @Serializable
+    data object CardPaymentList : CashNoteDestination
+
     // 설정 > 카드 결제 알림으로 입력 켜기·끄기 (탭 아님, #130)
     @Serializable
     data object CardNotificationSettings : CashNoteDestination

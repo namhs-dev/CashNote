@@ -28,6 +28,7 @@ import androidx.navigation.compose.rememberNavController
 import com.namhs.cashnote.presentation.applock.AppLockPinResult
 import com.namhs.cashnote.presentation.applock.AppLockPinRoute
 import com.namhs.cashnote.presentation.cardnotification.CardNotificationSettingsRoute
+import com.namhs.cashnote.presentation.cardpayment.CardPaymentListRoute
 import com.namhs.cashnote.presentation.category.CategoryManageRoute
 import com.namhs.cashnote.presentation.home.HomeRoute
 import com.namhs.cashnote.presentation.licenses.OssLicensesRoute
@@ -141,6 +142,9 @@ fun CashNoteApp(
                     },
                     onNavigateToPendingList = {
                         navController.navigate(CashNoteDestination.PendingPaymentList)
+                    },
+                    onNavigateToCardPaymentList = {
+                        navController.navigate(CashNoteDestination.CardPaymentList)
                     }
                 )
             }
@@ -206,6 +210,17 @@ fun CashNoteApp(
                                 recurringId = recurringId,
                                 recurringDueDate = dueDate.toEpochDay()
                             )
+                        )
+                    }
+                )
+            }
+            // 줄을 누르면 알림의 금액·날짜·카드로 채운 입력 화면을 열고, 저장하고 돌아오면 그 줄이 빠져 있다 (#130)
+            composable<CashNoteDestination.CardPaymentList> {
+                CardPaymentListRoute(
+                    onBack = { navController.navigateUp() },
+                    onNavigateToRecord = { cardPaymentId ->
+                        navController.navigate(
+                            CashNoteDestination.TransactionEdit(cardPaymentId = cardPaymentId)
                         )
                     }
                 )
