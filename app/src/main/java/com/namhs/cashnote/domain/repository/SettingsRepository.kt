@@ -50,4 +50,12 @@ interface SettingsRepository {
     fun observePendingCardDismissedId(): Flow<Long?>
 
     suspend fun setPendingCardDismissedId(pendingId: Long)
+
+    /**
+     * 카드 결제 알림으로 내역 자동 입력을 켰는지 (#130). 기본 꺼짐이고 사용자가 직접 켠다.
+     * 앱 백업 파일에는 넣지 않는다. 알림 접근 권한은 기기마다 따로 받는다
+     */
+    fun observeCardNotificationEnabled(): Flow<Boolean>
+
+    suspend fun setCardNotificationEnabled(enabled: Boolean)
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.namhs.cashnote.data.local.dao.BackupDao
 import com.namhs.cashnote.data.local.dao.BudgetDao
+import com.namhs.cashnote.data.local.dao.CardNotificationDao
 import com.namhs.cashnote.data.local.dao.CategoryDao
 import com.namhs.cashnote.data.local.dao.ExchangeRateDao
 import com.namhs.cashnote.data.local.dao.RecurringTransactionDao
@@ -53,4 +54,8 @@ object DatabaseModule {
     @Provides
     fun provideRecurringTransactionDao(database: CashNoteDatabase): RecurringTransactionDao =
         database.recurringTransactionDao()
+
+    @Provides
+    fun provideCardNotificationDao(database: CashNoteDatabase): CardNotificationDao =
+        database.cardNotificationDao()
 }

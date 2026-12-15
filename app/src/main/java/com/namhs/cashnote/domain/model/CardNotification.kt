@@ -30,5 +30,10 @@ data class CardNotification(
             "com.samsung.android.messaging", // 삼성 메시지
             "com.google.android.apps.messaging" // Google 메시지
         )
+
+        /** 카드 결제 알림이 올 수 있는 앱인지. 아니면 알림 내용을 읽지 않고 버린다 */
+        fun isCandidatePackage(packageName: String): Boolean = packageName == KAKAO_TALK_PACKAGE ||
+            packageName in SMS_PACKAGES ||
+            CardCompany.entries.any { packageName in it.appPackages }
     }
 }

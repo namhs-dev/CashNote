@@ -321,6 +321,43 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate9To10_keepsDataAndAddsEmptyCardTables() {
+        // v9: 카테고리와 거래 하나
+        helper.createDatabase(TEST_DB, 9).use { db ->
+            db.execSQL(
+                "INSERT INTO categories (id, name, type, icon, color, sort_order) " +
+                    "VALUES (1, '식비', 'EXPENSE', 'food', 4293227379, 1)"
+            )
+            db.execSQL(
+                "INSERT INTO transactions " +
+                    "(id, amount, type, category_id, memo, date, created_at, payment_method) " +
+                    "VALUES (1, 12000, 'EXPENSE', 1, '점심', 20437, 1765769640000, 'CARD')"
+            )
+        }
+
+        // v10으로 올리면서 스키마가 10.json과 같은지 검증한다.
+        // 기존 데이터는 그대로이고, 카드 결제 알림 테이블은 비어 있다(지난 알림을 소급해 읽지 않는다)
+        helper.runMigrationsAndValidate(TEST_DB, 10, true).use { db ->
+            db.query("SELECT amount, memo, payment_method FROM transactions WHERE id = 1")
+                .use { cursor ->
+                    assertEquals(1, cursor.count)
+                    cursor.moveToFirst()
+                    assertEquals(12_000L, cursor.getLong(0))
+                    assertEquals("점심", cursor.getString(1))
+                    assertEquals("CARD", cursor.getString(2))
+                }
+            db.query("SELECT COUNT(*) FROM card_payment_pending").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+            db.query("SELECT COUNT(*) FROM card_cancel_notices").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
+
+    @Test
     fun migrate1ToLatest_allMigrationsInOrder() {
         // v1(첫 출시 스키마)에서 최신 버전까지 한 번에 올리는 실제 업데이트 경로
         helper.createDatabase(TEST_DB, 1).use { db ->
@@ -419,6 +456,6 @@ class MigrationTest {
         const val TEST_DB = "migration-test"
 
         /** CashNoteDatabase의 version. 올리면 같이 올린다 */
-        const val LATEST_VERSION = 9
+        const val LATEST_VERSION = 10
     }
 }

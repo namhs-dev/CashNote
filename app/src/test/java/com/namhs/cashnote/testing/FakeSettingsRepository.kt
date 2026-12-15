@@ -81,4 +81,13 @@ class FakeSettingsRepository(initialDefaultCurrency: String? = null) : SettingsR
     override suspend fun setPendingCardDismissedId(pendingId: Long) {
         pendingCardDismissedId.value = pendingId
     }
+
+    /** 카드 결제 알림 자동 입력 (#130). 기본 꺼짐 */
+    val cardNotificationEnabled = MutableStateFlow(false)
+
+    override fun observeCardNotificationEnabled(): Flow<Boolean> = cardNotificationEnabled
+
+    override suspend fun setCardNotificationEnabled(enabled: Boolean) {
+        cardNotificationEnabled.value = enabled
+    }
 }
