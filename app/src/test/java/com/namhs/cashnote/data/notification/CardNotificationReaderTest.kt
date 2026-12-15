@@ -23,13 +23,14 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 class CardNotificationReaderTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
-    private val postedAt = Instant.parse("2026-12-15T03:34:00Z")
+    private val postTime = Instant.parse("2026-12-15T03:40:00Z")
+    private val messageTime = Instant.parse("2026-12-15T03:34:00Z")
 
     private fun builder() =
         NotificationCompat.Builder(context, "test").setSmallIcon(android.R.drawable.ic_dialog_info)
 
     private fun read(notification: Notification) =
-        cardNotificationOf(CardNotification.KAKAO_TALK_PACKAGE, notification, postedAt)
+        cardNotificationOf(CardNotification.KAKAO_TALK_PACKAGE, notification, postTime)
 
     @Test
     fun messagingStyle_usesLatestMessage() {
@@ -39,8 +40,12 @@ class CardNotificationReaderTest {
             .setContentText("새 메시지 2개")
             .setStyle(
                 NotificationCompat.MessagingStyle(Person.Builder().setName("나").build())
-                    .addMessage("금액: 8,000원 일시불", 1_000, channel)
-                    .addMessage("금액: 12,000원 일시불", 2_000, channel)
+                    .addMessage(
+                        "금액: 8,000원 일시불",
+                        messageTime.minusSeconds(60).toEpochMilli(),
+                        channel
+                    )
+                    .addMessage("금액: 12,000원 일시불", messageTime.toEpochMilli(), channel)
             )
             .build()
 
@@ -48,7 +53,8 @@ class CardNotificationReaderTest {
 
         assertEquals("삼성카드", result?.title)
         assertEquals("금액: 12,000원 일시불", result?.text)
-        assertEquals(postedAt, result?.postedAt)
+        // 마지막 메시지의 시각. 알림이 다시 올라와도 그대로다
+        assertEquals(messageTime, result?.postedAt)
     }
 
     @Test
@@ -73,6 +79,23 @@ class CardNotificationReaderTest {
         val notification = builder().setContentTitle("결제 알림").setContentText("45,000원 승인").build()
 
         assertEquals("45,000원 승인", read(notification)?.text)
+    }
+
+    @Test
+    fun notMessagingStyle_usesWhen() {
+        val notification = builder()
+            .setContentText("45,000원 승인")
+            .setWhen(messageTime.toEpochMilli())
+            .build()
+
+        assertEquals(messageTime, read(notification)?.postedAt)
+    }
+
+    @Test
+    fun noMessageTimeOrWhen_usesPostTime() {
+        val notification = builder().setContentText("45,000원 승인").setWhen(0).build()
+
+        assertEquals(postTime, read(notification)?.postedAt)
     }
 
     @Test

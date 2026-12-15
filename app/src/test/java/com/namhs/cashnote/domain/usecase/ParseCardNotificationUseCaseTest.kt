@@ -34,7 +34,8 @@ class ParseCardNotificationUseCaseTest {
         company: CardCompany = CardCompany.SAMSUNG
     ) = CardNotificationResult.Payment(company, amount, postedAt, source)
 
-    private fun cancellation(amount: Long) = CardNotificationResult.Cancellation(amount, postedAt)
+    private fun cancellation(amount: Long, source: CardNotificationSource) =
+        CardNotificationResult.Cancellation(CardCompany.SAMSUNG, amount, postedAt, source)
 
     // 삼성카드 카카오톡 알림톡 (제목 "삼성카드")
 
@@ -79,7 +80,10 @@ class ParseCardNotificationUseCaseTest {
             가맹점: 가나다식당
         """.trimIndent()
 
-        assertEquals(cancellation(12_000), parse(kakao("삼성카드", text)))
+        assertEquals(
+            cancellation(12_000, CardNotificationSource.KAKAO_TALK),
+            parse(kakao("삼성카드", text))
+        )
     }
 
     // 삼성카드 문자: 보낸 사람이 "삼성카드" 또는 번호, 본문이 "[Web발신]" + "삼성1234승인" 또는 "[삼성카드]"
@@ -150,7 +154,10 @@ class ParseCardNotificationUseCaseTest {
             12/15 13:10 가나다식당
         """.trimIndent()
 
-        assertEquals(cancellation(12_000), parse(sms("15888900", text)))
+        assertEquals(
+            cancellation(12_000, CardNotificationSource.SMS),
+            parse(sms("15888900", text))
+        )
     }
 
     @Test

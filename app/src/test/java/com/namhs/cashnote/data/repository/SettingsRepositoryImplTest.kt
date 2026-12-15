@@ -9,6 +9,7 @@ import com.namhs.cashnote.domain.model.BudgetLevel
 import com.namhs.cashnote.domain.model.NotificationSettings
 import com.namhs.cashnote.domain.model.ThemeMode
 import java.io.File
+import java.time.Instant
 import java.time.LocalTime
 import java.time.YearMonth
 import kotlinx.coroutines.CoroutineScope
@@ -209,6 +210,19 @@ class SettingsRepositoryImplTest {
     @Test
     fun cardNotificationEnabled_initiallyOff() = runTest {
         assertEquals(false, repository().observeCardNotificationEnabled().first())
+    }
+
+    @Test
+    fun cardNotificationProcessedAt_isKeptPerChannel() = runTest {
+        val repository = repository()
+        val at = Instant.parse("2026-12-15T03:34:00Z")
+        assertNull(repository.getCardNotificationProcessedAt("SMS:SAMSUNG"))
+
+        repository.setCardNotificationProcessedAt("SMS:SAMSUNG", at)
+
+        assertEquals(at, repository.getCardNotificationProcessedAt("SMS:SAMSUNG"))
+        assertNull(repository.getCardNotificationProcessedAt("SMS:HYUNDAI"))
+        assertNull(repository.getCardNotificationProcessedAt("KAKAO_TALK:SAMSUNG"))
     }
 
     @Test

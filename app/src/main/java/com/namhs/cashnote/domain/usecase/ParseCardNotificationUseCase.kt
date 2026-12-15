@@ -21,15 +21,11 @@ class ParseCardNotificationUseCase @Inject constructor() {
         val company = findCardCompany(notification) ?: return CardNotificationResult.Ignored
         val text = notification.text ?: return CardNotificationResult.Ignored
         val amount = extractCardAmount(text) ?: return CardNotificationResult.Ignored
+        val source = sourceOf(notification.packageName)
         return if (CANCEL_WORD in text) {
-            CardNotificationResult.Cancellation(amount, notification.postedAt)
+            CardNotificationResult.Cancellation(company, amount, notification.postedAt, source)
         } else {
-            CardNotificationResult.Payment(
-                company = company,
-                amount = amount,
-                postedAt = notification.postedAt,
-                source = sourceOf(notification.packageName)
-            )
+            CardNotificationResult.Payment(company, amount, notification.postedAt, source)
         }
     }
 
