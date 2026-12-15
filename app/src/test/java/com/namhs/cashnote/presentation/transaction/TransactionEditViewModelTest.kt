@@ -269,6 +269,31 @@ class TransactionEditViewModelTest {
     }
 
     @Test
+    fun memoHint_fromCardPayment_showsOnlyWhileMemoEmpty() {
+        addCardPayment()
+        val viewModel = viewModel(cardPaymentId = 1)
+        assertEquals(CardCompany.SAMSUNG, viewModel.uiState.value.memoHintCompany)
+
+        viewModel.onIntent(TransactionEditIntent.MemoChanged("점"))
+        assertNull(viewModel.uiState.value.memoHintCompany)
+
+        // 메모를 다 지우면 다시 보인다
+        viewModel.onIntent(TransactionEditIntent.MemoChanged(""))
+        assertEquals(CardCompany.SAMSUNG, viewModel.uiState.value.memoHintCompany)
+    }
+
+    @Test
+    fun memoHint_otherForms_neverShown() {
+        // 새 거래, 수정, 반복 거래 결제는 카드사가 없으므로 메모 칸 아래 안내가 없다
+        assertNull(viewModel().uiState.value.memoHintCompany)
+        assertNull(viewModel(transactionId = existing.id).uiState.value.memoHintCompany)
+        assertNull(
+            viewModel(recurringId = gasBill.id, recurringDueDate = LocalDate.of(2026, 11, 20))
+                .uiState.value.memoHintCompany
+        )
+    }
+
+    @Test
     fun init_fromMissingCardPayment_showsMessageAndEmptyForm() = runTest {
         val viewModel = viewModel(cardPaymentId = 99)
 

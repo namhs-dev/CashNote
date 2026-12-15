@@ -216,12 +216,13 @@ private fun TransactionEditForm(
             onValueChange = { onIntent(TransactionEditIntent.MemoChanged(it)) },
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.transaction_memo_label)) },
-            // 카드 결제 대기에서 열었으면 무엇을 적을지 안내만 하고 값은 비워 둔다 (#130)
-            placeholder = state.cardCompany?.let { company ->
+            // 카드 결제 대기에서 열었으면 무엇을 적을지 칸 아래에 안내만 하고 값은 비워 둔다 (#130).
+            // 라벨이 있으면 placeholder는 입력 중에만 보이므로, 누르기 전에도 보이는 supportingText에 둔다
+            supportingText = state.memoHintCompany?.let { company ->
                 {
                     Text(
                         stringResource(
-                            R.string.transaction_memo_card_placeholder,
+                            R.string.transaction_memo_card_hint,
                             stringResource(company.labelRes())
                         )
                     )

@@ -274,8 +274,8 @@
     <!-- %1$d: 대기 개수 -->
     <string name="card_payment_card_title">카드 결제 %1$d건 기록 대기</string>
     <string name="card_payment_card_description">눌러서 내역으로 기록하거나 건너뛰세요</string>
-    <!-- 메모 칸 안내. %1$s: 카드사 이름 -->
-    <string name="transaction_memo_card_placeholder">%1$s 결제 내용을 입력하세요</string>
+    <!-- 카드 결제 대기에서 연 입력 화면의 메모 칸 아래 안내. %1$s: 카드사 이름 -->
+    <string name="transaction_memo_card_hint">%1$s 결제 내용을 입력하세요</string>
     <string name="card_company_samsung">삼성카드</string>
     <string name="card_company_shinhan">신한카드</string>
     <string name="card_company_hyundai">현대카드</string>
