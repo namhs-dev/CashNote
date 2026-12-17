@@ -19,17 +19,13 @@
 
 ## 스크린샷
 
-| 월별 내역 | 외화 입력 | 통계 |
-|---|---|---|
-| <img src="docs/store/screenshots/01-home.png" width="160"/> | <img src="docs/store/screenshots/02-foreign-edit.png" width="160"/> | <img src="docs/store/screenshots/03-statistics.png" width="160"/> |
+| 월별 내역 | 외화 입력 | 통계 | 반복 거래 |
+|---|---|---|---|
+| <img src="docs/store/screenshots/01-home.png" width="160"/> | <img src="docs/store/screenshots/02-foreign-edit.png" width="160"/> | <img src="docs/store/screenshots/03-statistics.png" width="160"/> | <img src="docs/store/screenshots/06-recurring.png" width="160"/> |
 
-| 반복 거래 | 카테고리 관리 | 다크 모드 |
+| 카드 결제 기록 대기 | 카테고리 관리 | 다크 모드 |
 |---|---|---|
-| <img src="docs/store/screenshots/06-recurring.png" width="160"/> | <img src="docs/store/screenshots/04-category-manage.png" width="160"/> | <img src="docs/store/screenshots/05-home-dark.png" width="160"/> |
-
-| 카드 결제 기록 대기 | | |
-|---|---|---|
-| <img src="docs/store/screenshots/07-card-payment.png" width="160"/> | | |
+| <img src="docs/store/screenshots/07-card-payment.png" width="160"/> | <img src="docs/store/screenshots/04-category-manage.png" width="160"/> | <img src="docs/store/screenshots/05-home-dark.png" width="160"/> |
 
 스크린샷은 기기 없이 Roborazzi로 렌더링해 생성합니다 (`app/src/test/.../store`).
 
