@@ -129,7 +129,7 @@
     <string name="settings_section_security">보안</string>
     <string name="settings_app_lock">앱 잠금</string>
     <string name="settings_app_lock_description">앱을 열 때 PIN을 입력합니다</string>
-    <string name="settings_app_lock_description_blocks_screenshot">앱을 열 때 PIN을 입력합니다. Android 12 이하에서는 스크린샷도 막힙니다</string>
+    <string name="settings_app_lock_description_blocks_screenshot">앱을 열 때 PIN을 입력합니다. 잠금을 켜면 앱 화면을 캡처할 수 없습니다</string>
     <string name="settings_app_lock_needs_device_lock">휴대폰 화면 잠금을 먼저 설정해 주세요. PIN을 잊었을 때 휴대폰 잠금으로 본인을 확인합니다</string>
     <string name="settings_open_security_settings">보안 설정 열기</string>
     <string name="settings_app_lock_biometric">지문으로 잠금 해제</string>
@@ -256,7 +256,7 @@
     <string name="card_notification_access_needed">알림 접근이 꺼져 있어 카드 결제 알림을 읽지 못합니다. 눌러서 허용하세요</string>
     <string name="card_notification_description">카드사 앱, 카카오톡 카드사 알림톡, 카드사 문자 알림에서 결제 금액만 찾아 기록 대기로 둡니다. 저장하는 것은 금액·시각·카드사뿐이며, 알림 원문과 가맹점·카드번호는 저장하지 않고 기기 밖으로 보내지 않습니다. 내역은 입력 화면에서 직접 확인하고 저장해야 기록됩니다.</string>
     <string name="card_notification_open_access">알림 접근 설정 열기</string>
-    <string name="card_notification_open_access_description">여기서 꺼도 알림 접근 권한은 남아 있습니다. 거두려면 설정에서 끄세요</string>
+    <string name="card_notification_open_access_description">여기서 꺼도 알림 접근 권한은 그대로 남아 있습니다. 권한까지 없애려면 휴대폰 설정에서 꺼 주세요</string>
     <string name="card_notification_disclosure_title">알림을 읽도록 허용할까요?</string>
     <string name="card_notification_disclosure_text">포켓장부가 휴대폰에 오는 알림 가운데 카드사 앱, 카카오톡 카드사 알림톡, 카드사 문자 알림을 읽어 결제 금액을 찾습니다.\n\n• 저장: 금액, 알림 시각, 카드사\n• 저장하지 않음: 알림 원문, 가맹점, 카드번호, 다른 앱의 알림\n• 기기 밖으로 보내지 않습니다\n• 자동으로 기록하지 않습니다. 홈의 기록 대기에서 확인하고 저장해야 기록됩니다\n\n동의하면 알림 접근 설정 화면으로 이동합니다. 그곳에서 포켓장부를 허용해 주세요.</string>
     <string name="card_notification_disclosure_accept">동의하고 계속</string>
@@ -448,9 +448,9 @@
 
     <string name="whats_new_title">새로워진 점</string>
     <string-array name="whats_new">
-        <item>설정에서 백업 파일을 만들고 복원할 수 있어요</item>
-        <item>매달 나가는 결제를 반복 거래로 등록하면 결제일에 기록하거나 알려 드려요</item>
-        <item>통계를 주·월·년, 원하는 기간으로 볼 수 있어요</item>
-        <item>카테고리 순서를 끌어서 바꿀 수 있어요</item>
+        <item>카드 결제 알림에서 금액을 찾아 기록을 도와 드려요(설정에서 켜기)</item>
+        <item>PIN과 지문으로 앱을 잠글 수 있어요</item>
+        <item>홈 화면 위젯으로 이번 달 지출을 보고 바로 기록할 수 있어요</item>
+        <item>금액이 매번 다른 반복 거래는 입력할 때까지 홈에서 알려 드려요</item>
     </string-array>
 </resources>

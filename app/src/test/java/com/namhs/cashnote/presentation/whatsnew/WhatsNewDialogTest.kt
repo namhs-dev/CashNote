@@ -34,9 +34,9 @@ class WhatsNewDialogTest {
         setDialog()
 
         composeRule.onNodeWithText("새로워진 점").assertExists()
-        composeRule.onNodeWithText("설정에서 백업 파일을 만들고 복원할 수 있어요", substring = true)
+        composeRule.onNodeWithText("PIN과 지문으로 앱을 잠글 수 있어요", substring = true)
             .assertExists()
-        composeRule.onNodeWithText("카테고리 순서를 끌어서 바꿀 수 있어요", substring = true)
+        composeRule.onNodeWithText("금액이 매번 다른 반복 거래는 입력할 때까지 홈에서 알려 드려요", substring = true)
             .assertExists()
     }
 

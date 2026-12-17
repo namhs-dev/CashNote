@@ -27,6 +27,10 @@
 |---|---|---|
 | <img src="docs/store/screenshots/06-recurring.png" width="160"/> | <img src="docs/store/screenshots/04-category-manage.png" width="160"/> | <img src="docs/store/screenshots/05-home-dark.png" width="160"/> |
 
+| 카드 결제 기록 대기 | | |
+|---|---|---|
+| <img src="docs/store/screenshots/07-card-payment.png" width="160"/> | | |
+
 스크린샷은 기기 없이 Roborazzi로 렌더링해 생성합니다 (`app/src/test/.../store`).
 
 ## 주요 기능
@@ -61,6 +65,8 @@
 | 모니터링 | Firebase Crashlytics |
 | 앱 업데이트 | Play In-App Updates (app-update-ktx) |
 | UI 보조 | Reorderable (`sh.calvin.reorderable`, 끌어서 순서 변경), AndroidX Browser (Custom Tabs) |
+| 홈 화면 위젯 | Jetpack Glance |
+| 보안 | AndroidX Biometric (앱 잠금 지문·얼굴 인식) |
 | 라이선스 고지 | AboutLibraries |
 | 테스트 | JUnit, kotlinx-coroutines-test, Turbine, Room 계측 테스트, Robolectric, Roborazzi |
 | 품질·CI | ktlint, GitHub Actions (ktlint·빌드·단위 테스트, PR 제목 규칙 검사, 환율 JSON·문서 GitHub Pages 배포) |
@@ -144,6 +150,18 @@ com.namhs.cashnote
 
 **강제 업데이트 기준은 GitHub Pages의 `app-version.json`**
 앱을 시작할 때 `minVersionCode`·`latestVersionCode`만 담은 파일을 받아, 지원이 끝난 버전이면 닫을 수 없는 즉시 업데이트를, 최신이 아니면 닫을 수 있는 유연 업데이트를 Play 인앱 업데이트로 띄웁니다. Firebase Remote Config 대신 정적 파일을 써서 새 SDK와 수집 데이터가 늘지 않았습니다. 타임아웃은 3초로 짧게 두고, 실패하거나 오프라인이면 앱을 그대로 실행합니다.
+
+**카드 결제 알림은 문구를 해석하지 않고 금액만**
+카드사마다 문구가 달라 가맹점·할부 같은 내용은 읽지 않고, 출처 → 취소 여부 → 금액 순서로만 판정합니다. 카드사 앱·카카오톡·문자 앱이 아닌 알림은 내용을 꺼내기 전에 버리고, 카카오톡·문자는 채널 이름이나 문자 첫머리가 카드사 이름일 때만 읽습니다. 알림 원문은 메모리에서 판정에만 쓰고 저장하거나 로그·Crashlytics에 남기지 않으며, 저장 전에는 항상 사용자가 확인합니다.
+
+**다시 올라온 알림은 메시지 시각으로 거르기**
+기기를 다시 켜면 문자 앱이 읽지 않은 알림을 다시 올려 같은 결제가 또 잡혔습니다. 알림이 올라온 시각 대신 메시지 자체의 시각을 쓰고, 카드사 앱은 앱마다·알림톡과 문자는 (출처, 카드사)마다 마지막으로 처리한 시각을 저장해 그보다 이르거나 같은 메시지는 버립니다. 같은 결제가 알림톡과 문자로 함께 오는 경우는 다른 출처끼리만 3분 안의 같은 카드사·금액을 중복으로 봅니다.
+
+**앱 잠금 값은 자동 백업에서 빼기**
+PIN은 무작위 salt와 PBKDF2(HMAC-SHA256)로 변환한 값만 저장하고, 5번 틀릴 때마다 기다리는 시간을 늘립니다. 잠금 값은 설정과 다른 DataStore 파일에 두어 자동 백업 규칙에 넣지 않았으므로, 다른 기기로 복원해도 모르는 PIN에 갇히지 않습니다.
+
+**위젯 갱신을 한 곳에서**
+거래 저장·삭제, 반복 거래 기록, 백업 복원, 예산 변경, 앱 잠금 켜기·끄기, 달 바뀜마다 위젯을 따로 갱신하지 않고, 이 값들을 모은 Flow 하나를 앱이 사는 동안 구독해 바뀔 때만 다시 그립니다. 연달아 바뀌면 `conflate`로 마지막 값만 그리고, 위젯이 없으면 그리지 않습니다.
 
 ## 빌드 방법
 

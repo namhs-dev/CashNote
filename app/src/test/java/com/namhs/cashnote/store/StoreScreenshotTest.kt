@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.namhs.cashnote.presentation.cardpayment.CardPaymentListScreen
 import com.namhs.cashnote.presentation.category.CategoryManageScreen
 import com.namhs.cashnote.presentation.home.HomeScreen
 import com.namhs.cashnote.presentation.navigation.CashNoteNavigationBar
@@ -85,6 +86,12 @@ class StoreScreenshotTest {
     @Test
     fun recurringList() = capture("06-recurring") {
         RecurringListScreen(state = StoreSampleData.recurringList, onIntent = {})
+    }
+
+    // 홈의 "카드 결제 N건 기록 대기"에서 여는 목록. 탭 화면이 아니라 하단 바 없이 그린다 (#130)
+    @Test
+    fun cardPaymentList() = capture("07-card-payment") {
+        CardPaymentListScreen(state = StoreSampleData.cardPaymentList, onIntent = {})
     }
 
     private fun capture(name: String, darkTheme: Boolean = false, content: @Composable () -> Unit) {
