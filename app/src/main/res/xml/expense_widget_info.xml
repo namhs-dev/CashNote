@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 이번 달 지출 위젯 (#113). 기본 3×1, 가로로만 늘릴 수 있다.
+     값은 앱 데이터가 바뀔 때 앱이 직접 갱신하므로 주기 갱신(updatePeriodMillis)은 쓰지 않는다.
+     위젯 선택 화면 미리보기: Android 12 이상은 previewLayout(라이트·다크를 따름), 그 아래는 previewImage(라이트 캡처) -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_expense_description"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:minWidth="180dp"
+    android:minHeight="40dp"
+    android:minResizeWidth="180dp"
+    android:previewImage="@drawable/expense_widget_preview"
+    android:previewLayout="@layout/expense_widget_preview"
+    android:resizeMode="horizontal"
+    android:targetCellWidth="3"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

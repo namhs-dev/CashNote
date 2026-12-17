@@ -37,7 +37,9 @@ data class RecurringEditUiState(
     /** 저장 또는 삭제 중. 이때는 버튼을 막는다 */
     val isSaving: Boolean = false,
     /** 삭제 확인 다이얼로그를 띄웠다 */
-    val isConfirmingDelete: Boolean = false
+    val isConfirmingDelete: Boolean = false,
+    /** 삭제하면 함께 지워지는 입력 대기 결제 수 (#187). 삭제 확인을 띄울 때 센다 */
+    val pendingPaymentCount: Int = 0
 ) {
     /** 불러오거나 저장·삭제하는 중에는 버튼을 막는다 */
     val isSaveEnabled: Boolean

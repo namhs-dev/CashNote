@@ -50,6 +50,8 @@
     <string name="notification_budget_exceeded_title">이번 달 예산을 넘었습니다</string>
     <!-- %1$s: 이번 달 지출, %2$s: 월 예산 -->
     <string name="notification_budget_text">지출 %1$s원 / 예산 %2$s원</string>
+    <!-- 앱 잠금 중 예산 알림 본문. 금액을 뺀다 (#206) -->
+    <string name="notification_budget_text_hidden">눌러서 이번 달 지출을 확인하세요</string>
     <!-- 예산 알림의 잠금화면용 공개 버전. 금액과 예산 단계를 숨긴다 -->
     <string name="notification_budget_public_title">예산 알림</string>
     <string name="notification_budget_public_text">잠금을 해제하면 내용을 볼 수 있습니다</string>
@@ -62,6 +64,8 @@
     <string name="notification_recurring_recorded_title">반복 거래를 기록했습니다</string>
     <!-- %1$s: 반복 거래 이름, %2$s: 부호와 원이 붙은 금액(-500,000원), %3$s: 날짜(12월 25일) -->
     <string name="notification_recurring_recorded_text">%1$s %2$s · %3$s</string>
+    <!-- 앱 잠금 중 반복 거래 기록 알림 본문. 금액을 뺀다 (#206). %1$s: 반복 거래 이름, %2$s: 날짜(12월 25일) -->
+    <string name="notification_recurring_recorded_text_hidden">%1$s · %2$s</string>
     <!-- %1$d: 기록한 건수 -->
     <string name="notification_recurring_recorded_many_title">반복 거래 %1$d건을 기록했습니다</string>
     <!-- %1$s: 첫 반복 거래 이름, %2$d: 나머지 건수 -->
@@ -122,6 +126,14 @@
     <string name="settings_backup_create_description">내역·&#8203;카테고리·&#8203;반복&#160;거래·&#8203;예산·&#8203;설정을 파일로 저장합니다</string>
     <string name="settings_backup_restore">백업에서 복원</string>
     <string name="settings_backup_restore_description">백업 파일의 내용으로 지금 데이터를 바꿉니다</string>
+    <string name="settings_section_security">보안</string>
+    <string name="settings_app_lock">앱 잠금</string>
+    <string name="settings_app_lock_description">앱을 열 때 PIN을 입력합니다</string>
+    <string name="settings_app_lock_description_blocks_screenshot">앱을 열 때 PIN을 입력합니다. 잠금을 켜면 앱 화면을 캡처할 수 없습니다</string>
+    <string name="settings_app_lock_needs_device_lock">휴대폰 화면 잠금을 먼저 설정해 주세요. PIN을 잊었을 때 휴대폰 잠금으로 본인을 확인합니다</string>
+    <string name="settings_open_security_settings">보안 설정 열기</string>
+    <string name="settings_app_lock_biometric">지문으로 잠금 해제</string>
+    <string name="settings_app_lock_biometric_description">PIN 대신 지문으로 잠금을 풉니다</string>
     <string name="backup_restore_confirm_title">백업에서 복원할까요?</string>
     <!-- %1$s: 백업을 만든 날짜, %2$d: 백업의 내역 수 -->
     <string name="backup_restore_confirm_message">%1$s에 만든 백업(내역 %2$d건)으로 바꿉니다. 지금 기기의 내역·&#8203;카테고리·&#8203;반복&#160;거래·&#8203;예산·&#8203;설정은 모두 지워지며 되돌릴 수 없습니다.</string>
@@ -207,6 +219,77 @@
     <!-- %1$s: 반복 거래 이름 -->
     <string name="recurring_delete_confirm_title">\'%1$s\' 반복 거래를 삭제할까요?</string>
     <string name="recurring_delete_confirm_message">이미 기록된 내역은 그대로 남습니다</string>
+    <!-- 삭제할 반복 거래에 입력 대기가 있을 때 확인 문구 아래에 덧붙인다 (#187). %1$d: 대기 개수 -->
+    <string name="recurring_delete_confirm_pending">입력 대기 중인 결제 %1$d건도 함께 삭제됩니다</string>
+    <!-- 반복 거래 목록 맨 위 줄. 누르면 입력 대기 목록으로 간다 (#187). %1$d: 대기 개수 -->
+    <string name="recurring_pending_entry">입력 대기 중인 결제 %1$d건</string>
+    <!-- 금액 입력 대기 (#187) -->
+    <string name="pending_title">금액 입력 대기</string>
+    <string name="pending_due_date_pattern">M월 d일</string>
+    <!-- %1$s: 결제일("12월 20일") -->
+    <string name="pending_row_detail">%1$s 결제</string>
+    <!-- %1$s: 결제일("12월 20일"), %2$s: 예상 금액(쉼표 포함 숫자) -->
+    <string name="pending_row_detail_expected">%1$s 결제 · 예상 %2$s원</string>
+    <!-- 줄을 눌렀을 때 하는 일(스크린리더) -->
+    <string name="pending_record">금액 입력</string>
+    <string name="pending_skip">건너뛰기</string>
+    <!-- 건너뛰기 버튼의 스크린리더 이름. %1$s: 반복 거래 이름, %2$s: 결제일 -->
+    <string name="pending_skip_description">%1$s %2$s 결제 건너뛰기</string>
+    <!-- %1$s: 반복 거래 이름 -->
+    <string name="pending_skipped_message">%1$s 결제를 건너뛰었습니다</string>
+    <string name="pending_skip_failed">건너뛰지 못했습니다. 다시 시도해 주세요</string>
+    <string name="pending_undo_failed">되돌리지 못했습니다. 다시 시도해 주세요</string>
+    <string name="pending_empty_title">금액을 입력할 결제가 없습니다</string>
+    <string name="pending_empty_description">금액이 매번 다른 반복 거래의 결제일이 지나면 여기에 모입니다</string>
+    <!-- 홈 위 카드. %1$d: 대기 개수 -->
+    <string name="pending_card_title">금액 입력이 필요한 결제 %1$d건</string>
+    <string name="pending_card_description">눌러서 금액을 입력하거나 건너뛰세요</string>
+    <string name="pending_card_dismiss">카드 닫기</string>
+
+    <!-- 카드 결제 알림으로 입력 (#130) -->
+    <string name="card_notification_title">카드 결제 알림으로 입력</string>
+    <string name="settings_card_notification_description">카드사 알림의 금액으로 입력 화면을 채웁니다</string>
+    <string name="card_notification_toggle">사용</string>
+    <string name="card_notification_status_off">꺼짐</string>
+    <string name="card_notification_status_on">켜짐. 카드 결제 알림이 오면 홈에 기록 대기로 보여 줍니다</string>
+    <string name="card_notification_status_needs_access">알림 접근을 허용해야 동작합니다</string>
+    <string name="card_notification_access_needed">알림 접근이 꺼져 있어 카드 결제 알림을 읽지 못합니다. 눌러서 허용하세요</string>
+    <string name="card_notification_description">카드사 앱, 카카오톡 카드사 알림톡, 카드사 문자 알림에서 결제 금액만 찾아 기록 대기로 둡니다. 저장하는 것은 금액·시각·카드사뿐이며, 알림 원문과 가맹점·카드번호는 저장하지 않고 기기 밖으로 보내지 않습니다. 내역은 입력 화면에서 직접 확인하고 저장해야 기록됩니다.</string>
+    <string name="card_notification_open_access">알림 접근 설정 열기</string>
+    <string name="card_notification_open_access_description">여기서 꺼도 알림 접근 권한은 그대로 남아 있습니다. 권한까지 없애려면 휴대폰 설정에서 꺼 주세요</string>
+    <string name="card_notification_disclosure_title">알림을 읽도록 허용할까요?</string>
+    <string name="card_notification_disclosure_text">포켓장부가 휴대폰에 오는 알림 가운데 카드사 앱, 카카오톡 카드사 알림톡, 카드사 문자 알림을 읽어 결제 금액을 찾습니다.\n\n• 저장: 금액, 알림 시각, 카드사\n• 저장하지 않음: 알림 원문, 가맹점, 카드번호, 다른 앱의 알림\n• 기기 밖으로 보내지 않습니다\n• 자동으로 기록하지 않습니다. 홈의 기록 대기에서 확인하고 저장해야 기록됩니다\n\n동의하면 알림 접근 설정 화면으로 이동합니다. 그곳에서 포켓장부를 허용해 주세요.</string>
+    <string name="card_notification_disclosure_accept">동의하고 계속</string>
+    <string name="card_notification_save_failed">설정을 저장하지 못했습니다</string>
+    <string name="card_payment_not_found">이미 기록했거나 건너뛴 결제입니다</string>
+    <!-- 카드 결제 기록 대기 목록과 홈 카드 -->
+    <string name="card_payment_list_title">카드 결제 기록 대기</string>
+    <!-- %1$s: 카드사 이름, %2$s: 금액(쉼표 포함) -->
+    <string name="card_payment_row_title">%1$s · %2$s원</string>
+    <string name="card_payment_record">내역으로 기록</string>
+    <string name="card_payment_skip_description">%1$s %2$s원 결제 건너뛰기</string>
+    <string name="card_payment_skipped_message">%1$s %2$s원 결제를 건너뛰었습니다</string>
+    <string name="card_payment_empty_title">기록할 카드 결제가 없습니다</string>
+    <string name="card_payment_empty_description">카드 결제 알림이 오면 여기에 모입니다</string>
+    <!-- %1$d: 대기 개수 -->
+    <string name="card_payment_card_title">카드 결제 %1$d건 기록 대기</string>
+    <string name="card_payment_card_description">눌러서 내역으로 기록하거나 건너뛰세요</string>
+    <!-- 홈 맨 위의 카드 결제 취소 안내. %1$s: 날짜(card_cancel_notice_date_pattern), %2$s: 금액(쉼표 포함) -->
+    <string name="card_cancel_notice_text">%1$s %2$s원 결제 취소 알림이 있었습니다. 기록한 내역이 있다면 삭제해 주세요.</string>
+    <string name="card_cancel_notice_date_pattern">M월 d일</string>
+    <string name="card_cancel_notice_dismiss">취소 안내 닫기</string>
+    <!-- 카드 결제 대기에서 연 입력 화면의 메모 칸 아래 안내. %1$s: 카드사 이름 -->
+    <string name="transaction_memo_card_hint">%1$s 결제 내용을 입력하세요</string>
+    <string name="card_company_samsung">삼성카드</string>
+    <string name="card_company_shinhan">신한카드</string>
+    <string name="card_company_hyundai">현대카드</string>
+    <string name="card_company_kb">KB국민카드</string>
+    <string name="card_company_lotte">롯데카드</string>
+    <string name="card_company_woori">우리카드</string>
+    <string name="card_company_hana">하나카드</string>
+    <string name="card_company_bc">BC카드</string>
+    <string name="card_company_nh">NH농협카드</string>
+    <string name="card_notification_settings_unavailable">알림 접근 설정을 열 수 없습니다. 휴대폰 설정에서 \"알림 접근\"을 찾아 허용해 주세요</string>
     <string name="statistics_chart_description">카테고리별 지출 차트</string>
     <string name="statistics_total_expense">총 지출</string>
     <string name="statistics_empty">이 기간의 지출이 없습니다</string>
@@ -315,11 +398,59 @@
     <string name="onboarding_page_description">%2$d장 중 %1$d장</string>
 
     <!-- 업데이트 후 바뀐 점 안내 (#151). 버전마다 whats_new만 바꾼다. 버그 수정만 있는 버전은 <string-array name="whats_new" /> 로 비우면 안내가 뜨지 않는다 -->
+    <!-- 앱 잠금 (#150) -->
+    <string name="app_lock_pin_delete">지우기</string>
+    <!-- PIN 점의 화면 읽기 설명. %1$d는 전체 자릿수, %2$d는 입력한 자릿수 -->
+    <string name="app_lock_pin_progress">%1$d자리 중 %2$d자리 입력함</string>
+    <string name="app_lock_enable_title">앱 잠금 켜기</string>
+    <string name="app_lock_change_title">PIN 변경</string>
+    <string name="app_lock_disable_title">앱 잠금 끄기</string>
+    <string name="app_lock_prompt_current">현재 PIN을 입력해 주세요</string>
+    <string name="app_lock_prompt_new">새 PIN 4자리를 입력해 주세요</string>
+    <string name="app_lock_prompt_confirm">한 번 더 입력해 주세요</string>
+    <string name="app_lock_prompt_unlock">PIN을 입력해 주세요</string>
+    <string name="app_lock_forgot_pin">PIN을 잊으셨나요?</string>
+    <string name="app_lock_biometric_title">포켓장부 잠금 해제</string>
+    <!-- 지문 인증 창의 취소 버튼. 누르면 키패드로 PIN을 입력한다 -->
+    <string name="app_lock_biometric_use_pin">PIN 입력</string>
+    <string name="app_lock_credential_title">본인 확인</string>
+    <string name="app_lock_credential_subtitle">휴대폰 잠금으로 본인을 확인하면 새 PIN을 정할 수 있습니다</string>
+    <string name="app_lock_device_lock_required_title">휴대폰 화면 잠금이 필요합니다</string>
+    <string name="app_lock_device_lock_required_text">PIN을 잊었을 때는 휴대폰 화면 잠금으로 본인을 확인합니다. 휴대폰 화면 잠금을 설정한 뒤 다시 시도해 주세요</string>
+    <!-- 홈 화면 위젯 (#113) -->
+    <string name="widget_expense_name">이번 달 지출</string>
+    <string name="widget_expense_description">이번 달 지출과 남은 예산을 보고 바로 기록합니다</string>
+    <!-- %1$d: 월(12) -->
+    <string name="widget_expense_month">%1$d월 지출</string>
+    <!-- %1$s: 천 단위 구분 기호가 들어간 금액 -->
+    <string name="widget_amount">%1$s원</string>
+    <string name="widget_budget_remaining">남은 예산 %1$s원</string>
+    <string name="widget_budget_exceeded">예산 %1$s원 초과</string>
+    <!-- 위젯 버튼 글자. 화면 읽기는 action_add_transaction("내역 추가")으로 읽는다 -->
+    <string name="widget_add">추가</string>
+    <string name="widget_locked">잠금 중</string>
+    <!-- 위젯 선택 화면 미리보기의 예시 값 -->
+    <string name="widget_preview_month">12월 지출</string>
+    <string name="widget_preview_expense">352,000원</string>
+    <string name="widget_preview_remaining">남은 예산 148,000원</string>
+    <string name="widget_preview_add">+ 추가</string>
+    <string name="app_lock_mismatch">PIN이 일치하지 않습니다. 처음부터 다시 입력해 주세요</string>
+    <!-- %1$d: 대기가 시작되기 전까지 더 입력할 수 있는 횟수 -->
+    <string name="app_lock_wrong">PIN이 틀렸습니다. %1$d번 더 틀리면 잠시 기다려야 합니다</string>
+    <!-- %1$s: 남은 대기 시간(app_lock_wait_*) -->
+    <string name="app_lock_locked_out">여러 번 틀렸습니다. %1$s 뒤에 다시 입력해 주세요</string>
+    <string name="app_lock_wait_minutes">%1$d분 %2$d초</string>
+    <string name="app_lock_wait_seconds">%1$d초</string>
+    <string name="app_lock_save_failed">저장하지 못했습니다. 다시 시도해 주세요</string>
+    <string name="app_lock_enabled_message">앱 잠금을 켰습니다</string>
+    <string name="app_lock_changed_message">PIN을 바꿨습니다</string>
+    <string name="app_lock_disabled_message">앱 잠금을 껐습니다</string>
+
     <string name="whats_new_title">새로워진 점</string>
     <string-array name="whats_new">
-        <item>설정에서 백업 파일을 만들고 복원할 수 있어요</item>
-        <item>매달 나가는 결제를 반복 거래로 등록하면 결제일에 기록하거나 알려 드려요</item>
-        <item>통계를 주·월·년, 원하는 기간으로 볼 수 있어요</item>
-        <item>카테고리 순서를 끌어서 바꿀 수 있어요</item>
+        <item>카드 결제 알림에서 금액을 찾아 기록을 도와 드려요(설정에서 켜기)</item>
+        <item>PIN과 지문으로 앱을 잠글 수 있어요</item>
+        <item>홈 화면 위젯으로 이번 달 지출을 보고 바로 기록할 수 있어요</item>
+        <item>금액이 매번 다른 반복 거래는 입력할 때까지 홈에서 알려 드려요</item>
     </string-array>
 </resources>

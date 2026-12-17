@@ -25,7 +25,9 @@ data class BackupFileV1Dto(
     val transactions: List<TransactionBackupDto> = emptyList(),
     val budgets: List<BudgetBackupDto> = emptyList(),
     /** 반복 거래(#104). 1.2 출시 전에 형식 1에 더했으므로, 이 필드가 없는 파일은 빈 목록으로 읽는다 */
-    val recurringTransactions: List<RecurringTransactionBackupDto> = emptyList()
+    val recurringTransactions: List<RecurringTransactionBackupDto> = emptyList(),
+    /** 금액 입력 대기 결제(#187). 1.2 출시 뒤 형식 1에 더했으므로, 이 필드가 없는 파일은 빈 목록으로 읽는다 */
+    val recurringPendingPayments: List<RecurringPendingPaymentBackupDto> = emptyList()
 )
 
 /** 설정 중 옮길 값만 담는다. 온보딩 완료·예산 알림 보낸 기록은 기기 상태라 넣지 않는다 */
@@ -100,6 +102,17 @@ data class RecurringTransactionBackupDto(
     val lastRecordedDate: String? = null,
     /** 금액이 매달 바뀌는지(#104). 이 필드가 없는 예전 파일은 false(금액 고정)로 읽는다 */
     val amountVaries: Boolean = false
+)
+
+/**
+ * 금액 입력 대기 결제 하나 (#187). (반복 거래, 결제일)로 구분하므로 행 id는 쓰지 않고 복원 때 새로 만든다.
+ * 반복 거래 id는 복원 때 파일 값 그대로 들어가므로 [recurringId]도 같은 반복 거래를 가리킨다
+ */
+@Serializable
+data class RecurringPendingPaymentBackupDto(
+    val recurringId: Long,
+    /** 결제일. yyyy-MM-dd */
+    val dueDate: String
 )
 
 @Serializable

@@ -35,8 +35,8 @@ android {
         applicationId = "com.namhs.cashnote"
         minSdk = 26
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.2.0"
+        versionCode = 7
+        versionName = "1.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -105,6 +105,13 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     // 자주 묻는 질문·개인정보처리방침을 앱 안의 Custom Tabs로 연다 (#115)
     implementation(libs.androidx.browser)
+    // 앱 잠금에서 기기의 지문 지원·등록 여부를 확인한다 (#150)
+    implementation(libs.androidx.biometric)
+    // 잠금 화면에서 지문 인증 창과 휴대폰 잠금 본인 확인 창을 띄운다 (#150)
+    implementation(libs.androidx.biometric.compose)
+    // 홈 화면 위젯을 Compose 문법으로 만들고 앱의 Material3 색을 그대로 쓴다 (#113)
+    implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.glance.material3)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
@@ -143,6 +150,8 @@ dependencies {
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.robolectric)
+    // 위젯 화면의 문구·버튼을 단위 테스트로 확인한다 (#113)
+    testImplementation(libs.androidx.glance.appwidget.testing)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
     androidTestImplementation(platform(libs.androidx.compose.bom))

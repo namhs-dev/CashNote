@@ -1,11 +1,13 @@
 package com.namhs.cashnote.domain.usecase
 
+import com.namhs.cashnote.domain.model.AppLockSettings
 import com.namhs.cashnote.domain.model.BudgetLevel
 import com.namhs.cashnote.domain.model.NotificationSettings
 import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
+import com.namhs.cashnote.testing.FakeAppLockRepository
 import com.namhs.cashnote.testing.FakeBudgetRepository
 import com.namhs.cashnote.testing.FakeNotifier
 import com.namhs.cashnote.testing.FakeRecurringTransactionRepository
@@ -47,6 +49,10 @@ class ProcessDueRecurringTransactionsUseCaseTest {
         )
     )
 
+    private val appLockRepository = FakeAppLockRepository()
+    private val shouldHideAmount =
+        ShouldHideAmountUseCase(ObserveShouldHideAmountUseCase(appLockRepository))
+
     private val process = ProcessDueRecurringTransactionsUseCase(
         recordDue = RecordDueRecurringTransactionsUseCase(recurringRepository, clock),
         repository = recurringRepository,
@@ -54,8 +60,10 @@ class ProcessDueRecurringTransactionsUseCaseTest {
         checkBudgetAlert = CheckBudgetAlertUseCase(
             settingsRepository,
             GetBudgetStatusUseCase(budgetRepository, transactionRepository),
-            notifier
+            notifier,
+            shouldHideAmount
         ),
+        shouldHideAmount = shouldHideAmount,
         clock = clock
     )
 
@@ -196,5 +204,39 @@ class ProcessDueRecurringTransactionsUseCaseTest {
 
         assertEquals(LocalDate.of(2026, 11, 25), notifier.recurringRecorded.single().single().date)
         assertTrue(notifier.budgetAlerts.isEmpty())
+    }
+
+    // 앱 잠금 중 금액 숨기기 (#206)
+
+    @Test
+    fun appLockOff_recordedShowsAmount() = runTest {
+        stored(recurring(1, "통신비", 5, lastRecordedDate = LocalDate.of(2026, 11, 5)))
+
+        process()
+
+        assertEquals(listOf(false), notifier.recurringRecordedHideAmount)
+    }
+
+    @Test
+    fun appLockOn_recordedHidesAmount() = runTest {
+        appLockRepository.settings.value = AppLockSettings(enabled = true)
+        stored(recurring(1, "통신비", 5, lastRecordedDate = LocalDate.of(2026, 11, 5)))
+
+        process()
+
+        assertEquals(listOf(true), notifier.recurringRecordedHideAmount)
+        // 함께 확인한 예산 알림도 금액을 숨긴다
+        assertEquals(listOf(true), notifier.budgetAlertHideAmount)
+    }
+
+    @Test
+    fun appLockReadFails_recordedHidesAmount() = runTest {
+        appLockRepository.readError = IllegalStateException("읽기 실패")
+        stored(recurring(1, "통신비", 5, lastRecordedDate = LocalDate.of(2026, 11, 5)))
+
+        process()
+
+        assertEquals(1, notifier.recurringRecorded.size)
+        assertEquals(listOf(true), notifier.recurringRecordedHideAmount)
     }
 }

@@ -25,6 +25,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.namhs.cashnote.presentation.applock.AppLockPinResult
+import com.namhs.cashnote.presentation.applock.AppLockPinRoute
+import com.namhs.cashnote.presentation.cardnotification.CardNotificationSettingsRoute
+import com.namhs.cashnote.presentation.cardpayment.CardPaymentListRoute
 import com.namhs.cashnote.presentation.category.CategoryManageRoute
 import com.namhs.cashnote.presentation.home.HomeRoute
 import com.namhs.cashnote.presentation.licenses.OssLicensesRoute
@@ -34,6 +38,7 @@ import com.namhs.cashnote.presentation.navigation.CashNoteDestination
 import com.namhs.cashnote.presentation.navigation.CashNoteNavigationBar
 import com.namhs.cashnote.presentation.navigation.TopLevelDestination
 import com.namhs.cashnote.presentation.onboarding.OnboardingRoute
+import com.namhs.cashnote.presentation.pending.PendingPaymentListRoute
 import com.namhs.cashnote.presentation.recurring.RecurringEditRoute
 import com.namhs.cashnote.presentation.recurring.RecurringListRoute
 import com.namhs.cashnote.presentation.settings.SettingsRoute
@@ -134,12 +139,29 @@ fun CashNoteApp(
                 HomeRoute(
                     onNavigateToEdit = { transactionId ->
                         navController.navigate(CashNoteDestination.TransactionEdit(transactionId))
+                    },
+                    onNavigateToPendingList = {
+                        navController.navigate(CashNoteDestination.PendingPaymentList)
+                    },
+                    onNavigateToCardPaymentList = {
+                        navController.navigate(CashNoteDestination.CardPaymentList)
                     }
                 )
             }
             composable<CashNoteDestination.Statistics> { StatisticsRoute() }
-            composable<CashNoteDestination.Settings> {
+            composable<CashNoteDestination.Settings> { entry ->
+                // PIN 입력 화면이 돌려준 결과. 설정 화면의 자리에 남겨 두고, 스낵바로 알린 뒤 지운다
+                val appLockPinResult by entry.savedStateHandle
+                    .getStateFlow<String?>(KEY_APP_LOCK_PIN_RESULT, null)
+                    .collectAsStateWithLifecycle()
                 SettingsRoute(
+                    onNavigateToAppLockPin = { mode ->
+                        navController.navigate(CashNoteDestination.AppLockPin(mode))
+                    },
+                    appLockPinResult = appLockPinResult?.let(AppLockPinResult::valueOf),
+                    onAppLockPinResultShown = {
+                        entry.savedStateHandle[KEY_APP_LOCK_PIN_RESULT] = null
+                    },
                     onNavigateToCategoryManage = {
                         navController.navigate(CashNoteDestination.CategoryManage)
                     },
@@ -148,6 +170,9 @@ fun CashNoteApp(
                     },
                     onNavigateToOssLicenses = {
                         navController.navigate(CashNoteDestination.OssLicenses)
+                    },
+                    onNavigateToCardNotification = {
+                        navController.navigate(CashNoteDestination.CardNotificationSettings)
                     },
                     onNavigateToOnboarding = {
                         navController.navigate(CashNoteDestination.Onboarding)
@@ -164,6 +189,9 @@ fun CashNoteApp(
             composable<CashNoteDestination.RecurringList> {
                 RecurringListRoute(
                     onBack = { navController.navigateUp() },
+                    onNavigateToPendingList = {
+                        navController.navigate(CashNoteDestination.PendingPaymentList)
+                    },
                     onNavigateToEdit = { recurringId ->
                         navController.navigate(CashNoteDestination.RecurringEdit(recurringId))
                     }
@@ -171,6 +199,44 @@ fun CashNoteApp(
             }
             composable<CashNoteDestination.RecurringEdit> {
                 RecurringEditRoute(onBack = { navController.navigateUp() })
+            }
+            // 줄을 누르면 알림과 같은 채워진 입력 화면을 열고, 저장하고 돌아오면 그 줄이 빠져 있다
+            composable<CashNoteDestination.PendingPaymentList> {
+                PendingPaymentListRoute(
+                    onBack = { navController.navigateUp() },
+                    onNavigateToRecord = { recurringId, dueDate ->
+                        navController.navigate(
+                            CashNoteDestination.TransactionEdit(
+                                recurringId = recurringId,
+                                recurringDueDate = dueDate.toEpochDay()
+                            )
+                        )
+                    }
+                )
+            }
+            // 줄을 누르면 알림의 금액·날짜·카드로 채운 입력 화면을 열고, 저장하고 돌아오면 그 줄이 빠져 있다 (#130)
+            composable<CashNoteDestination.CardPaymentList> {
+                CardPaymentListRoute(
+                    onBack = { navController.navigateUp() },
+                    onNavigateToRecord = { cardPaymentId ->
+                        navController.navigate(
+                            CashNoteDestination.TransactionEdit(cardPaymentId = cardPaymentId)
+                        )
+                    }
+                )
+            }
+            composable<CashNoteDestination.AppLockPin> {
+                AppLockPinRoute(
+                    onFinished = { result ->
+                        navController.previousBackStackEntry?.savedStateHandle
+                            ?.set(KEY_APP_LOCK_PIN_RESULT, result.name)
+                        navController.navigateUp()
+                    },
+                    onNavigateBack = { navController.navigateUp() }
+                )
+            }
+            composable<CashNoteDestination.CardNotificationSettings> {
+                CardNotificationSettingsRoute(onBack = { navController.navigateUp() })
             }
             composable<CashNoteDestination.OssLicenses> {
                 OssLicensesRoute(onBack = { navController.navigateUp() })
@@ -229,3 +295,6 @@ private fun NavHostController.navigateToTab(tab: TopLevelDestination) {
         restoreState = true
     }
 }
+
+/** PIN 입력 화면이 설정 화면에 켜기·변경·끄기 결과(AppLockPinResult 이름)를 남기는 키 (#150) */
+private const val KEY_APP_LOCK_PIN_RESULT = "app_lock_pin_result"

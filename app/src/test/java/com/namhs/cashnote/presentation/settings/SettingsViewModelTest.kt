@@ -3,6 +3,7 @@ package com.namhs.cashnote.presentation.settings
 import app.cash.turbine.test
 import com.namhs.cashnote.BuildConfig
 import com.namhs.cashnote.R
+import com.namhs.cashnote.domain.model.AppLockSettings
 import com.namhs.cashnote.domain.model.BackupFile
 import com.namhs.cashnote.domain.model.BackupSummary
 import com.namhs.cashnote.domain.model.ExchangeRate
@@ -17,13 +18,18 @@ import com.namhs.cashnote.domain.usecase.GetExchangeRatesUseCase
 import com.namhs.cashnote.domain.usecase.GetNotificationSettingsUseCase
 import com.namhs.cashnote.domain.usecase.GetThemeModeUseCase
 import com.namhs.cashnote.domain.usecase.InspectBackupUseCase
+import com.namhs.cashnote.domain.usecase.ObserveAppLockSettingsUseCase
 import com.namhs.cashnote.domain.usecase.ReadBackupFileUseCase
 import com.namhs.cashnote.domain.usecase.RestoreBackupUseCase
 import com.namhs.cashnote.domain.usecase.SaveBackupFileUseCase
+import com.namhs.cashnote.domain.usecase.SetAppLockBiometricEnabledUseCase
 import com.namhs.cashnote.domain.usecase.SetBudgetAlertEnabledUseCase
 import com.namhs.cashnote.domain.usecase.SetDefaultCurrencyUseCase
 import com.namhs.cashnote.domain.usecase.SetReminderUseCase
 import com.namhs.cashnote.domain.usecase.SetThemeModeUseCase
+import com.namhs.cashnote.presentation.applock.AppLockPinMode
+import com.namhs.cashnote.presentation.applock.AppLockPinResult
+import com.namhs.cashnote.testing.FakeAppLockRepository
 import com.namhs.cashnote.testing.FakeBackupFileRepository
 import com.namhs.cashnote.testing.FakeBackupRepository
 import com.namhs.cashnote.testing.FakeExchangeRateRepository
@@ -58,6 +64,7 @@ class SettingsViewModelTest {
     private val reminderScheduler = FakeReminderScheduler()
     private val backupRepository = FakeBackupRepository()
     private val backupFiles = FakeBackupFileRepository()
+    private val appLockRepository = FakeAppLockRepository()
 
     @Test
     fun init_defaultCurrencyIsKrw() {
@@ -149,6 +156,17 @@ class SettingsViewModelTest {
             viewModel.onIntent(SettingsIntent.RecurringClicked)
 
             assertEquals(SettingsSideEffect.NavigateToRecurringList, awaitItem())
+        }
+    }
+
+    @Test
+    fun cardNotificationClicked_navigatesToCardNotificationSettings() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(SettingsIntent.CardNotificationClicked)
+
+            assertEquals(SettingsSideEffect.NavigateToCardNotification, awaitItem())
         }
     }
 
@@ -471,7 +489,9 @@ class SettingsViewModelTest {
             backupRepository,
             settingsRepository,
             reminderScheduler
-        )
+        ),
+        observeAppLockSettings = ObserveAppLockSettingsUseCase(appLockRepository),
+        setAppLockBiometricEnabled = SetAppLockBiometricEnabledUseCase(appLockRepository)
     )
 
     // 백업 파일 만들기
@@ -688,5 +708,145 @@ class SettingsViewModelTest {
         viewModel.onIntent(SettingsIntent.RestoreConfirmed)
 
         assertEquals(LocalTime.of(22, 0), reminderScheduler.scheduledTime)
+    }
+
+    // 앱 잠금 (#150)
+
+    @Test
+    fun appLock_reflectsSavedSettings() = runTest {
+        val viewModel = viewModel()
+        assertEquals(AppLockSettings(), viewModel.uiState.value.appLock)
+
+        appLockRepository.setPin("1234")
+        appLockRepository.setBiometricEnabled(true)
+
+        assertEquals(
+            AppLockSettings(enabled = true, biometricEnabled = true),
+            viewModel.uiState.value.appLock
+        )
+    }
+
+    @Test
+    fun appLockOn_opensPinSetup() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(SettingsIntent.AppLockToggled(true))
+
+            assertEquals(
+                SettingsSideEffect.NavigateToAppLockPin(AppLockPinMode.ENABLE),
+                awaitItem()
+            )
+        }
+    }
+
+    @Test
+    fun appLockOn_withoutDeviceLock_isBlocked() = runTest {
+        val viewModel = viewModel()
+        viewModel.onIntent(
+            SettingsIntent.DeviceSecurityChecked(false, isBiometricAvailable = false)
+        )
+        assertTrue(viewModel.uiState.value.isAppLockBlocked)
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(SettingsIntent.AppLockToggled(true))
+
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun appLockOff_opensPinCheckEvenWithoutDeviceLock() = runTest {
+        // 잠금을 켠 뒤 휴대폰 화면 잠금을 없앴어도 앱 잠금은 끌 수 있다
+        appLockRepository.setPin("1234")
+        val viewModel = viewModel()
+        viewModel.onIntent(
+            SettingsIntent.DeviceSecurityChecked(false, isBiometricAvailable = false)
+        )
+        assertFalse(viewModel.uiState.value.isAppLockBlocked)
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(SettingsIntent.AppLockToggled(false))
+
+            assertEquals(
+                SettingsSideEffect.NavigateToAppLockPin(AppLockPinMode.DISABLE),
+                awaitItem()
+            )
+        }
+    }
+
+    @Test
+    fun changePin_opensPinChange() = runTest {
+        appLockRepository.setPin("1234")
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(SettingsIntent.ChangePinClicked)
+
+            assertEquals(
+                SettingsSideEffect.NavigateToAppLockPin(AppLockPinMode.CHANGE),
+                awaitItem()
+            )
+        }
+    }
+
+    @Test
+    fun biometricToggled_saves() = runTest {
+        appLockRepository.setPin("1234")
+        val viewModel = viewModel()
+
+        viewModel.onIntent(SettingsIntent.BiometricToggled(true))
+        assertTrue(appLockRepository.settings.value.biometricEnabled)
+
+        viewModel.onIntent(SettingsIntent.BiometricToggled(false))
+        assertFalse(viewModel.uiState.value.appLock.biometricEnabled)
+    }
+
+    @Test
+    fun biometricOption_visibleOnlyWhenLockOnAndAvailable() = runTest {
+        val viewModel = viewModel()
+        viewModel.onIntent(SettingsIntent.DeviceSecurityChecked(true, isBiometricAvailable = true))
+        assertFalse(viewModel.uiState.value.isBiometricOptionVisible)
+
+        appLockRepository.setPin("1234")
+        assertTrue(viewModel.uiState.value.isBiometricOptionVisible)
+
+        // 지문을 모두 지우고 돌아왔다
+        viewModel.onIntent(SettingsIntent.DeviceSecurityChecked(true, isBiometricAvailable = false))
+        assertFalse(viewModel.uiState.value.isBiometricOptionVisible)
+    }
+
+    @Test
+    fun openSecuritySettings() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(SettingsIntent.OpenSecuritySettingsClicked)
+
+            assertEquals(SettingsSideEffect.OpenSecuritySettings, awaitItem())
+        }
+    }
+
+    @Test
+    fun pinFinished_showsResultMessage() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(SettingsIntent.AppLockPinFinished(AppLockPinResult.ENABLED))
+            assertEquals(
+                SettingsSideEffect.ShowMessage(R.string.app_lock_enabled_message),
+                awaitItem()
+            )
+            viewModel.onIntent(SettingsIntent.AppLockPinFinished(AppLockPinResult.CHANGED))
+            assertEquals(
+                SettingsSideEffect.ShowMessage(R.string.app_lock_changed_message),
+                awaitItem()
+            )
+            viewModel.onIntent(SettingsIntent.AppLockPinFinished(AppLockPinResult.DISABLED))
+            assertEquals(
+                SettingsSideEffect.ShowMessage(R.string.app_lock_disabled_message),
+                awaitItem()
+            )
+        }
     }
 }

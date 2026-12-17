@@ -61,10 +61,38 @@
             </intent-filter>
         </service>
 
+        <!-- 카드 결제 알림 읽기(#130). 사용자가 시스템 설정에서 알림 접근을 허용하면 시스템이 바인딩하므로 exported여야 하고,
+             BIND_NOTIFICATION_LISTENER_SERVICE는 시스템만 가진 권한이라 다른 앱은 바인딩할 수 없다.
+             앱에서 자동 입력을 켜지 않으면(기본 꺼짐) 알림을 받아도 아무것도 하지 않는다 -->
+        <service
+            android:name=".data.notification.CardNotificationListener"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <!-- 앱을 열지 않는 알림 버튼(리마인더의 [오늘은 없음]). 이 앱의 알림에서만 부르므로 공개하지 않는다 -->
         <receiver
             android:name=".data.notification.NotificationActionReceiver"
             android:exported="false" />
+
+        <!-- 이번 달 지출 홈 화면 위젯 (#113). 위젯 추가·갱신 요청은 시스템(AppWidgetManager)이 보내므로 exported여야 한다.
+             다른 앱이 같은 요청을 보내도 이 앱의 데이터를 다시 읽어 그릴 뿐이라 바뀌거나 새는 것이 없다 -->
+        <receiver
+            android:name=".presentation.widget.ExpenseWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_expense_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <!-- 기기 시계가 바뀌면 달 바뀜 예약을 다시 계산한다(#113). 시스템만 보내는 브로드캐스트이고, 매니페스트로 받을 수 있는 예외다 -->
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/expense_widget_info" />
+        </receiver>
 
         <!-- WorkManager 기본 초기화를 끄고 CashNoteApplication의 HiltWorkerFactory 설정으로 초기화한다 -->
         <provider

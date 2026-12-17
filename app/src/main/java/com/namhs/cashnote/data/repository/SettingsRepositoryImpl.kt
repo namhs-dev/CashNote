@@ -5,11 +5,13 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.namhs.cashnote.domain.model.BudgetLevel
 import com.namhs.cashnote.domain.model.NotificationSettings
 import com.namhs.cashnote.domain.model.ThemeMode
 import com.namhs.cashnote.domain.repository.SettingsRepository
+import java.time.Instant
 import java.time.LocalTime
 import java.time.YearMonth
 import java.time.format.DateTimeParseException
@@ -103,6 +105,38 @@ class SettingsRepositoryImpl @Inject constructor(private val dataStore: DataStor
         }
     }
 
+    override fun observePendingCardDismissedId(): Flow<Long?> =
+        dataStore.data.map { it[PENDING_CARD_DISMISSED_ID] }.distinctUntilChanged()
+
+    override suspend fun setPendingCardDismissedId(pendingId: Long) {
+        dataStore.edit { it[PENDING_CARD_DISMISSED_ID] = pendingId }
+    }
+
+    override fun observeCardNotificationEnabled(): Flow<Boolean> =
+        dataStore.data.map { it[CARD_NOTIFICATION_ENABLED] ?: false }.distinctUntilChanged()
+
+    override suspend fun setCardNotificationEnabled(enabled: Boolean) {
+        dataStore.edit { it[CARD_NOTIFICATION_ENABLED] = enabled }
+    }
+
+    override fun observeCardPaymentCardDismissedId(): Flow<Long?> =
+        dataStore.data.map { it[CARD_PAYMENT_CARD_DISMISSED_ID] }.distinctUntilChanged()
+
+    override suspend fun setCardPaymentCardDismissedId(pendingId: Long) {
+        dataStore.edit { it[CARD_PAYMENT_CARD_DISMISSED_ID] = pendingId }
+    }
+
+    override suspend fun getCardNotificationProcessedAt(channel: String): Instant? =
+        dataStore.data.first()[cardNotificationProcessedAtKey(channel)]?.let(Instant::ofEpochMilli)
+
+    override suspend fun setCardNotificationProcessedAt(channel: String, processedAt: Instant) {
+        dataStore.edit { it[cardNotificationProcessedAtKey(channel)] = processedAt.toEpochMilli() }
+    }
+
+    /** 받는 곳마다 키를 따로 둔다. 예: card_notification_processed_at.SMS:SAMSUNG */
+    private fun cardNotificationProcessedAtKey(channel: String) =
+        longPreferencesKey("$CARD_NOTIFICATION_PROCESSED_AT_PREFIX$channel")
+
     private fun String.toLocalTimeOrNull(): LocalTime? = try {
         LocalTime.parse(this)
     } catch (e: DateTimeParseException) {
@@ -119,5 +153,9 @@ class SettingsRepositoryImpl @Inject constructor(private val dataStore: DataStor
         val BUDGET_ALERT_ENABLED = booleanPreferencesKey("budget_alert_enabled")
         val BUDGET_ALERTED_MONTH = stringPreferencesKey("budget_alerted_month")
         val BUDGET_ALERTED_LEVEL = stringPreferencesKey("budget_alerted_level")
+        val PENDING_CARD_DISMISSED_ID = longPreferencesKey("pending_card_dismissed_id")
+        val CARD_NOTIFICATION_ENABLED = booleanPreferencesKey("card_notification_enabled")
+        val CARD_PAYMENT_CARD_DISMISSED_ID = longPreferencesKey("card_payment_card_dismissed_id")
+        const val CARD_NOTIFICATION_PROCESSED_AT_PREFIX = "card_notification_processed_at."
     }
 }

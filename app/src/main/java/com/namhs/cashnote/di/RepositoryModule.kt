@@ -4,19 +4,23 @@ import com.namhs.cashnote.data.file.BackupFileRepositoryImpl
 import com.namhs.cashnote.data.file.ExportFileRepositoryImpl
 import com.namhs.cashnote.data.network.ConnectivityNetworkMonitor
 import com.namhs.cashnote.data.notification.AndroidNotifier
+import com.namhs.cashnote.data.repository.AppLockRepositoryImpl
 import com.namhs.cashnote.data.repository.AppVersionRepositoryImpl
 import com.namhs.cashnote.data.repository.BackupRepositoryImpl
 import com.namhs.cashnote.data.repository.BudgetRepositoryImpl
+import com.namhs.cashnote.data.repository.CardPaymentRepositoryImpl
 import com.namhs.cashnote.data.repository.CategoryRepositoryImpl
 import com.namhs.cashnote.data.repository.ExchangeRateRepositoryImpl
 import com.namhs.cashnote.data.repository.RecurringTransactionRepositoryImpl
 import com.namhs.cashnote.data.repository.SettingsRepositoryImpl
 import com.namhs.cashnote.data.repository.TransactionRepositoryImpl
 import com.namhs.cashnote.data.worker.WorkManagerReminderScheduler
+import com.namhs.cashnote.domain.repository.AppLockRepository
 import com.namhs.cashnote.domain.repository.AppVersionRepository
 import com.namhs.cashnote.domain.repository.BackupFileRepository
 import com.namhs.cashnote.domain.repository.BackupRepository
 import com.namhs.cashnote.domain.repository.BudgetRepository
+import com.namhs.cashnote.domain.repository.CardPaymentRepository
 import com.namhs.cashnote.domain.repository.CategoryRepository
 import com.namhs.cashnote.domain.repository.ExchangeRateRepository
 import com.namhs.cashnote.domain.repository.ExportFileRepository
@@ -57,6 +61,9 @@ abstract class RepositoryModule {
     abstract fun bindSettingsRepository(impl: SettingsRepositoryImpl): SettingsRepository
 
     @Binds
+    abstract fun bindAppLockRepository(impl: AppLockRepositoryImpl): AppLockRepository
+
+    @Binds
     abstract fun bindExportFileRepository(impl: ExportFileRepositoryImpl): ExportFileRepository
 
     @Binds
@@ -73,6 +80,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindBackupRepository(impl: BackupRepositoryImpl): BackupRepository
+
+    @Binds
+    abstract fun bindCardPaymentRepository(impl: CardPaymentRepositoryImpl): CardPaymentRepository
 
     @Binds
     abstract fun bindBackupFileRepository(impl: BackupFileRepositoryImpl): BackupFileRepository

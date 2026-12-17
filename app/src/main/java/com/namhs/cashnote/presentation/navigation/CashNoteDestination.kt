@@ -1,5 +1,6 @@
 package com.namhs.cashnote.presentation.navigation
 
+import com.namhs.cashnote.presentation.applock.AppLockPinMode
 import kotlinx.serialization.Serializable
 
 // type-safe navigation 라우트. 화면 이동 인자는 이 객체의 프로퍼티로 넘긴다
@@ -29,6 +30,23 @@ sealed interface CashNoteDestination {
     @Serializable
     data class RecurringEdit(val recurringId: Long = 0) : CashNoteDestination
 
+    // 금액 입력 대기 목록 (탭 아님, #187). 홈 카드와 반복 거래 목록 맨 위 줄에서 연다
+    @Serializable
+    data object PendingPaymentList : CashNoteDestination
+
+    // 설정 > 앱 잠금 켜기·PIN 변경·잠금 끄기의 PIN 입력 화면 (탭 아님, #150)
+    // mode 이름을 바꾸면 AppLockPinViewModel.ARG_MODE도 같이 바꾼다
+    @Serializable
+    data class AppLockPin(val mode: AppLockPinMode) : CashNoteDestination
+
+    // 카드 결제 기록 대기 목록 (탭 아님, #130). 홈 카드에서 연다
+    @Serializable
+    data object CardPaymentList : CashNoteDestination
+
+    // 설정 > 카드 결제 알림으로 입력 켜기·끄기 (탭 아님, #130)
+    @Serializable
+    data object CardNotificationSettings : CashNoteDestination
+
     // 설정 > 오픈소스 라이선스 화면 (탭 아님)
     @Serializable
     data object OssLicenses : CashNoteDestination
@@ -44,6 +62,8 @@ sealed interface CashNoteDestination {
     data class TransactionEdit(
         val transactionId: Long = 0,
         val recurringId: Long = 0,
-        val recurringDueDate: Long = 0
+        val recurringDueDate: Long = 0,
+        // 새 거래에서 0이 아니면 그 카드 결제 대기(알림의 금액·날짜·카드사)로 채운다 (#130)
+        val cardPaymentId: Long = 0
     ) : CashNoteDestination
 }

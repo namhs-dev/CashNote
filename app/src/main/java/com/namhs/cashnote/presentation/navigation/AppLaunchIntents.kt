@@ -25,6 +25,16 @@ object AppLaunchIntents {
     fun create(context: Context, target: AppLaunchTarget, notificationId: Int? = null): Intent =
         create(context, AppLaunchRequest(target), notificationId)
 
+    /**
+     * 앱을 여는 Intent. 열 화면을 정하는 action이 없다(위젯 #113).
+     * 꺼져 있으면 첫 화면(홈)으로 열고, 켜져 있으면 MainActivity를 다시 만들지 않고 보던 화면을 앞으로 가져온다
+     */
+    fun createHome(context: Context): Intent = Intent(context, MainActivity::class.java).apply {
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+            Intent.FLAG_ACTIVITY_SINGLE_TOP
+    }
+
     /** [request]의 값을 extra로 함께 넣는다. 0이나 null인 값은 넣지 않는다 */
     fun create(context: Context, request: AppLaunchRequest, notificationId: Int? = null): Intent =
         Intent(context, MainActivity::class.java).apply {

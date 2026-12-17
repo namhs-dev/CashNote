@@ -2,4 +2,10 @@
 <resources>
     <!-- Color.kt의 BackgroundDark와 같은 값 -->
     <color name="window_background">#FF0F1513</color>
+    <!-- 위젯 배경 (#113). Color.kt의 SurfaceContainerDark와 같은 값 -->
+    <color name="widget_background">#FF1B2120</color>
+    <color name="widget_on_surface">#FFDEE4E1</color>
+    <color name="widget_on_surface_variant">#FFBFC9C4</color>
+    <color name="widget_primary">#FF8AD6C0</color>
+    <color name="widget_on_primary">#FF00382D</color>
 </resources>

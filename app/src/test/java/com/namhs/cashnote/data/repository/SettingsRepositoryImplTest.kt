@@ -9,6 +9,7 @@ import com.namhs.cashnote.domain.model.BudgetLevel
 import com.namhs.cashnote.domain.model.NotificationSettings
 import com.namhs.cashnote.domain.model.ThemeMode
 import java.io.File
+import java.time.Instant
 import java.time.LocalTime
 import java.time.YearMonth
 import kotlinx.coroutines.CoroutineScope
@@ -175,5 +176,63 @@ class SettingsRepositoryImplTest {
 
         assertNull(repository.getBudgetAlertedLevel(YearMonth.of(2026, 11)))
         assertEquals(BudgetLevel.WARNING, repository.getBudgetAlertedLevel(YearMonth.of(2026, 12)))
+    }
+
+    // 입력 대기 카드 닫기 (#187)
+
+    @Test
+    fun pendingCardDismissedId_initiallyNull() = runTest {
+        assertNull(repository().observePendingCardDismissedId().first())
+    }
+
+    @Test
+    fun setPendingCardDismissedId_emitsSavedId() = runTest {
+        val repository = repository()
+
+        repository.setPendingCardDismissedId(12)
+
+        assertEquals(12L, repository.observePendingCardDismissedId().first())
+    }
+
+    @Test
+    fun cardPaymentCardDismissedId_isSeparateFromPendingCard() = runTest {
+        val repository = repository()
+        assertNull(repository.observeCardPaymentCardDismissedId().first())
+
+        repository.setCardPaymentCardDismissedId(7)
+
+        assertEquals(7L, repository.observeCardPaymentCardDismissedId().first())
+        assertNull(repository.observePendingCardDismissedId().first())
+    }
+
+    // 카드 결제 알림 자동 입력 (#130)
+
+    @Test
+    fun cardNotificationEnabled_initiallyOff() = runTest {
+        assertEquals(false, repository().observeCardNotificationEnabled().first())
+    }
+
+    @Test
+    fun cardNotificationProcessedAt_isKeptPerChannel() = runTest {
+        val repository = repository()
+        val at = Instant.parse("2026-12-15T03:34:00Z")
+        assertNull(repository.getCardNotificationProcessedAt("SMS:SAMSUNG"))
+
+        repository.setCardNotificationProcessedAt("SMS:SAMSUNG", at)
+
+        assertEquals(at, repository.getCardNotificationProcessedAt("SMS:SAMSUNG"))
+        assertNull(repository.getCardNotificationProcessedAt("SMS:HYUNDAI"))
+        assertNull(repository.getCardNotificationProcessedAt("KAKAO_TALK:SAMSUNG"))
+    }
+
+    @Test
+    fun setCardNotificationEnabled_emitsSavedValue() = runTest {
+        val repository = repository()
+
+        repository.setCardNotificationEnabled(true)
+        assertEquals(true, repository.observeCardNotificationEnabled().first())
+
+        repository.setCardNotificationEnabled(false)
+        assertEquals(false, repository.observeCardNotificationEnabled().first())
     }
 }

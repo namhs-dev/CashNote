@@ -3,6 +3,7 @@ package com.namhs.cashnote.presentation.recurring
 import androidx.lifecycle.viewModelScope
 import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.usecase.GetRecurringTransactionsUseCase
+import com.namhs.cashnote.domain.usecase.ObservePendingRecurringPaymentCountUseCase
 import com.namhs.cashnote.domain.usecase.SetRecurringTransactionEnabledUseCase
 import com.namhs.cashnote.presentation.base.MviViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -15,7 +16,8 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class RecurringListViewModel @Inject constructor(
     getRecurringTransactions: GetRecurringTransactionsUseCase,
-    private val setRecurringTransactionEnabled: SetRecurringTransactionEnabledUseCase
+    private val setRecurringTransactionEnabled: SetRecurringTransactionEnabledUseCase,
+    observePendingCount: ObservePendingRecurringPaymentCountUseCase
 ) : MviViewModel<RecurringListUiState, RecurringListIntent, RecurringListSideEffect>(
     RecurringListUiState()
 ) {
@@ -23,6 +25,10 @@ class RecurringListViewModel @Inject constructor(
     init {
         getRecurringTransactions()
             .onEach { items -> setState { copy(isLoading = false, items = items) } }
+            .launchIn(viewModelScope)
+        // 홈 카드를 닫았어도 여기서 대기 목록으로 갈 수 있게 한다 (#187)
+        observePendingCount()
+            .onEach { count -> setState { copy(pendingCount = count) } }
             .launchIn(viewModelScope)
     }
 
@@ -37,6 +43,9 @@ class RecurringListViewModel @Inject constructor(
                 postSideEffect(RecurringListSideEffect.NavigateToEdit(intent.id))
 
             is RecurringListIntent.EnabledChanged -> setEnabled(intent.id, intent.enabled)
+
+            RecurringListIntent.PendingEntryClicked ->
+                postSideEffect(RecurringListSideEffect.NavigateToPendingList)
         }
     }
 
