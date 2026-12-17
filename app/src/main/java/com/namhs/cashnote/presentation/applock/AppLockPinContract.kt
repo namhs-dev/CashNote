@@ -1,9 +1,12 @@
 package com.namhs.cashnote.presentation.applock
 
+import androidx.annotation.Keep
 import androidx.annotation.StringRes
 import com.namhs.cashnote.domain.model.PinAttemptPolicy
 
 /** PIN 입력 화면을 여는 목적. 설정의 앱 잠금 항목에서 고른다 (#150) */
+// 내비게이션 경로 인자(AppLockPin.mode)라 Navigation이 클래스 이름으로 찾는다. R8이 이름을 바꾸면 release에서 앱이 꺼진다
+@Keep
 enum class AppLockPinMode {
     /** 새 PIN을 두 번 입력해 잠금을 켠다 */
     ENABLE,
