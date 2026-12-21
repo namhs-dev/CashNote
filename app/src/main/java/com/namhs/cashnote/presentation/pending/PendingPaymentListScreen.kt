@@ -147,7 +147,11 @@ fun PendingPaymentListScreen(
                     items = state.items,
                     key = { "${it.payment.recurring.id}:${it.payment.dueDate}" }
                 ) { item ->
-                    PendingRow(item = item, onIntent = onIntent)
+                    PendingRow(
+                        item = item,
+                        onIntent = onIntent,
+                        modifier = Modifier.animateItem()
+                    )
                 }
             }
         }
@@ -161,7 +165,8 @@ fun PendingPaymentListScreen(
 @Composable
 private fun PendingRow(
     item: PendingRecurringPaymentWithCategory,
-    onIntent: (PendingPaymentListIntent) -> Unit
+    onIntent: (PendingPaymentListIntent) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val recurring = item.payment.recurring
     val dueDate = item.payment.dueDate
@@ -179,7 +184,7 @@ private fun PendingRow(
         stringResource(R.string.pending_skip_description, recurring.name, formattedDate)
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(onClickLabel = stringResource(R.string.pending_record)) {
                 onIntent(PendingPaymentListIntent.ItemClicked(recurring.id, dueDate))
