@@ -38,9 +38,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxDefaults
+import androidx.compose.material3.SwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -500,8 +502,14 @@ private fun TransactionList(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SwipeToDeleteBox(onDelete: () -> Unit, content: @Composable () -> Unit) {
+    // 밀린 상태가 저장되면 실행 취소로 돌아온 행이 밀린 채 복원되어 다시 삭제되므로,
+    // rememberSaveable을 쓰는 rememberSwipeToDismissBoxState 대신 remember를 쓴다 (#229)
+    val positionalThreshold = SwipeToDismissBoxDefaults.positionalThreshold
+    val state = remember {
+        SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, positionalThreshold)
+    }
     SwipeToDismissBox(
-        state = rememberSwipeToDismissBoxState(),
+        state = state,
         backgroundContent = {
             Box(
                 modifier = Modifier
