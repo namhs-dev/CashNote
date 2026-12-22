@@ -85,7 +85,7 @@ sealed interface SettingsIntent {
     /** 도움말의 "자주 묻는 질문" (#115) */
     data object FaqClicked : SettingsIntent
 
-    /** 앱 정보의 "사용법 다시 보기" */
+    /** 앱 정보의 "사용법 보기" */
     data object ReplayOnboardingClicked : SettingsIntent
 
     /** 앱 정보의 "문의하기" */
@@ -162,7 +162,7 @@ sealed interface SettingsIntent {
         val isBiometricAvailable: Boolean
     ) : SettingsIntent
 
-    /** 휴대폰 화면 잠금이 없다는 안내의 "보안 설정 열기" */
+    /** 휴대폰 화면 잠금이 없다는 안내의 "화면 잠금 설정" */
     data object OpenSecuritySettingsClicked : SettingsIntent
 
     /** PIN 입력 화면에서 켜기·변경·끄기를 마치고 돌아왔다 */
