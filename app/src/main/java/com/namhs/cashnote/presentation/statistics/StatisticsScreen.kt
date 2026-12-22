@@ -122,7 +122,7 @@ private fun ExpenseContent(state: StatisticsUiState, modifier: Modifier = Modifi
             }
         }
         items(state.expenses, key = { it.category.id }) { expense ->
-            LegendRow(expense)
+            LegendRow(expense, modifier = Modifier.animateItem())
         }
     }
 }
@@ -149,10 +149,10 @@ private fun TotalExpense(total: Long) {
 
 // ● 식비  75%  30,000원. 스크린리더가 한 줄을 한 번에 읽도록 묶는다
 @Composable
-private fun LegendRow(expense: CategoryExpense) {
+private fun LegendRow(expense: CategoryExpense, modifier: Modifier = Modifier) {
     val formatted = remember(expense.amount) { formatAmount(expense.amount) }
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {}
             .padding(horizontal = 16.dp, vertical = 12.dp),

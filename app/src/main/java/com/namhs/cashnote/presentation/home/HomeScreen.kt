@@ -486,7 +486,7 @@ private fun TransactionList(
             }
             items(items = group.items, key = { it.transaction.id }) { item ->
                 val onDelete = { onItemDelete(item.transaction.id) }
-                SwipeToDeleteBox(onDelete = onDelete) {
+                SwipeToDeleteBox(onDelete = onDelete, modifier = Modifier.animateItem()) {
                     TransactionRow(
                         item = item,
                         onClick = { onItemClick(item.transaction.id) },
@@ -501,7 +501,11 @@ private fun TransactionList(
 /** 오른쪽에서 왼쪽으로 끝까지 밀면 [onDelete]를 호출한다 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SwipeToDeleteBox(onDelete: () -> Unit, content: @Composable () -> Unit) {
+private fun SwipeToDeleteBox(
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
     // 밀린 상태가 저장되면 실행 취소로 돌아온 행이 밀린 채 복원되어 다시 삭제되므로,
     // rememberSaveable을 쓰는 rememberSwipeToDismissBoxState 대신 remember를 쓴다 (#229)
     val positionalThreshold = SwipeToDismissBoxDefaults.positionalThreshold
@@ -510,6 +514,7 @@ private fun SwipeToDeleteBox(onDelete: () -> Unit, content: @Composable () -> Un
     }
     SwipeToDismissBox(
         state = state,
+        modifier = modifier,
         backgroundContent = {
             Box(
                 modifier = Modifier

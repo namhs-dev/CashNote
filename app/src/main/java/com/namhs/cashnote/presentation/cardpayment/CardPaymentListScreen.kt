@@ -147,7 +147,11 @@ fun CardPaymentListScreen(
 
             else -> LazyColumn(modifier = contentModifier) {
                 items(items = state.items, key = { it.id }) { payment ->
-                    CardPaymentRow(payment = payment, onIntent = onIntent)
+                    CardPaymentRow(
+                        payment = payment,
+                        onIntent = onIntent,
+                        modifier = Modifier.animateItem()
+                    )
                 }
             }
         }
@@ -159,7 +163,11 @@ fun CardPaymentListScreen(
  * 줄을 누르면 금액·날짜·카드가 채워진 입력 화면으로 간다.
  */
 @Composable
-private fun CardPaymentRow(payment: PendingCardPayment, onIntent: (CardPaymentListIntent) -> Unit) {
+private fun CardPaymentRow(
+    payment: PendingCardPayment,
+    onIntent: (CardPaymentListIntent) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val company = payment.company?.let { stringResource(it.labelRes()) }.orEmpty()
     val amount = remember(payment.amount) { formatAmount(payment.amount) }
     val title = stringResource(R.string.card_payment_row_title, company, amount)
@@ -170,7 +178,7 @@ private fun CardPaymentRow(payment: PendingCardPayment, onIntent: (CardPaymentLi
     val skipDescription = stringResource(R.string.card_payment_skip_description, company, amount)
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(onClickLabel = stringResource(R.string.card_payment_record)) {
                 onIntent(CardPaymentListIntent.ItemClicked(payment.id))
