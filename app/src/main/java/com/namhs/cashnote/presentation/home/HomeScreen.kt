@@ -507,7 +507,7 @@ private fun SwipeToDeleteBox(
     content: @Composable () -> Unit
 ) {
     // 밀린 상태가 저장되면 실행 취소로 돌아온 행이 밀린 채 복원되어 다시 삭제되므로,
-    // rememberSaveable을 쓰는 rememberSwipeToDismissBoxState 대신 remember를 쓴다 (#221)
+    // rememberSaveable을 쓰는 rememberSwipeToDismissBoxState 대신 remember를 쓴다 (#229)
     val positionalThreshold = SwipeToDismissBoxDefaults.positionalThreshold
     val state = remember {
         SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, positionalThreshold)
