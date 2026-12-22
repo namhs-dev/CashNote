@@ -1,5 +1,7 @@
 package com.namhs.cashnote.presentation.statistics
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +13,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -32,6 +36,7 @@ data class DonutSlice(val color: Color, val ratio: Float)
 /**
  * 비율대로 조각을 그리는 도넛 차트. 12시 방향에서 시작해 시계 방향으로 [slices] 순서대로 그린다.
  * 차트 자체는 [contentDescription] 하나로 읽히므로, 실제 값은 범례 등 텍스트로 따로 보여 준다.
+ * 처음 그릴 때와 [slices]가 바뀔 때 12시부터 시계 방향으로 조각이 차례로 이어지며 채워진다 (#226).
  */
 @Composable
 internal fun DonutChart(
@@ -41,6 +46,12 @@ internal fun DonutChart(
     strokeWidth: Dp = 32.dp,
     centerContent: @Composable () -> Unit = {}
 ) {
+    // 채워진 정도 0~1. 그릴 때만 읽어서 애니메이션 중에 다시 컴포지션하지 않는다
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(slices) {
+        progress.snapTo(0f)
+        progress.animateTo(1f, tween(FILL_DURATION_MILLIS))
+    }
     Box(modifier = modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
         Canvas(
             modifier = Modifier
@@ -51,24 +62,33 @@ internal fun DonutChart(
             // 선 두께의 절반만큼 안쪽에 그려야 바깥 테두리가 잘리지 않는다
             val diameter = size.minDimension - stroke
             val topLeft = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
-            var startAngle = -90f
+            // 전체에서 지금까지 채운 각도. 각 조각은 이 각도를 넘지 않는 만큼만 그려서 앞 조각부터 차례로 찬다
+            val filledAngle = progress.value * 360f
+            var startAngle = 0f
             slices.forEach { slice ->
                 val sweepAngle = slice.ratio * 360f
-                drawArc(
-                    color = slice.color,
-                    startAngle = startAngle,
-                    sweepAngle = sweepAngle,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = Size(diameter, diameter),
-                    style = Stroke(width = stroke)
-                )
+                val visibleSweep = (filledAngle - startAngle).coerceIn(0f, sweepAngle)
+                if (visibleSweep > 0f) {
+                    drawArc(
+                        color = slice.color,
+                        // 0도가 3시 방향이라 -90도를 더해 12시에서 시작한다
+                        startAngle = startAngle - 90f,
+                        sweepAngle = visibleSweep,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = Size(diameter, diameter),
+                        style = Stroke(width = stroke)
+                    )
+                }
                 startAngle += sweepAngle
             }
         }
         centerContent()
     }
 }
+
+// 반복해서 볼 때 답답하지 않을 만큼만 (#226)
+private const val FILL_DURATION_MILLIS = 600
 
 @Preview
 @Composable
