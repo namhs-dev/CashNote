@@ -21,6 +21,11 @@ data class SettingsUiState(
     /** 기록 리마인더·예산 알림 설정 */
     val notification: NotificationSettings = NotificationSettings(),
     /**
+     * 저장된 알림 설정을 한 번이라도 읽었다. 읽기 전의 [notification]은 기본값(꺼짐)이라,
+     * 이걸로 알림 시간 행이 화면에 들어올 때 펼쳐지지 않게 한다 (#241)
+     */
+    val isNotificationLoaded: Boolean = false,
+    /**
      * 이 앱의 알림이 실제로 표시될 수 있다(Android 13+ 권한 허용, 앱 알림 켜짐).
      * 화면이 보일 때마다 Route가 확인해 알려 준다
      */

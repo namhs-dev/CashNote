@@ -15,6 +15,11 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -399,6 +404,7 @@ fun SettingsScreen(
             }
             NotificationSection(
                 settings = state.notification,
+                isLoaded = state.isNotificationLoaded,
                 isBlocked = state.isNotificationBlocked,
                 onIntent = onIntent,
                 onTimeClick = { showTimeDialog = true }
@@ -753,18 +759,20 @@ private fun SectionHeader(text: String) {
 @Composable
 private fun NotificationSection(
     settings: NotificationSettings,
+    isLoaded: Boolean,
     isBlocked: Boolean,
     onIntent: (SettingsIntent) -> Unit,
     onTimeClick: () -> Unit
 ) {
     SettingsSection(title = stringResource(R.string.settings_section_notification)) {
-        NotificationItems(settings, isBlocked, onIntent, onTimeClick)
+        NotificationItems(settings, isLoaded, isBlocked, onIntent, onTimeClick)
     }
 }
 
 @Composable
 private fun NotificationItems(
     settings: NotificationSettings,
+    isLoaded: Boolean,
     isBlocked: Boolean,
     onIntent: (SettingsIntent) -> Unit,
     onTimeClick: () -> Unit
@@ -792,14 +800,24 @@ private fun NotificationItems(
     val timeText = remember(settings.reminderTime) {
         settings.reminderTime.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
     }
-    // 리마인더가 꺼져 있으면 시간은 의미가 없으므로 흐리게 두고 누를 수 없게 한다
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.settings_reminder_time)) },
-        trailingContent = { Text(text = timeText, style = MaterialTheme.typography.bodyLarge) },
-        modifier = Modifier
-            .clickable(enabled = settings.reminderEnabled, onClick = onTimeClick)
-            .alpha(if (settings.reminderEnabled) 1f else DISABLED_ALPHA)
-    )
+    // 리마인더가 꺼져 있으면 시간은 의미가 없으므로 행을 숨기고, 켜면 아래로 펼쳐 보여 준다 (#241).
+    // 저장된 값을 읽기 전에는 그리지 않는다. 읽는 순간 켜져 있으면 처음부터 보이는 상태로 시작해
+    // 화면에 들어올 때는 움직이지 않고, 직접 켜고 끌 때만 펼쳐지고 접힌다
+    if (isLoaded) {
+        AnimatedVisibility(
+            visible = settings.reminderEnabled,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_reminder_time)) },
+                trailingContent = {
+                    Text(text = timeText, style = MaterialTheme.typography.bodyLarge)
+                },
+                modifier = Modifier.clickable(onClick = onTimeClick)
+            )
+        }
+    }
     SwitchItem(
         title = stringResource(R.string.settings_budget_alert),
         description = stringResource(R.string.settings_budget_alert_description),
@@ -1005,6 +1023,7 @@ private fun SettingsScreenPreview() {
                     reminderEnabled = true,
                     reminderTime = LocalTime.of(21, 30)
                 ),
+                isNotificationLoaded = true,
                 appVersion = "1.0"
             ),
             onIntent = {}
