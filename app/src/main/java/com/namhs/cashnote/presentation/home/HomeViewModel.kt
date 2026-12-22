@@ -260,6 +260,7 @@ class HomeViewModel @Inject constructor(
             try {
                 // 같은 id로 다시 넣어 원래 거래를 그대로 복구한다
                 addTransaction(transaction)
+                postSideEffect(HomeSideEffect.RevealRestored(transaction.id, transaction.date))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

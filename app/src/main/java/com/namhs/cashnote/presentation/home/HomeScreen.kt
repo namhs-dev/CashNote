@@ -93,6 +93,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -149,6 +150,14 @@ fun HomeRoute(
                     }
                     if (ready != null) listState.animateScrollToItem(index)
                 }
+
+                is HomeSideEffect.RevealRestored -> launch {
+                    listState.revealRestored(
+                        groups = { viewModel.uiState.value.dailyGroups },
+                        transactionId = effect.transactionId,
+                        date = effect.date
+                    )
+                }
             }
         }
     }
@@ -177,6 +186,32 @@ private const val CSV_MIME_TYPE = "text/csv"
 
 // 달을 옮긴 뒤 목록이 그려지기를 기다리는 최대 시간
 private const val SCROLL_WAIT_MILLIS = 1_000L
+
+/**
+ * 실행 취소로 되살린 거래가 화면 위쪽에 가려져 있으면 그 날짜 머리글까지 스크롤한다. 이미 보이면 움직이지 않는다 (#245).
+ *
+ * 목록은 맨 위에 보이는 항목의 key로 위치를 지킨다. 그날의 마지막 거래를 지우면 머리글도 사라져
+ * 다음 날짜 머리글이 기준이 되고, 되살린 묶음은 그 위에 생겨 화면 밖으로 밀린다.
+ * 맨 위 거래가 머리글 밑에 걸쳐 있을 때 지운 경우도 같다. 머리글이 위에 붙어 있으므로
+ * 되살린 줄이 맨 위 항목 자리거나 그보다 위면 가려진 것으로 본다.
+ * 되살린 거래가 상태와 목록에 다시 그려질 때까지 기다리고, 시간 안에 나타나지 않으면 그대로 둔다
+ */
+internal suspend fun LazyListState.revealRestored(
+    groups: () -> List<DailyTransactions>,
+    transactionId: Long,
+    date: LocalDate
+) {
+    val itemIndex = withTimeoutOrNull(SCROLL_WAIT_MILLIS) {
+        snapshotFlow {
+            val current = groups()
+            val index = current.itemIndexOf(transactionId)
+            index.takeIf { it >= 0 && layoutInfo.totalItemsCount == current.rowCount() }
+        }.filterNotNull().first()
+    } ?: return
+    if (itemIndex <= firstVisibleItemIndex) {
+        animateScrollToItem(groups().headerIndexOf(date))
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
