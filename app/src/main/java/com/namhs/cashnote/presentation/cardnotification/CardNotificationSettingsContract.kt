@@ -4,16 +4,22 @@ import androidx.annotation.StringRes
 
 /** 카드 결제 알림으로 입력 설정 화면 상태 (#130) */
 data class CardNotificationSettingsUiState(
-    /** 앱에서 자동 입력을 켰다 */
-    val enabled: Boolean = false,
-    /** 시스템 설정에서 이 앱의 알림 접근을 허용했다. 화면이 보일 때마다 Route가 확인해 알려 준다 */
-    val hasNotificationAccess: Boolean = false,
+    /**
+     * 앱에서 자동 입력을 켰다. null이면 저장된 값을 아직 읽지 않았다.
+     * 꺼짐으로 먼저 그리면 켜 둔 사람에게 스위치가 꺼짐 → 켜짐으로 움직이는 게 보이므로 따로 둔다 (#240)
+     */
+    val enabled: Boolean? = null,
+    /**
+     * 시스템 설정에서 이 앱의 알림 접근을 허용했다. 화면이 보일 때마다 Route가 확인해 알려 준다.
+     * null이면 아직 확인하지 않았다. 없음으로 먼저 그리면 빨간 안내가 잠깐 보였다 사라진다 (#240)
+     */
+    val hasNotificationAccess: Boolean? = null,
     /** 켜기 전에 무엇을 읽고 저장하는지 알리고 동의를 받는 다이얼로그 */
     val isDisclosureVisible: Boolean = false
 ) {
-    /** 켜 두었지만 알림 접근이 없어 알림을 읽지 못한다 */
+    /** 켜 두었지만 알림 접근이 없어 알림을 읽지 못한다. 둘 다 확인한 뒤에만 참이다 */
     val needsNotificationAccess: Boolean
-        get() = enabled && !hasNotificationAccess
+        get() = enabled == true && hasNotificationAccess == false
 }
 
 /** 카드 결제 알림으로 입력 설정 화면에서 발생하는 사용자 의도 */
