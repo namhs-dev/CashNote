@@ -368,6 +368,21 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun undoDeleteClicked_postsRevealRestored() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(HomeIntent.DeleteRequested(breakfast.id))
+            assertEquals(HomeSideEffect.ShowDeleteUndo, awaitItem())
+
+            viewModel.onIntent(HomeIntent.UndoDeleteClicked)
+
+            // 되살린 거래가 화면 위에 가려져 있으면 그 날짜까지 스크롤하도록 알린다 (#245)
+            assertEquals(HomeSideEffect.RevealRestored(breakfast.id, breakfast.date), awaitItem())
+        }
+    }
+
+    @Test
     fun undoDeleteClicked_withoutDelete_doesNothing() {
         val viewModel = viewModel()
 
@@ -625,6 +640,21 @@ class HomeViewModelTest {
         // 더 늦은 날이면 맨 위 묶음, 더 이른 묶음이 없으면 맨 위
         assertEquals(0, groups.headerIndexOf(thisMonth.atDay(20)))
         assertEquals(0, emptyList<DailyTransactions>().headerIndexOf(day1))
+    }
+
+    @Test
+    fun itemIndexOf_countsHeadersBeforeRow() {
+        val day5 = thisMonth.atDay(5)
+        // 5일(1건), 2일(2건) → 줄 위치: 머리글 0, 아침 1, 머리글 2, 점심 3, 저녁 4
+        val groups = listOf(
+            DailyTransactions(day5, listOf(item(breakfast))),
+            DailyTransactions(day2, listOf(item(lunch), item(dinner)))
+        )
+
+        assertEquals(1, groups.itemIndexOf(breakfast.id))
+        assertEquals(4, groups.itemIndexOf(dinner.id))
+        assertEquals(-1, groups.itemIndexOf(999))
+        assertEquals(5, groups.rowCount())
     }
 
     private fun item(transaction: Transaction) = TransactionWithCategory(transaction, food)
