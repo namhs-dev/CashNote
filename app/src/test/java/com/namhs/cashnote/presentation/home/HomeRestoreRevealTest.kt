@@ -137,6 +137,50 @@ class HomeRestoreRevealTest {
     }
 
     @Test
+    fun revealStartedBeforeListUpdates_stillScrollsBackToTop() {
+        val full = listOf(DailyTransactions(today, listOf(item(RESTORED_ID, today))), earlierGroup)
+        setScreen(full)
+        groups = listOf(earlierGroup)
+        composeRule.waitForIdle()
+
+        // 실제 기기에서는 되살리기 신호가 목록 갱신보다 먼저 온다.
+        // Route는 ViewModel의 StateFlow 값을 읽으므로, 이 값이 바뀌는 것만으로는 다시 확인하지 않는다
+        var latest = groups
+        composeRule.runOnIdle {
+            scope.launch { listState.revealRestored({ latest }, RESTORED_ID, today) }
+        }
+        composeRule.waitForIdle()
+        latest = full
+        groups = full
+        composeRule.waitForIdle()
+
+        assertEquals(0, listState.firstVisibleItemIndex)
+    }
+
+    @Test
+    fun rowUnderPinnedHeader_restored_scrollsToItsHeader() {
+        val full = listOf(
+            DailyTransactions(today, listOf(item(RESTORED_ID, today), item(2, today))),
+            earlierGroup
+        )
+        setScreen(full)
+        // 머리글(0번 줄)만큼 조금 넘겨, 위에 붙은 머리글이 맨 위 거래의 윗부분을 가리게 한다.
+        // 에뮬레이터에서 재현된 상태다. 맨 위 항목은 여전히 머리글(0번)이다
+        val headerHeight = listState.layoutInfo.visibleItemsInfo.first().size
+        scrollTo(index = 0, offset = headerHeight / 2)
+        assertEquals(0, listState.firstVisibleItemIndex)
+
+        deleteAndRestore(
+            deleted = listOf(DailyTransactions(today, listOf(item(2, today))), earlierGroup),
+            restored = full
+        )
+
+        // 머리글이 다 보이는 맨 위로 돌아와 되살린 줄이 가려지지 않는다
+        assertEquals(0, listState.firstVisibleItemIndex)
+        assertEquals(0, listState.firstVisibleItemScrollOffset)
+    }
+
+    @Test
     fun visibleRestoredRow_doesNotScroll() {
         val full = listOf(
             DailyTransactions(today, listOf(item(RESTORED_ID, today), item(2, today))),
