@@ -23,21 +23,21 @@ class WhatsNewDialogTest {
 
     private var dismissCount = 0
 
+    // 버그 수정만 있는 버전은 whats_new가 비므로 리소스 대신 테스트용 문구를 쓴다 (#229)
+    private val items = listOf("첫 번째 바뀐 점", "두 번째 바뀐 점")
+
     private fun setDialog() {
         composeRule.setContent {
-            CashNoteTheme { WhatsNewDialog(onDismiss = { dismissCount++ }) }
+            CashNoteTheme { WhatsNewDialog(onDismiss = { dismissCount++ }, items = items) }
         }
     }
 
     @Test
-    fun dialog_showsTitleAndItemsFromResources() {
+    fun dialog_showsTitleAndItems() {
         setDialog()
 
         composeRule.onNodeWithText("새로워진 점").assertExists()
-        composeRule.onNodeWithText("PIN과 지문으로 앱을 잠글 수 있어요", substring = true)
-            .assertExists()
-        composeRule.onNodeWithText("금액이 매번 다른 반복 거래는 입력할 때까지 홈에서 알려 드려요", substring = true)
-            .assertExists()
+        items.forEach { composeRule.onNodeWithText(it).assertExists() }
     }
 
     @Test
