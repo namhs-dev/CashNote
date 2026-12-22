@@ -79,6 +79,7 @@ import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.domain.model.TransactionWithCategory
 import com.namhs.cashnote.presentation.component.CategoryColorDot
 import com.namhs.cashnote.presentation.component.MonthSelector
+import com.namhs.cashnote.presentation.component.RollingAmountText
 import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.component.formatForeignAmount
 import com.namhs.cashnote.presentation.component.labelRes
@@ -411,10 +412,10 @@ private fun SummaryCard(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             SummaryRow(label = stringResource(R.string.home_summary_income)) {
-                AmountText(amount = summary.income, type = TransactionType.INCOME)
+                SummaryAmountText(amount = summary.income, type = TransactionType.INCOME)
             }
             SummaryRow(label = stringResource(R.string.home_summary_expense)) {
-                AmountText(amount = summary.expense, type = TransactionType.EXPENSE)
+                SummaryAmountText(amount = summary.expense, type = TransactionType.EXPENSE)
             }
             HorizontalDivider()
             SummaryRow(
@@ -422,8 +423,9 @@ private fun SummaryCard(
                 labelStyle = MaterialTheme.typography.titleMedium
             ) {
                 val formatted = remember(summary.balance) { formatAmount(summary.balance) }
-                Text(
+                RollingAmountText(
                     text = stringResource(R.string.home_amount, formatted),
+                    amount = summary.balance,
                     style = MaterialTheme.typography.titleMedium
                 )
             }
@@ -614,15 +616,32 @@ private fun AmountColumn(transaction: Transaction) {
 @Composable
 private fun AmountText(amount: Long, type: TransactionType) {
     val formatted = remember(amount) { formatAmount(amount) }
-    val (formatRes, color) = when (type) {
-        TransactionType.INCOME -> R.string.home_amount_income to CashNoteTheme.colors.income
-        TransactionType.EXPENSE -> R.string.home_amount_expense to CashNoteTheme.colors.expense
-    }
+    val (formatRes, color) = amountFormatAndColor(type)
     Text(
         text = stringResource(formatRes, formatted),
         style = MaterialTheme.typography.bodyLarge,
         color = color
     )
+}
+
+// 요약 카드의 수입·지출. 목록의 [AmountText]와 같은 모양이고, 금액이 바뀌면 숫자가 굴러간다 (#224)
+@Composable
+private fun SummaryAmountText(amount: Long, type: TransactionType) {
+    val formatted = remember(amount) { formatAmount(amount) }
+    val (formatRes, color) = amountFormatAndColor(type)
+    RollingAmountText(
+        text = stringResource(formatRes, formatted),
+        amount = amount,
+        style = MaterialTheme.typography.bodyLarge,
+        color = color
+    )
+}
+
+// 수입·지출 금액의 문구(+/-)와 색
+@Composable
+private fun amountFormatAndColor(type: TransactionType): Pair<Int, Color> = when (type) {
+    TransactionType.INCOME -> R.string.home_amount_income to CashNoteTheme.colors.income
+    TransactionType.EXPENSE -> R.string.home_amount_expense to CashNoteTheme.colors.expense
 }
 
 @Composable

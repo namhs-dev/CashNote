@@ -39,6 +39,7 @@ import com.namhs.cashnote.domain.model.CategoryExpense
 import com.namhs.cashnote.domain.model.StatisticsPeriod
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.presentation.component.CategoryColorDot
+import com.namhs.cashnote.presentation.component.RollingAmountText
 import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.time.LocalDate
@@ -140,8 +141,9 @@ private fun TotalExpense(total: Long) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Text(
+        RollingAmountText(
             text = stringResource(R.string.home_amount, formatted),
+            amount = total,
             style = MaterialTheme.typography.titleMedium
         )
     }
