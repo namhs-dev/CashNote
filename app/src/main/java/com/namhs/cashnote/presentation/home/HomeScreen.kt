@@ -26,7 +26,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
@@ -56,6 +57,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -211,12 +213,28 @@ fun HomeScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { onIntent(HomeIntent.AddClicked) }) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_add),
-                    contentDescription = stringResource(R.string.action_add_transaction)
-                )
+            // 처음 쓰는 사람도 뜻을 알게 목록 맨 위에서는 글자와 함께 보이고, 스크롤하면 +만 남긴다 (#225).
+            // 달을 옮겨도 listState는 남으므로 빈 달에서는 스크롤 위치와 상관없이 펼친다
+            val isAtTop by remember(listState) {
+                derivedStateOf { listState.firstVisibleItemIndex == 0 }
             }
+            ExtendedFloatingActionButton(
+                onClick = { onIntent(HomeIntent.AddClicked) },
+                expanded = state.isEmpty || isAtTop,
+                icon = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_add),
+                        contentDescription = stringResource(R.string.action_add_transaction)
+                    )
+                },
+                text = {
+                    // 아이콘 설명과 같은 말이라 두 번 읽히지 않게 숨긴다. 접혀도 아이콘 설명으로 읽힌다
+                    Text(
+                        text = stringResource(R.string.action_add_transaction),
+                        modifier = Modifier.clearAndSetSemantics {}
+                    )
+                }
+            )
         },
         // 하단 내비게이션 바가 이미 시스템 바 여백을 처리하므로 중복으로 넣지 않는다
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
