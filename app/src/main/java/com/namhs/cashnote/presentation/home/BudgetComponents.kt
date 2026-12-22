@@ -1,5 +1,7 @@
 package com.namhs.cashnote.presentation.home
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,7 +16,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -76,9 +80,20 @@ internal fun BudgetSection(
                 color = color
             )
         }
-        // 100%를 넘으면 막대는 가득 찬 채로 두고 초과는 문구로 알린다
+        // 100%를 넘으면 막대는 가득 찬 채로 두고 초과는 문구로 알린다.
+        // 값이 바뀌면 부드럽게 차오른다 (#226).
+        // 거래를 추가하는 동안 홈은 컴포지션에서 빠지므로, 마지막 목표값을 저장해 두고 돌아오면 거기서부터 채운다.
+        // 중간값이 아니라 목표값을 저장해, 차오르는 도중에 떠나도 돌아오면 마지막 목표값에서 시작한다.
+        // 처음 열 때는 저장값이 없어 차오르지 않는다
+        val target = budget.usageRatio.coerceIn(0f, 1f)
+        var lastTarget by rememberSaveable { mutableFloatStateOf(target) }
+        val progress = remember { Animatable(lastTarget) }
+        LaunchedEffect(target) {
+            lastTarget = target
+            progress.animateTo(target, tween(durationMillis = 600))
+        }
         LinearProgressIndicator(
-            progress = { budget.usageRatio.coerceIn(0f, 1f) },
+            progress = { progress.value },
             modifier = Modifier.fillMaxWidth(),
             color = color
         )
