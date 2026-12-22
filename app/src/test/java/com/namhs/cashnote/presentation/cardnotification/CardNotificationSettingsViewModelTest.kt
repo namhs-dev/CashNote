@@ -8,6 +8,7 @@ import com.namhs.cashnote.testing.MainDispatcherRule
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -23,6 +24,33 @@ class CardNotificationSettingsViewModelTest {
         ObserveCardNotificationEnabledUseCase(settingsRepository),
         SetCardNotificationEnabledUseCase(settingsRepository)
     )
+
+    @Test
+    fun initialState_accessUnknown_showsNoWarning() {
+        settingsRepository.cardNotificationEnabled.value = true
+        val viewModel = viewModel()
+
+        // 권한을 확인하기 전에는 "모름"이라 빨간 안내를 띄우지 않는다 (#240)
+        assertNull(viewModel.uiState.value.hasNotificationAccess)
+        assertFalse(viewModel.uiState.value.needsNotificationAccess)
+    }
+
+    @Test
+    fun accepting_beforeAccessChecked_opensAccessSettings() = runTest {
+        val viewModel = viewModel()
+        viewModel.onIntent(CardNotificationSettingsIntent.Toggled(true))
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(CardNotificationSettingsIntent.DisclosureAccepted)
+
+            // 아직 확인하지 못했으면 허용하러 가는 쪽을 택한다 (#240)
+            assertEquals(
+                CardNotificationSettingsSideEffect.OpenNotificationAccessSettings,
+                awaitItem()
+            )
+        }
+        assertTrue(settingsRepository.cardNotificationEnabled.value)
+    }
 
     @Test
     fun turningOn_asksConsentFirst() {
@@ -61,7 +89,7 @@ class CardNotificationSettingsViewModelTest {
         }
         val state = viewModel.uiState.value
         assertTrue(settingsRepository.cardNotificationEnabled.value)
-        assertTrue(state.enabled)
+        assertEquals(true, state.enabled)
         assertFalse(state.isDisclosureVisible)
         assertTrue(state.needsNotificationAccess)
     }
