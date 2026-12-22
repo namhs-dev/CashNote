@@ -34,3 +34,12 @@ internal fun String.withNoLineBreaks(): String {
         }
     }
 }
+
+/**
+ * 띄어쓰기에서만 줄이 바뀌게 한다. 단어마다 [withNoLineBreaks]로 묶고, 단어 사이의 보통 공백은 남긴다 (#227).
+ *
+ * Android는 한글을 음절 사이에서도 줄을 바꿔 "…찾아 기" / "록 대기로"처럼 단어 중간에서 끊길 수 있다.
+ * 여러 줄인 안내 문장에 쓴다. 보이지 않는 문자가 들어가므로 스크린리더에는 원래 문장을 따로 준다.
+ */
+internal fun String.withLineBreaksOnlyAtSpaces(): String =
+    split(' ').joinToString(" ") { it.withNoLineBreaks() }

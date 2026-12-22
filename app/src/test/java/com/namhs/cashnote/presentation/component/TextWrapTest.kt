@@ -62,4 +62,17 @@ class TextWrapTest {
             "주거·통신".withNoLineBreaks().filterNot { it == WORD_JOINER }
         )
     }
+
+    @Test
+    fun lineBreaksOnlyAtSpaces_keepsSpacesAndJoinsWords() {
+        val words = "금액을 찾아 기록".withLineBreaksOnlyAtSpaces().split(' ')
+
+        // 단어 사이 공백은 보통 공백으로 남아 그곳에서만 줄이 바뀐다
+        assertEquals(
+            listOf("금액을", "찾아", "기록"),
+            words.map { word -> word.filterNot { it == WORD_JOINER } }
+        )
+        // 단어 안에는 잇기 문자가 들어가 음절 사이에서 끊기지 않는다
+        assertEquals("기" + WORD_JOINER + "록", words.last())
+    }
 }

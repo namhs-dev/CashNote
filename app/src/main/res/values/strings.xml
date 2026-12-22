@@ -78,19 +78,17 @@
     <!-- 알림 날짜 형식. 12월 25일 -->
     <string name="notification_recurring_date_pattern">M월 d일</string>
     <string name="settings_default_currency">기본 통화</string>
-    <string name="settings_default_currency_description">새 내역을 입력할 때 처음 선택되는 통화</string>
+    <string name="settings_default_currency_description">새 내역에 처음 선택되는 통화입니다</string>
     <string name="settings_theme">화면 테마</string>
     <string name="settings_theme_system">시스템 설정에 따름</string>
     <string name="settings_theme_light">라이트</string>
     <string name="settings_theme_dark">다크</string>
-    <string name="settings_category_manage_description">지출·수입 카테고리 추가, 수정, 삭제, 순서 변경</string>
-    <string name="settings_recurring_description">매달 같은 날 자동으로 기록할 거래</string>
     <string name="settings_section_general">일반</string>
     <string name="settings_section_notification">알림</string>
     <string name="settings_section_help">도움말</string>
     <string name="settings_section_app_info">앱 정보</string>
     <string name="settings_app_version">앱 버전</string>
-    <string name="settings_replay_onboarding">사용법 다시 보기</string>
+    <string name="settings_replay_onboarding">사용법 보기</string>
     <string name="settings_rate_source">환율 데이터 출처</string>
     <string name="settings_contact">문의하기</string>
     <!-- 문의 메일 받는 주소. 언어와 상관없이 같으므로 번역하지 않는다 -->
@@ -111,10 +109,10 @@
     <string name="browser_unavailable">브라우저를 찾을 수 없습니다. %1$s에서 확인해 주세요</string>
     <string name="oss_licenses_title">오픈소스 라이선스</string>
     <string name="settings_reminder">기록 리마인더</string>
-    <string name="settings_reminder_description">오늘 기록한 내역이 없으면 정한 시간에 알려 줍니다</string>
+    <string name="settings_reminder_description">기록이 없는 날 알려 줍니다</string>
     <string name="settings_reminder_time">알림 시간</string>
     <string name="settings_budget_alert">예산 알림</string>
-    <string name="settings_budget_alert_description">이번 달 지출이 예산의 80%와 100%에 이르면 알려 줍니다</string>
+    <string name="settings_budget_alert_description">예산의 80%·100%에서 알려 줍니다</string>
     <string name="settings_notification_permission_denied">알림 권한이 없어 켤 수 없습니다</string>
     <string name="settings_notification_permission_title">알림을 허용해 주세요</string>
     <string name="settings_notification_permission_text">알림을 받으려면 설정에서 포켓장부의 알림을 허용해야 합니다</string>
@@ -123,17 +121,19 @@
     <!-- 데이터 묶음: 백업 파일 만들기와 복원 (#124) -->
     <string name="settings_section_data">데이터</string>
     <string name="settings_backup_create">백업 파일 만들기</string>
-    <string name="settings_backup_create_description">내역·&#8203;카테고리·&#8203;반복&#160;거래·&#8203;예산·&#8203;설정을 파일로 저장합니다</string>
+    <string name="settings_backup_create_description">모든 데이터를 파일로 저장합니다</string>
     <string name="settings_backup_restore">백업에서 복원</string>
     <string name="settings_backup_restore_description">백업 파일의 내용으로 지금 데이터를 바꿉니다</string>
     <string name="settings_section_security">보안</string>
     <string name="settings_app_lock">앱 잠금</string>
-    <string name="settings_app_lock_description">앱을 열 때 PIN을 입력합니다</string>
-    <string name="settings_app_lock_description_blocks_screenshot">앱을 열 때 PIN을 입력합니다. 잠금을 켜면 앱 화면을 캡처할 수 없습니다</string>
-    <string name="settings_app_lock_needs_device_lock">휴대폰 화면 잠금을 먼저 설정해 주세요. PIN을 잊었을 때 휴대폰 잠금으로 본인을 확인합니다</string>
-    <string name="settings_open_security_settings">보안 설정 열기</string>
+    <!-- 앱 잠금 제목 옆 ⓘ 말풍선. 목록의 안내 줄은 지금 할 일, ⓘ는 이유와 주의점만 알린다 (#227) -->
+    <string name="settings_app_lock_info">PIN을 잊으면 휴대폰 잠금을 풀어 새 PIN을 정할 수 있습니다</string>
+    <!-- Android 12 이하는 최근 앱 화면을 가리려고 화면 보안을 켜서 캡처도 막힌다 -->
+    <string name="settings_app_lock_info_blocks_screenshot">PIN을 잊으면 휴대폰 잠금을 풀어 새 PIN을 정할 수 있습니다. 잠금을 켜면 앱 화면을 캡처할 수 없습니다</string>
+    <string name="settings_app_lock_info_description">앱 잠금 설명</string>
+    <string name="settings_app_lock_needs_device_lock">휴대폰 화면 잠금이 필요합니다</string>
+    <string name="settings_open_security_settings">화면 잠금 설정</string>
     <string name="settings_app_lock_biometric">지문으로 잠금 해제</string>
-    <string name="settings_app_lock_biometric_description">PIN 대신 지문으로 잠금을 풉니다</string>
     <string name="backup_restore_confirm_title">백업에서 복원할까요?</string>
     <!-- %1$s: 백업을 만든 날짜, %2$d: 백업의 내역 수 -->
     <string name="backup_restore_confirm_message">%1$s에 만든 백업(내역 %2$d건)으로 바꿉니다. 지금 기기의 내역·&#8203;카테고리·&#8203;반복&#160;거래·&#8203;예산·&#8203;설정은 모두 지워지며 되돌릴 수 없습니다.</string>
@@ -247,16 +247,15 @@
     <string name="pending_card_dismiss">카드 닫기</string>
 
     <!-- 카드 결제 알림으로 입력 (#130) -->
-    <string name="card_notification_title">카드 결제 알림으로 입력</string>
+    <string name="card_notification_title">카드 결제 알림</string>
     <string name="settings_card_notification_description">카드사 알림의 금액으로 입력 화면을 채웁니다</string>
     <string name="card_notification_toggle">사용</string>
-    <string name="card_notification_status_off">꺼짐</string>
-    <string name="card_notification_status_on">켜짐. 카드 결제 알림이 오면 홈에 기록 대기로 보여 줍니다</string>
-    <string name="card_notification_status_needs_access">알림 접근을 허용해야 동작합니다</string>
-    <string name="card_notification_access_needed">알림 접근이 꺼져 있어 카드 결제 알림을 읽지 못합니다. 눌러서 허용하세요</string>
-    <string name="card_notification_description">카드사 앱, 카카오톡 카드사 알림톡, 카드사 문자 알림에서 결제 금액만 찾아 기록 대기로 둡니다. 저장하는 것은 금액·시각·카드사뿐이며, 알림 원문과 가맹점·카드번호는 저장하지 않고 기기 밖으로 보내지 않습니다. 내역은 입력 화면에서 직접 확인하고 저장해야 기록됩니다.</string>
-    <string name="card_notification_open_access">알림 접근 설정 열기</string>
-    <string name="card_notification_open_access_description">여기서 꺼도 알림 접근 권한은 그대로 남아 있습니다. 권한까지 없애려면 휴대폰 설정에서 꺼 주세요</string>
+    <string name="card_notification_access_needed">알림 접근 권한이 허용되지 않아 카드 결제 알림을 읽지 못합니다. 눌러서 허용하세요</string>
+    <string name="card_notification_description">카드사 앱·카카오톡 알림톡·문자의 결제 알림에서 금액을 찾아 기록 대기로 둡니다. 금액·시각·카드사만 저장하고, 알림 원문은 저장하지 않으며 기기 밖으로 보내지 않습니다.</string>
+    <!-- 권한이 허용됐을 때만 보이는 행. 누르면 휴대폰의 알림 접근 설정으로 간다 (#227) -->
+    <string name="card_notification_access_title">알림 접근 권한</string>
+    <string name="card_notification_access_granted">허용됨</string>
+    <string name="card_notification_access_stays">사용을 꺼도 권한은 남아 있습니다</string>
     <string name="card_notification_disclosure_title">알림을 읽도록 허용할까요?</string>
     <string name="card_notification_disclosure_text">포켓장부가 휴대폰에 오는 알림 가운데 카드사 앱, 카카오톡 카드사 알림톡, 카드사 문자 알림을 읽어 결제 금액을 찾습니다.\n\n• 저장: 금액, 알림 시각, 카드사\n• 저장하지 않음: 알림 원문, 가맹점, 카드번호, 다른 앱의 알림\n• 기기 밖으로 보내지 않습니다\n• 자동으로 기록하지 않습니다. 홈의 기록 대기에서 확인하고 저장해야 기록됩니다\n\n동의하면 알림 접근 설정 화면으로 이동합니다. 그곳에서 포켓장부를 허용해 주세요.</string>
     <string name="card_notification_disclosure_accept">동의하고 계속</string>

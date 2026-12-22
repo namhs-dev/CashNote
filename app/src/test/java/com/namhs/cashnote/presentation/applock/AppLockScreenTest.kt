@@ -120,7 +120,7 @@ class AppLockScreenTest {
         setScreen(AppLockUiState(isLocked = true, isDeviceLockRequiredDialogVisible = true))
 
         composeRule.onNodeWithText("휴대폰 화면 잠금이 필요합니다").assertExists()
-        composeRule.onNodeWithText("보안 설정 열기").performClick()
+        composeRule.onNodeWithText("화면 잠금 설정").performClick()
 
         assertEquals(listOf<AppLockIntent>(AppLockIntent.OpenSecuritySettingsClicked), intents)
     }
