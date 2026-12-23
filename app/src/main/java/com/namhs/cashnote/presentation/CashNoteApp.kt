@@ -40,6 +40,7 @@ import com.namhs.cashnote.presentation.navigation.NavTransitions
 import com.namhs.cashnote.presentation.navigation.TopLevelDestination
 import com.namhs.cashnote.presentation.onboarding.OnboardingRoute
 import com.namhs.cashnote.presentation.pending.PendingPaymentListRoute
+import com.namhs.cashnote.presentation.quickrecord.QuickRecordRoute
 import com.namhs.cashnote.presentation.recurring.RecurringEditRoute
 import com.namhs.cashnote.presentation.recurring.RecurringListRoute
 import com.namhs.cashnote.presentation.settings.SettingsRoute
@@ -181,6 +182,9 @@ fun CashNoteApp(
                     onNavigateToCardNotification = {
                         navController.navigate(CashNoteDestination.CardNotificationSettings)
                     },
+                    onNavigateToQuickRecord = {
+                        navController.navigate(CashNoteDestination.QuickRecord)
+                    },
                     onNavigateToOnboarding = {
                         navController.navigate(CashNoteDestination.Onboarding)
                     }
@@ -244,6 +248,14 @@ fun CashNoteApp(
             }
             composable<CashNoteDestination.CardNotificationSettings> {
                 CardNotificationSettingsRoute(onBack = { navController.navigateUp() })
+            }
+            composable<CashNoteDestination.QuickRecord> {
+                QuickRecordRoute(
+                    onBack = { navController.navigateUp() },
+                    onNavigateToCardNotification = {
+                        navController.navigate(CashNoteDestination.CardNotificationSettings)
+                    }
+                )
             }
             composable<CashNoteDestination.OssLicenses> {
                 OssLicensesRoute(onBack = { navController.navigateUp() })

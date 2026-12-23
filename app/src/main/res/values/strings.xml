@@ -99,6 +99,7 @@
     <string name="contact_email_body">\n\n---\n앱 버전: %1$s (%2$d)\n기기: %3$s\nAndroid: %4$s (API %5$d)</string>
     <!-- %1$s: 문의 메일 주소 -->
     <string name="contact_email_unavailable">메일 앱을 찾을 수 없습니다. %1$s로 보내 주세요</string>
+    <string name="settings_quick_record">빠른 기록 방법</string>
     <string name="settings_faq">자주 묻는 질문</string>
     <!-- GitHub Pages로 게시한 docs/faq.md. 앱 업데이트 없이 내용을 고칠 수 있게 앱 밖에 둔다. 번역하지 않는다 -->
     <string name="faq_url" translatable="false">https://namhs-dev.github.io/CashNote/faq</string>
@@ -451,4 +452,14 @@
         <item>금액이 바뀌면 숫자가 굴러가고, 차트와 예산 막대가 채워지며 나타나요</item>
         <item>설정 화면을 간결하게 정리했어요</item>
     </string-array>
+
+    <!-- 설정 > 빠른 기록 방법 (#247). 따옴표 안에는 위젯·타일·바로가기의 실제 이름을 넣는다 -->
+    <string name="quick_record_intro">앱을 열지 않고도 바로 기록할 수 있습니다</string>
+    <string name="quick_record_widget_title">홈 화면 위젯</string>
+    <string name="quick_record_widget_description">\"%1$s\" 위젯으로 지출과 남은 예산을 보고 바로 기록합니다</string>
+    <string name="quick_record_tile_title">빠른 설정 타일</string>
+    <string name="quick_record_tile_description">알림창을 내리면 보이는 \"%1$s\" 타일로 입력 화면을 바로 엽니다</string>
+    <string name="quick_record_shortcut_title">앱 아이콘 바로가기</string>
+    <string name="quick_record_shortcut_description">앱 아이콘을 길게 눌러 \"%1$s\"로 입력 화면을 바로 엽니다</string>
+    <string name="quick_record_card_description">카드 결제 알림의 금액으로 입력 화면을 채웁니다</string>
 </resources>
