@@ -12,6 +12,7 @@ class NotificationSettingsUseCasesTest {
     private val repository = FakeSettingsRepository()
     private val getNotificationSettings = GetNotificationSettingsUseCase(repository)
     private val setBudgetAlertEnabled = SetBudgetAlertEnabledUseCase(repository)
+    private val setStatusBarEnabled = SetStatusBarEnabledUseCase(repository)
 
     @Test
     fun get_initiallyDefaults() = runTest {
@@ -23,5 +24,12 @@ class NotificationSettingsUseCasesTest {
         setBudgetAlertEnabled(true)
 
         assertTrue(getNotificationSettings().first().budgetAlertEnabled)
+    }
+
+    @Test
+    fun setStatusBarEnabled_updatesObservedSettings() = runTest {
+        setStatusBarEnabled(true)
+
+        assertTrue(getNotificationSettings().first().statusBarEnabled)
     }
 }

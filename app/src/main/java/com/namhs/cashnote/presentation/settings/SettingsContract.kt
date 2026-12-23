@@ -63,11 +63,15 @@ data class SettingsUiState(
     /** 알림을 켜 두었는데 시스템에서 막혀 받을 수 없다 */
     val isNotificationBlocked: Boolean
         get() = !canPostNotifications &&
-            (notification.reminderEnabled || notification.budgetAlertEnabled)
+            (
+                notification.reminderEnabled ||
+                    notification.budgetAlertEnabled ||
+                    notification.statusBarEnabled
+                )
 }
 
 /** 켜려고 한 알림 종류. 권한을 얻은 뒤 무엇을 켤지 기억하는 데 쓴다 */
-enum class NotificationTarget { REMINDER, BUDGET_ALERT }
+enum class NotificationTarget { REMINDER, BUDGET_ALERT, STATUS_BAR }
 
 /** 설정 화면에서 발생하는 사용자 의도 */
 sealed interface SettingsIntent {
@@ -116,6 +120,9 @@ sealed interface SettingsIntent {
 
     /** 예산 알림 켜기/끄기 */
     data class BudgetAlertToggled(val enabled: Boolean) : SettingsIntent
+
+    /** 알림창에 표시 켜기/끄기 (#261) */
+    data class StatusBarToggled(val enabled: Boolean) : SettingsIntent
 
     /** 화면이 다시 보일 때 Route가 확인한 알림 표시 가능 여부 */
     data class NotificationPermissionChecked(val canPost: Boolean) : SettingsIntent

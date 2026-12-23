@@ -135,7 +135,8 @@ fun BackupSettings.toBackupDto(): SettingsBackupDto = SettingsBackupDto(
     reminderEnabled = notification.reminderEnabled,
     // SettingsRepository와 같이 초는 쓰지 않는다 ("21:00")
     reminderTime = notification.reminderTime.withSecond(0).withNano(0).toString(),
-    budgetAlertEnabled = notification.budgetAlertEnabled
+    budgetAlertEnabled = notification.budgetAlertEnabled,
+    statusBarEnabled = notification.statusBarEnabled
 )
 
 fun SettingsBackupDto.toBackupSettings(): BackupSettings = BackupSettings(
@@ -145,6 +146,7 @@ fun SettingsBackupDto.toBackupSettings(): BackupSettings = BackupSettings(
     notification = NotificationSettings(
         reminderEnabled = reminderEnabled,
         reminderTime = LocalTime.parse(reminderTime),
-        budgetAlertEnabled = budgetAlertEnabled
+        budgetAlertEnabled = budgetAlertEnabled,
+        statusBarEnabled = statusBarEnabled
     )
 )

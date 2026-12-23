@@ -7,6 +7,7 @@ import com.namhs.cashnote.data.notification.NotificationChannels
 import com.namhs.cashnote.data.worker.ExchangeRateSyncScheduler
 import com.namhs.cashnote.data.worker.RecurringDueScheduler
 import com.namhs.cashnote.domain.usecase.EnsureReminderScheduledUseCase
+import com.namhs.cashnote.presentation.statusnotification.StatusNotificationRefresher
 import com.namhs.cashnote.presentation.widget.ExpenseWidgetRefresher
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -35,6 +36,9 @@ class CashNoteApplication :
     @Inject
     lateinit var expenseWidgetRefresher: ExpenseWidgetRefresher
 
+    @Inject
+    lateinit var statusNotificationRefresher: StatusNotificationRefresher
+
     // 앱 프로세스가 사는 동안의 작업용. 하나가 실패해도 다른 작업은 계속한다
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -49,6 +53,8 @@ class CashNoteApplication :
         applicationScope.launch { ensureReminderScheduled() }
         // 거래·예산·앱 잠금·달이 바뀌면 홈 화면 위젯을 다시 그린다(#113)
         applicationScope.launch { expenseWidgetRefresher.run() }
+        // 같은 값으로 알림창 지출 요약을 띄우거나 고친다(#261)
+        applicationScope.launch { statusNotificationRefresher.run() }
     }
 
     // Worker에 의존성을 주입하려고 WorkManager 기본 초기화 대신 HiltWorkerFactory로 직접 초기화한다

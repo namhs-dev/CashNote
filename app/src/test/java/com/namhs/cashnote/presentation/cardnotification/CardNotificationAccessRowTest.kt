@@ -101,6 +101,16 @@ class CardNotificationAccessRowTest {
         composeRule.onNodeWithText(WARNING, substring = true).assertExists()
     }
 
+    // 줄바꿈용 보이지 않는 문자를 넣어도 원래 문장으로 읽히고, 눌러서 알림 접근 설정으로 간다 (#260)
+    @Test
+    fun enabled_accessDenied_warningTap_opensNotificationAccessSettings() {
+        setScreen(hasNotificationAccess = false, enabled = true)
+
+        composeRule.onNodeWithText(WARNING, substring = true).performClick()
+
+        assertEquals(listOf(CardNotificationSettingsIntent.OpenNotificationAccessClicked), intents)
+    }
+
     private companion object {
         const val WARNING = "알림 접근 권한이 허용되지 않아"
     }

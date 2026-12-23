@@ -180,8 +180,11 @@ fun CardNotificationSettingsScreen(
             // 켜 두었는데 알림 접근이 없으면 스위치만으로는 알 수 없으니, 눌러서 허용하러 갈 수 있게 알린다.
             // 실제로 동작하지 않는 상태라 오류 색으로 한 번만 알린다
             if (state.needsNotificationAccess) {
+                val accessText = stringResource(R.string.card_notification_access_needed)
                 Text(
-                    text = stringResource(R.string.card_notification_access_needed),
+                    // 단어 중간에서 줄이 바뀌지 않게 띄어쓰기에서만 바꾸고, 스크린리더에는 원래 문장을 준다.
+                    // 누르기 동작은 남기도록 clickable 안쪽에서 글자 의미만 바꾼다
+                    text = remember(accessText) { accessText.withLineBreaksOnlyAtSpaces() },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier
@@ -189,6 +192,7 @@ fun CardNotificationSettingsScreen(
                             onIntent(CardNotificationSettingsIntent.OpenNotificationAccessClicked)
                         }
                         .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .clearAndSetSemantics { text = AnnotatedString(accessText) }
                 )
             }
             // 제목·스위치보다 한 단계 작은 회색 글씨로 위계를 나눈다 (#227).

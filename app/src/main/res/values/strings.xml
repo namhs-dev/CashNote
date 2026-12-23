@@ -61,6 +61,11 @@
     <!-- 반복 거래 알림 (#104) -->
     <string name="notification_channel_recurring">반복 거래</string>
     <string name="notification_channel_recurring_description">반복 거래를 기록했거나 금액 입력이 필요할 때 알려 줍니다</string>
+    <!-- 알림창 지출 요약 (#261). 둘째 줄과 "잠금 중"은 위젯 문구(widget_*)를 같이 쓴다 -->
+    <string name="notification_channel_status">알림창 지출 요약</string>
+    <string name="notification_channel_status_description">이번 달 지출과 남은 예산을 알림창에 보여 줍니다</string>
+    <string name="notification_status_title">%1$d월 지출 %2$s원</string>
+    <string name="notification_status_public_title">이번 달 지출</string>
     <string name="notification_recurring_recorded_title">반복 거래를 기록했습니다</string>
     <!-- %1$s: 반복 거래 이름, %2$s: 부호와 원이 붙은 금액(-500,000원), %3$s: 날짜(12월 25일) -->
     <string name="notification_recurring_recorded_text">%1$s %2$s · %3$s</string>
@@ -114,11 +119,15 @@
     <string name="settings_reminder_time">알림 시간</string>
     <string name="settings_budget_alert">예산 알림</string>
     <string name="settings_budget_alert_description">예산의 80%·100%에서 알려 줍니다</string>
+    <!-- 알림창 지출 요약 (#261) -->
+    <string name="settings_status_bar">알림창에 표시</string>
+    <string name="settings_status_bar_info">이번 달 지출과 남은 예산을 알림창에 보여 주고, 기록하기 버튼으로 바로 기록합니다. 밀어서 지울 수 있습니다</string>
+    <string name="settings_status_bar_info_description">알림창에 표시 설명</string>
     <string name="settings_notification_permission_denied">알림 권한이 없어 켤 수 없습니다</string>
     <string name="settings_notification_permission_title">알림을 허용해 주세요</string>
     <string name="settings_notification_permission_text">알림을 받으려면 설정에서 포켓장부의 알림을 허용해야 합니다</string>
     <string name="settings_notification_open_settings">설정 열기</string>
-    <string name="settings_notification_blocked">알림이 꺼져 있어 받을 수 없습니다. 눌러서 설정을 여세요</string>
+    <string name="settings_notification_blocked">알림 권한이 허용되지 않아 알림을 받을 수 없습니다. 눌러서 허용하세요</string>
     <!-- 데이터 묶음: 백업 파일 만들기와 복원 (#124) -->
     <string name="settings_section_data">데이터</string>
     <string name="settings_backup_create">백업 파일 만들기</string>
@@ -448,8 +457,8 @@
 
     <string name="whats_new_title">새로워진 점</string>
     <string-array name="whats_new">
-        <item>설정에 빠른 기록 방법을 모았어요. 앱을 열지 않고 위젯·타일·바로가기로 기록해요</item>
-        <item>지원하는 기기에서는 위젯과 빠른 설정 타일을 바로 추가할 수 있어요</item>
+        <item>알림창에서 이번 달 지출과 남은 예산을 보고, 기록하기 버튼을 눌러 바로 기록해요</item>
+        <item>설정 > 알림 > 알림창에 표시에서 켤 수 있어요. 밀어서 지우면 다음 날 다시 보여요</item>
     </string-array>
 
     <!-- 설정 > 빠른 기록 방법 (#247). 따옴표 안에는 위젯·타일·바로가기의 실제 이름을 넣는다 -->
@@ -460,6 +469,10 @@
     <string name="quick_record_tile_description">알림창을 내리면 보이는 \"%1$s\" 타일로 입력 화면을 바로 엽니다</string>
     <string name="quick_record_shortcut_title">앱 아이콘 바로가기</string>
     <string name="quick_record_shortcut_description">앱 아이콘을 길게 눌러 \"%1$s\"로 입력 화면을 바로 엽니다</string>
+    <!-- 알림창 지출 요약 (#267). 켜고 끄는 곳은 설정 화면 하나라 여기서는 켜는 곳만 안내한다 -->
+    <string name="quick_record_status_bar_title">알림창 지출 요약</string>
+    <string name="quick_record_status_bar_description">알림창에서 이번 달 지출을 보고 \"%1$s\"로 입력 화면을 바로 엽니다</string>
+    <string name="quick_record_status_bar_guide">설정 > 알림 > 알림창에 표시에서 켜세요</string>
     <string name="quick_record_card_description">카드 결제 알림의 금액으로 입력 화면을 채웁니다</string>
     <string name="quick_record_add_widget">위젯 추가</string>
     <string name="quick_record_add_tile">타일 추가</string>
