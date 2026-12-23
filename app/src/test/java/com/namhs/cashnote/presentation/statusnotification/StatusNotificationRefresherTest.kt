@@ -40,6 +40,7 @@ class StatusNotificationRefresherTest {
     private val appLock = FakeAppLockRepository()
     private val settings = FakeSettingsRepository()
     private val poster = FakePoster()
+    private val scheduler = FakeDailyScheduler()
 
     private fun TestScope.startRefresher() {
         val stateSource = ExpenseWidgetStateSource(
@@ -56,7 +57,8 @@ class StatusNotificationRefresherTest {
         val refresher = StatusNotificationRefresher(
             GetNotificationSettingsUseCase(settings),
             stateSource,
-            poster
+            poster,
+            scheduler
         )
         backgroundScope.launch { refresher.run() }
         runCurrent()
@@ -286,6 +288,36 @@ class StatusNotificationRefresherTest {
         assertEquals(listOf(state(10_000, 490_000)), poster.posted)
     }
 
+    // 다음 날 예약 (3단계)
+
+    @Test
+    fun processStart_whileOff_cancelsSchedule() = runTest {
+        startRefresher()
+
+        assertEquals(listOf("cancel"), scheduler.calls)
+    }
+
+    @Test
+    fun processStart_whileOn_keepsExistingSchedule() = runTest {
+        settings.notificationSettings.value = NotificationSettings(statusBarEnabled = true)
+
+        startRefresher()
+
+        assertEquals(listOf("ensureScheduled"), scheduler.calls)
+    }
+
+    @Test
+    fun toggled_schedulesAndCancels_onlyWhenSwitchChanges() = runTest {
+        startRefresher()
+        scheduler.calls.clear()
+
+        setEnabled(true)
+        addExpense(1, 10_000)
+        setEnabled(false)
+
+        assertEquals(listOf("ensureScheduled", "cancel"), scheduler.calls)
+    }
+
     private fun state(expense: Long, remaining: Long) =
         ExpenseWidgetState(december, expense, WidgetBudget.Remaining(remaining))
 
@@ -297,30 +329,4 @@ class StatusNotificationRefresherTest {
         date = LocalDate.of(2026, 12, 9),
         createdAt = Instant.parse("2026-12-09T03:00:00Z")
     )
-
-    /** 보낸 내용을 기록한다. [dismiss]는 사용자가 알림을 밀어서 지운 것이다 */
-    private class FakePoster : StatusNotificationPoster {
-        val posted = mutableListOf<ExpenseWidgetState>()
-        var showing = false
-        var failNext = false
-
-        fun dismiss() {
-            showing = false
-        }
-
-        override fun isShowing(): Boolean = showing
-
-        override fun post(state: ExpenseWidgetState) {
-            if (failNext) {
-                failNext = false
-                throw IllegalStateException("보내기 실패")
-            }
-            posted += state
-            showing = true
-        }
-
-        override fun cancel() {
-            showing = false
-        }
-    }
 }
