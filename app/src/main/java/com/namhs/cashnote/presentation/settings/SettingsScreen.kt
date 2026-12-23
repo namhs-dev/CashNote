@@ -65,8 +65,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
@@ -790,7 +793,8 @@ private fun NotificationItems(
     if (isBlocked) {
         val blockedText = stringResource(R.string.settings_notification_blocked)
         Text(
-            // 단어 중간에서 줄이 바뀌지 않게 띄어쓰기에서만 바꾼다
+            // 단어 중간에서 줄이 바뀌지 않게 띄어쓰기에서만 바꾸고, 스크린리더에는 원래 문장을 준다.
+            // 누르기 동작은 남기도록 clickable 안쪽에서 글자 의미만 바꾼다
             text = remember(blockedText) { blockedText.withLineBreaksOnlyAtSpaces() },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error,
@@ -800,6 +804,7 @@ private fun NotificationItems(
                     onIntent(SettingsIntent.OpenNotificationSettingsClicked)
                 }
                 .padding(horizontal = 16.dp, vertical = 8.dp)
+                .clearAndSetSemantics { text = AnnotatedString(blockedText) }
         )
     }
     SwitchItem(
