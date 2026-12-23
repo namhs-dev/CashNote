@@ -40,7 +40,9 @@ data class SettingsBackupDto(
     val reminderEnabled: Boolean = false,
     /** 기록 알림 시각. HH:mm */
     val reminderTime: String = "21:00",
-    val budgetAlertEnabled: Boolean = false
+    val budgetAlertEnabled: Boolean = false,
+    /** 알림창 지출 요약(#261). 1.6에서 형식 1에 더했으므로, 이 필드가 없는 파일은 꺼짐으로 읽는다 */
+    val statusBarEnabled: Boolean = false
 )
 
 @Serializable

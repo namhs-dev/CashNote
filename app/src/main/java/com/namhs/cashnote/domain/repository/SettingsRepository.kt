@@ -41,6 +41,8 @@ interface SettingsRepository {
 
     suspend fun setBudgetAlertEnabled(enabled: Boolean)
 
+    suspend fun setStatusBarEnabled(enabled: Boolean)
+
     /** [month]에 이미 보낸 가장 높은 예산 알림 단계. 그 달에 보낸 적이 없으면 null */
     suspend fun getBudgetAlertedLevel(month: YearMonth): BudgetLevel?
 

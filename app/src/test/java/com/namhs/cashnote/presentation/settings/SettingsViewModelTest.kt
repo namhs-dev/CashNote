@@ -26,6 +26,7 @@ import com.namhs.cashnote.domain.usecase.SetAppLockBiometricEnabledUseCase
 import com.namhs.cashnote.domain.usecase.SetBudgetAlertEnabledUseCase
 import com.namhs.cashnote.domain.usecase.SetDefaultCurrencyUseCase
 import com.namhs.cashnote.domain.usecase.SetReminderUseCase
+import com.namhs.cashnote.domain.usecase.SetStatusBarEnabledUseCase
 import com.namhs.cashnote.domain.usecase.SetThemeModeUseCase
 import com.namhs.cashnote.presentation.applock.AppLockPinMode
 import com.namhs.cashnote.presentation.applock.AppLockPinResult
@@ -491,6 +492,114 @@ class SettingsViewModelTest {
         assertTrue(viewModel.uiState.value.isNotificationBlocked)
     }
 
+    // 알림창에 표시 (#261)
+
+    @Test
+    fun statusBarToggled_savesWithoutTouchingOtherNotifications() {
+        val viewModel = viewModel()
+
+        viewModel.onIntent(SettingsIntent.StatusBarToggled(true))
+
+        val notification = viewModel.uiState.value.notification
+        assertTrue(notification.statusBarEnabled)
+        assertFalse(notification.reminderEnabled)
+        assertFalse(notification.budgetAlertEnabled)
+        assertTrue(reminderScheduler.calls.isEmpty())
+
+        viewModel.onIntent(SettingsIntent.StatusBarToggled(false))
+
+        assertFalse(settingsRepository.notificationSettings.value.statusBarEnabled)
+    }
+
+    @Test
+    fun statusBarToggledOn_withoutPermission_requestsPermissionWithoutSaving() = runTest {
+        val viewModel = blockedViewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(SettingsIntent.StatusBarToggled(true))
+
+            assertEquals(
+                SettingsSideEffect.RequestNotificationPermission(NotificationTarget.STATUS_BAR),
+                awaitItem()
+            )
+        }
+        assertFalse(settingsRepository.notificationSettings.value.statusBarEnabled)
+    }
+
+    @Test
+    fun statusBarPermissionGranted_turnsOnStatusBarOnly() {
+        val viewModel = blockedViewModel()
+
+        viewModel.onIntent(
+            SettingsIntent.NotificationPermissionResult(
+                NotificationTarget.STATUS_BAR,
+                granted = true,
+                canAskAgain = true
+            )
+        )
+
+        val state = viewModel.uiState.value
+        assertTrue(state.canPostNotifications)
+        assertTrue(state.notification.statusBarEnabled)
+        assertFalse(state.notification.reminderEnabled)
+        assertFalse(state.notification.budgetAlertEnabled)
+    }
+
+    @Test
+    fun statusBarPermissionDenied_canAskAgain_staysOffAndShowsMessage() = runTest {
+        val viewModel = blockedViewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(
+                SettingsIntent.NotificationPermissionResult(
+                    NotificationTarget.STATUS_BAR,
+                    granted = false,
+                    canAskAgain = true
+                )
+            )
+
+            assertEquals(
+                SettingsSideEffect.ShowMessage(R.string.settings_notification_permission_denied),
+                awaitItem()
+            )
+        }
+        assertFalse(viewModel.uiState.value.notification.statusBarEnabled)
+    }
+
+    @Test
+    fun statusBarPermissionDeniedPermanently_turnsOnAfterAllowedInSettings() = runTest {
+        val viewModel = blockedViewModel()
+        viewModel.onIntent(
+            SettingsIntent.NotificationPermissionResult(
+                NotificationTarget.STATUS_BAR,
+                granted = false,
+                canAskAgain = false
+            )
+        )
+        assertTrue(viewModel.uiState.value.isPermissionSettingsDialogVisible)
+        assertFalse(viewModel.uiState.value.notification.statusBarEnabled)
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(SettingsIntent.OpenNotificationSettingsClicked)
+
+            assertEquals(SettingsSideEffect.OpenNotificationSettings, awaitItem())
+        }
+        // 설정 앱에서 허용하고 돌아왔다
+        viewModel.onIntent(SettingsIntent.NotificationPermissionChecked(canPost = true))
+
+        assertTrue(viewModel.uiState.value.notification.statusBarEnabled)
+    }
+
+    @Test
+    fun notificationBlocked_whenOnlyStatusBarIsOn() {
+        val viewModel = blockedViewModel()
+
+        settingsRepository.notificationSettings.value =
+            NotificationSettings(statusBarEnabled = true)
+
+        assertTrue(viewModel.uiState.value.isNotificationBlocked)
+    }
+
     private fun viewModel() = SettingsViewModel(
         getDefaultCurrency = GetDefaultCurrencyUseCase(settingsRepository),
         setDefaultCurrency = SetDefaultCurrencyUseCase(settingsRepository),
@@ -500,6 +609,7 @@ class SettingsViewModelTest {
         getNotificationSettings = GetNotificationSettingsUseCase(settingsRepository),
         setReminder = SetReminderUseCase(settingsRepository, reminderScheduler),
         setBudgetAlertEnabled = SetBudgetAlertEnabledUseCase(settingsRepository),
+        setStatusBarEnabled = SetStatusBarEnabledUseCase(settingsRepository),
         createBackup = CreateBackupUseCase(backupRepository),
         saveBackupFile = SaveBackupFileUseCase(backupFiles),
         readBackupFile = ReadBackupFileUseCase(backupFiles),

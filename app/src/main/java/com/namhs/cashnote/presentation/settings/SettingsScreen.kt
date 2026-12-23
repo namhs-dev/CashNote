@@ -832,6 +832,18 @@ private fun NotificationItems(
         checked = settings.budgetAlertEnabled,
         onCheckedChange = { onIntent(SettingsIntent.BudgetAlertToggled(it)) }
     )
+    // 제목으로 뜻이 전해져 설명은 두지 않고, 무엇을 보이고 지울 수 있는지는 ⓘ로 알린다 (#261)
+    SwitchItem(
+        title = stringResource(R.string.settings_status_bar),
+        info = {
+            InfoTooltipButton(
+                text = stringResource(R.string.settings_status_bar_info),
+                contentDescription = stringResource(R.string.settings_status_bar_info_description)
+            )
+        },
+        checked = settings.statusBarEnabled,
+        onCheckedChange = { onIntent(SettingsIntent.StatusBarToggled(it)) }
+    )
     ListItem(
         headlineContent = { Text(stringResource(R.string.card_notification_title)) },
         supportingContent = {

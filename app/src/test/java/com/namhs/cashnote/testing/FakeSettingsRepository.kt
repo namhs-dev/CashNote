@@ -67,6 +67,10 @@ class FakeSettingsRepository(initialDefaultCurrency: String? = null) : SettingsR
         notificationSettings.update { it.copy(budgetAlertEnabled = enabled) }
     }
 
+    override suspend fun setStatusBarEnabled(enabled: Boolean) {
+        notificationSettings.update { it.copy(statusBarEnabled = enabled) }
+    }
+
     override suspend fun getBudgetAlertedLevel(month: YearMonth): BudgetLevel? =
         budgetAlerted?.takeIf { it.first == month }?.second
 

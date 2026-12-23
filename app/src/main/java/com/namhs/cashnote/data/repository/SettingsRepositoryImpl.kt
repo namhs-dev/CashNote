@@ -71,7 +71,8 @@ class SettingsRepositoryImpl @Inject constructor(private val dataStore: DataStor
                 reminderEnabled = preferences[REMINDER_ENABLED] ?: false,
                 reminderTime = preferences[REMINDER_TIME]?.toLocalTimeOrNull()
                     ?: NotificationSettings.DEFAULT_REMINDER_TIME,
-                budgetAlertEnabled = preferences[BUDGET_ALERT_ENABLED] ?: false
+                budgetAlertEnabled = preferences[BUDGET_ALERT_ENABLED] ?: false,
+                statusBarEnabled = preferences[STATUS_BAR_ENABLED] ?: false
             )
         }.distinctUntilChanged()
 
@@ -86,6 +87,10 @@ class SettingsRepositoryImpl @Inject constructor(private val dataStore: DataStor
 
     override suspend fun setBudgetAlertEnabled(enabled: Boolean) {
         dataStore.edit { it[BUDGET_ALERT_ENABLED] = enabled }
+    }
+
+    override suspend fun setStatusBarEnabled(enabled: Boolean) {
+        dataStore.edit { it[STATUS_BAR_ENABLED] = enabled }
     }
 
     override suspend fun getBudgetAlertedLevel(month: YearMonth): BudgetLevel? {
@@ -151,6 +156,7 @@ class SettingsRepositoryImpl @Inject constructor(private val dataStore: DataStor
         val REMINDER_ENABLED = booleanPreferencesKey("reminder_enabled")
         val REMINDER_TIME = stringPreferencesKey("reminder_time")
         val BUDGET_ALERT_ENABLED = booleanPreferencesKey("budget_alert_enabled")
+        val STATUS_BAR_ENABLED = booleanPreferencesKey("status_bar_enabled")
         val BUDGET_ALERTED_MONTH = stringPreferencesKey("budget_alerted_month")
         val BUDGET_ALERTED_LEVEL = stringPreferencesKey("budget_alerted_level")
         val PENDING_CARD_DISMISSED_ID = longPreferencesKey("pending_card_dismissed_id")
