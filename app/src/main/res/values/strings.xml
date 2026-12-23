@@ -462,4 +462,12 @@
     <string name="quick_record_shortcut_title">앱 아이콘 바로가기</string>
     <string name="quick_record_shortcut_description">앱 아이콘을 길게 눌러 \"%1$s\"로 입력 화면을 바로 엽니다</string>
     <string name="quick_record_card_description">카드 결제 알림의 금액으로 입력 화면을 채웁니다</string>
+    <string name="quick_record_add_widget">위젯 추가</string>
+    <string name="quick_record_add_tile">타일 추가</string>
+    <!-- 바로 추가를 쓸 수 없을 때 대신 보이는 안내. 타일 편집은 기기마다 연필·⋮ 등 들어가는 방법이 달라 "편집"으로만 쓴다 -->
+    <string name="quick_record_widget_manual">홈 화면의 빈 곳을 길게 눌러 위젯에서 추가하세요</string>
+    <string name="quick_record_tile_manual">알림창을 내려 빠른 설정 편집에서 직접 추가하세요</string>
+    <string name="quick_record_tile_already_added">이미 빠른 설정에 \"%1$s\" 타일이 있습니다</string>
+    <string name="quick_record_tile_failed">타일을 추가하지 못했습니다. 잠시 후 다시 시도하거나 빠른 설정 편집에서 직접 추가하세요</string>
+    <string name="quick_record_widget_failed">위젯을 추가하지 못했습니다. 잠시 후 다시 시도하거나 홈 화면의 빈 곳을 길게 눌러 위젯에서 직접 추가하세요</string>
 </resources>
