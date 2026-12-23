@@ -128,7 +128,8 @@ class SettingsRepositoryImplTest {
             NotificationSettings(
                 reminderEnabled = false,
                 reminderTime = LocalTime.of(21, 0),
-                budgetAlertEnabled = false
+                budgetAlertEnabled = false,
+                statusBarEnabled = false
             ),
             repository().observeNotificationSettings().first()
         )
@@ -141,10 +142,11 @@ class SettingsRepositoryImplTest {
         repository.setReminderEnabled(true)
         repository.setReminderTime(LocalTime.of(8, 30, 45))
         repository.setBudgetAlertEnabled(true)
+        repository.setStatusBarEnabled(true)
 
         // 초는 버리고 분까지만 저장한다
         assertEquals(
-            NotificationSettings(true, LocalTime.of(8, 30), true),
+            NotificationSettings(true, LocalTime.of(8, 30), true, true),
             repository.observeNotificationSettings().first()
         )
     }

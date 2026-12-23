@@ -114,5 +114,6 @@ class BackupRepositoryImpl @Inject constructor(
         settingsRepository.setReminderTime(settings.notification.reminderTime)
         settingsRepository.setReminderEnabled(settings.notification.reminderEnabled)
         settingsRepository.setBudgetAlertEnabled(settings.notification.budgetAlertEnabled)
+        settingsRepository.setStatusBarEnabled(settings.notification.statusBarEnabled)
     }
 }

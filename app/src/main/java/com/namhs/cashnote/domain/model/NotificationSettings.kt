@@ -8,7 +8,9 @@ data class NotificationSettings(
     val reminderEnabled: Boolean = false,
     val reminderTime: LocalTime = DEFAULT_REMINDER_TIME,
     /** 거래 저장으로 이번 달 지출이 예산의 80%·100%에 이르면 알린다 */
-    val budgetAlertEnabled: Boolean = false
+    val budgetAlertEnabled: Boolean = false,
+    /** 알림창에 이번 달 지출과 [기록하기]를 보인다 (#261) */
+    val statusBarEnabled: Boolean = false
 ) {
     companion object {
         /** 하루를 마무리하며 기록하기 좋은 시각 */

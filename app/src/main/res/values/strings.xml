@@ -114,6 +114,10 @@
     <string name="settings_reminder_time">알림 시간</string>
     <string name="settings_budget_alert">예산 알림</string>
     <string name="settings_budget_alert_description">예산의 80%·100%에서 알려 줍니다</string>
+    <!-- 알림창 지출 요약 (#261) -->
+    <string name="settings_status_bar">알림창에 표시</string>
+    <string name="settings_status_bar_info">이번 달 지출과 남은 예산을 알림창에 보여 주고, 기록하기 버튼으로 바로 기록합니다. 밀어서 지울 수 있습니다</string>
+    <string name="settings_status_bar_info_description">알림창에 표시 설명</string>
     <string name="settings_notification_permission_denied">알림 권한이 없어 켤 수 없습니다</string>
     <string name="settings_notification_permission_title">알림을 허용해 주세요</string>
     <string name="settings_notification_permission_text">알림을 받으려면 설정에서 포켓장부의 알림을 허용해야 합니다</string>

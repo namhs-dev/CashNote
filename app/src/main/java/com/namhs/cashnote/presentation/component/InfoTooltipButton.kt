@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -19,12 +20,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupPositionProvider
 import com.namhs.cashnote.R
 import kotlinx.coroutines.launch
 
@@ -45,12 +53,22 @@ fun InfoTooltipButton(text: String, contentDescription: String, modifier: Modifi
     val scope = rememberCoroutineScope()
     // "…확인합니" / "다"처럼 단어 중간에서 끊기지 않게 띄어쓰기에서만 줄을 바꾼다
     val wrappedText = remember(text) { text.withLineBreaksOnlyAtSpaces() }
+    // 기본 위치는 화면 안으로 밀어 넣을 때 가장자리에 딱 붙인다. 설정 목록처럼 좌우 16dp를 남긴다 (#261)
+    val density = LocalDensity.current
+    val marginPx = with(density) { TOOLTIP_SCREEN_MARGIN.roundToPx() }
+    val basePositionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+        TooltipAnchorPosition.Above
+    )
+    val positionProvider = remember(basePositionProvider, marginPx) {
+        HorizontalMarginPositionProvider(basePositionProvider, marginPx)
+    }
+    // 좁은 화면에서는 말풍선(최대 320dp)이 여백 안에 들어가도록 너비를 줄인다
+    val maxWidth = with(density) { LocalWindowInfo.current.containerSize.width.toDp() } -
+        TOOLTIP_SCREEN_MARGIN * 2
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-            TooltipAnchorPosition.Above
-        ),
+        positionProvider = positionProvider,
         tooltip = {
-            RichTooltip {
+            RichTooltip(modifier = Modifier.widthIn(max = maxWidth)) {
                 // 화면에는 줄바꿈을 막는 보이지 않는 문자가 든 글자를 그리고, 스크린리더에는 원래 문장을 준다
                 Text(
                     text = wrappedText,
@@ -80,5 +98,32 @@ fun InfoTooltipButton(text: String, contentDescription: String, modifier: Modifi
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+/** 말풍선과 화면 좌우 끝 사이에 남기는 여백. 설정 목록의 좌우 여백과 같다 */
+private val TOOLTIP_SCREEN_MARGIN = 16.dp
+
+/** [base]가 정한 위치에서 가로만 화면 좌우 [marginPx] 안쪽으로 옮긴다. 세로(위·아래)는 그대로 둔다 */
+private class HorizontalMarginPositionProvider(
+    private val base: PopupPositionProvider,
+    private val marginPx: Int
+) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize
+    ): IntOffset {
+        val position = base.calculatePosition(
+            anchorBounds,
+            windowSize,
+            layoutDirection,
+            popupContentSize
+        )
+        val maxX = windowSize.width - popupContentSize.width - marginPx
+        // 여백 안에 다 들어가지 않으면(너비 제한 전 한 번 등) 왼쪽 여백을 우선한다
+        val x = if (maxX < marginPx) marginPx else position.x.coerceIn(marginPx, maxX)
+        return IntOffset(x, position.y)
     }
 }

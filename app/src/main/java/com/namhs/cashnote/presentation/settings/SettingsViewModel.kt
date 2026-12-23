@@ -22,6 +22,7 @@ import com.namhs.cashnote.domain.usecase.SetAppLockBiometricEnabledUseCase
 import com.namhs.cashnote.domain.usecase.SetBudgetAlertEnabledUseCase
 import com.namhs.cashnote.domain.usecase.SetDefaultCurrencyUseCase
 import com.namhs.cashnote.domain.usecase.SetReminderUseCase
+import com.namhs.cashnote.domain.usecase.SetStatusBarEnabledUseCase
 import com.namhs.cashnote.domain.usecase.SetThemeModeUseCase
 import com.namhs.cashnote.presentation.applock.AppLockPinMode
 import com.namhs.cashnote.presentation.applock.AppLockPinResult
@@ -41,6 +42,7 @@ class SettingsViewModel @Inject constructor(
     private val getNotificationSettings: GetNotificationSettingsUseCase,
     private val setReminder: SetReminderUseCase,
     private val setBudgetAlertEnabled: SetBudgetAlertEnabledUseCase,
+    private val setStatusBarEnabled: SetStatusBarEnabledUseCase,
     private val createBackup: CreateBackupUseCase,
     private val saveBackupFile: SaveBackupFileUseCase,
     private val readBackupFile: ReadBackupFileUseCase,
@@ -136,6 +138,9 @@ class SettingsViewModel @Inject constructor(
 
             is SettingsIntent.BudgetAlertToggled ->
                 toggle(NotificationTarget.BUDGET_ALERT, intent.enabled)
+
+            is SettingsIntent.StatusBarToggled ->
+                toggle(NotificationTarget.STATUS_BAR, intent.enabled)
 
             is SettingsIntent.NotificationPermissionChecked -> {
                 setState { copy(canPostNotifications = intent.canPost) }
@@ -376,6 +381,7 @@ class SettingsViewModel @Inject constructor(
             when (target) {
                 NotificationTarget.REMINDER -> setReminder(enabled, settings.reminderTime)
                 NotificationTarget.BUDGET_ALERT -> setBudgetAlertEnabled(enabled)
+                NotificationTarget.STATUS_BAR -> setStatusBarEnabled(enabled)
             }
         }
     }

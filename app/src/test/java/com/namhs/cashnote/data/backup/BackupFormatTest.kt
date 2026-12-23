@@ -132,7 +132,8 @@ class BackupFormatTest {
             notification = NotificationSettings(
                 reminderEnabled = true,
                 reminderTime = LocalTime.of(22, 30),
-                budgetAlertEnabled = true
+                budgetAlertEnabled = true,
+                statusBarEnabled = true
             )
         ),
         recurringTransactions = recurringTransactions,
@@ -401,6 +402,30 @@ class BackupFormatTest {
     }
 
     @Test
+    fun settingsWithoutStatusBar_readsStatusBarAsOff() {
+        // 알림창 표시(#261)를 넣기 전(1.5 이하)에 만든 백업은 설정에 이 값이 없다
+        val text = """
+            {
+              "app": "pocketjangbu",
+              "formatVersion": 1,
+              "settings": {
+                "defaultCurrency": null,
+                "themeMode": "DARK",
+                "reminderEnabled": true,
+                "reminderTime": "22:30",
+                "budgetAlertEnabled": true
+              }
+            }
+        """.trimIndent()
+
+        val result = BackupFormat.decode(text) as BackupDecodeResult.Success
+        val notification = result.content.settings.notification
+        assertTrue(notification.reminderEnabled)
+        assertTrue(notification.budgetAlertEnabled)
+        assertFalse(notification.statusBarEnabled)
+    }
+
+    @Test
     fun recurring_missingOptionalFields_useDefaults() {
         val text = """
             {
@@ -470,7 +495,8 @@ class BackupFormatTest {
                 "themeMode",
                 "reminderEnabled",
                 "reminderTime",
-                "budgetAlertEnabled"
+                "budgetAlertEnabled",
+                "statusBarEnabled"
             ),
             keys
         )

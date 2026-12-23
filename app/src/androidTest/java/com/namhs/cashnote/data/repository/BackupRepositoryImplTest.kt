@@ -125,7 +125,8 @@ class BackupRepositoryImplTest {
             notification = NotificationSettings(
                 reminderEnabled = true,
                 reminderTime = LocalTime.of(22, 30),
-                budgetAlertEnabled = true
+                budgetAlertEnabled = true,
+                statusBarEnabled = true
             )
         ),
         recurringTransactions = listOf(
