@@ -21,6 +21,7 @@ import com.namhs.cashnote.presentation.cardpayment.CardPaymentListUiState
 import com.namhs.cashnote.presentation.category.CategoryManageUiState
 import com.namhs.cashnote.presentation.home.DailyTransactions
 import com.namhs.cashnote.presentation.home.HomeUiState
+import com.namhs.cashnote.presentation.quickrecord.QuickRecordUiState
 import com.namhs.cashnote.presentation.recurring.RecurringListUiState
 import com.namhs.cashnote.presentation.statistics.StatisticsUiState
 import com.namhs.cashnote.presentation.transaction.TransactionEditUiState
@@ -185,6 +186,9 @@ object StoreSampleData {
             )
         )
     )
+
+    // 빠른 기록 방법 (#248). 위젯·타일을 바로 추가할 수 있는 기기
+    val quickRecord = QuickRecordUiState(isWidgetPinSupported = true, isTileRequestSupported = true)
 
     private fun pendingCard(
         id: Long,

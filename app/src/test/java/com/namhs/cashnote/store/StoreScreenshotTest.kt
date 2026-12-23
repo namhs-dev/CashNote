@@ -14,6 +14,7 @@ import com.namhs.cashnote.presentation.category.CategoryManageScreen
 import com.namhs.cashnote.presentation.home.HomeScreen
 import com.namhs.cashnote.presentation.navigation.CashNoteNavigationBar
 import com.namhs.cashnote.presentation.navigation.TopLevelDestination
+import com.namhs.cashnote.presentation.quickrecord.QuickRecordScreen
 import com.namhs.cashnote.presentation.recurring.RecurringListScreen
 import com.namhs.cashnote.presentation.statistics.StatisticsScreen
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
@@ -92,6 +93,13 @@ class StoreScreenshotTest {
     @Test
     fun cardPaymentList() = capture("07-card-payment") {
         CardPaymentListScreen(state = StoreSampleData.cardPaymentList, onIntent = {})
+    }
+
+    // 설정 > 빠른 기록 방법. 앱을 열지 않고 기록하는 방법을 한 장에 모은다 (#248).
+    // 대부분의 기기처럼 위젯·타일을 바로 추가할 수 있는(+) 모습으로 그린다
+    @Test
+    fun quickRecord() = capture("08-quick-record") {
+        QuickRecordScreen(state = StoreSampleData.quickRecord, onIntent = {})
     }
 
     private fun capture(name: String, darkTheme: Boolean = false, content: @Composable () -> Unit) {
