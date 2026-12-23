@@ -75,7 +75,7 @@ class SettingsViewModel @Inject constructor(
         }
         viewModelScope.launch {
             getNotificationSettings().collect { settings ->
-                setState { copy(notification = settings) }
+                setState { copy(notification = settings, isNotificationLoaded = true) }
             }
         }
         viewModelScope.launch {

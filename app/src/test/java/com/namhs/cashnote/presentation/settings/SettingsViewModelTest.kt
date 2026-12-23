@@ -268,6 +268,14 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun init_marksNotificationLoaded_afterFirstValue() {
+        // 처음 값을 받기 전에는 false라 알림 시간 행이 들어올 때 펼쳐지지 않는다 (#241)
+        assertFalse(SettingsUiState().isNotificationLoaded)
+
+        assertTrue(viewModel().uiState.value.isNotificationLoaded)
+    }
+
+    @Test
     fun reminderToggledOn_savesAndSchedulesAtSavedTime() {
         settingsRepository.notificationSettings.value =
             NotificationSettings(reminderTime = LocalTime.of(8, 0))

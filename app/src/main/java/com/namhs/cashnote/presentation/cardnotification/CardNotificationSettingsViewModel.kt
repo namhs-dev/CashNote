@@ -46,7 +46,8 @@ class CardNotificationSettingsViewModel @Inject constructor(
             CardNotificationSettingsIntent.DisclosureAccepted -> {
                 setState { copy(isDisclosureVisible = false) }
                 save(true)
-                if (!uiState.value.hasNotificationAccess) {
+                // 아직 확인하지 못했으면(null) 설정을 연다. 이미 허용돼 있었다면 한 번 더 열릴 뿐이다 (#240)
+                if (uiState.value.hasNotificationAccess != true) {
                     postSideEffect(
                         CardNotificationSettingsSideEffect.OpenNotificationAccessSettings
                     )

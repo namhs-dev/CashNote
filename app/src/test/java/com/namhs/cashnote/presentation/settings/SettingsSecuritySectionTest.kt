@@ -39,7 +39,7 @@ class SettingsSecuritySectionTest {
         composeRule.onNodeWithText("앱 잠금").performScrollTo().assertIsOff().performClick()
         composeRule.onNodeWithText("PIN 변경").assertDoesNotExist()
         composeRule.onNodeWithText("지문으로 잠금 해제").assertDoesNotExist()
-        composeRule.onNodeWithText("보안 설정 열기").assertDoesNotExist()
+        composeRule.onNodeWithText("화면 잠금 설정").assertDoesNotExist()
 
         assertEquals(listOf<SettingsIntent>(SettingsIntent.AppLockToggled(true)), intents)
     }
@@ -49,7 +49,7 @@ class SettingsSecuritySectionTest {
         setScreen(SettingsUiState(isDeviceSecure = false))
 
         composeRule.onNodeWithText("앱 잠금").performScrollTo().assertIsNotEnabled()
-        composeRule.onNodeWithText("보안 설정 열기").performScrollTo().performClick()
+        composeRule.onNodeWithText("화면 잠금 설정").performScrollTo().performClick()
 
         assertEquals(listOf<SettingsIntent>(SettingsIntent.OpenSecuritySettingsClicked), intents)
     }
@@ -87,7 +87,7 @@ class SettingsSecuritySectionTest {
             SettingsUiState(appLock = AppLockSettings(enabled = true), isDeviceSecure = false)
         )
 
-        composeRule.onNodeWithText("보안 설정 열기").assertDoesNotExist()
+        composeRule.onNodeWithText("화면 잠금 설정").assertDoesNotExist()
         composeRule.onNodeWithText("앱 잠금").performScrollTo().performClick()
 
         assertEquals(listOf<SettingsIntent>(SettingsIntent.AppLockToggled(false)), intents)

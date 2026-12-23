@@ -153,7 +153,11 @@ fun RecurringListScreen(
                     }
                 }
                 items(items = state.items, key = { it.recurring.id }) { item ->
-                    RecurringRow(item = item, onIntent = onIntent)
+                    RecurringRow(
+                        item = item,
+                        onIntent = onIntent,
+                        modifier = Modifier.animateItem()
+                    )
                 }
             }
         }
@@ -195,14 +199,15 @@ private fun PendingEntryRow(count: Int, onClick: () -> Unit) {
 @Composable
 private fun RecurringRow(
     item: RecurringTransactionWithCategory,
-    onIntent: (RecurringListIntent) -> Unit
+    onIntent: (RecurringListIntent) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val recurring = item.recurring
     val contentAlpha = if (recurring.enabled) 1f else DISABLED_CONTENT_ALPHA
     val switchDescription = stringResource(R.string.recurring_enabled_switch, recurring.name)
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(onClickLabel = stringResource(R.string.recurring_edit)) {
                 onIntent(RecurringListIntent.ItemClicked(recurring.id))

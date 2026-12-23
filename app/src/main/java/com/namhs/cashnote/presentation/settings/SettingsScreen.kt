@@ -15,6 +15,11 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -83,6 +88,7 @@ import com.namhs.cashnote.presentation.applock.AppLockPinResult
 import com.namhs.cashnote.presentation.applock.isBiometricAvailable
 import com.namhs.cashnote.presentation.applock.isDeviceSecure
 import com.namhs.cashnote.presentation.applock.openSecuritySettings
+import com.namhs.cashnote.presentation.component.InfoTooltipButton
 import com.namhs.cashnote.presentation.component.rememberWebPageOpener
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.math.BigDecimal
@@ -398,6 +404,7 @@ fun SettingsScreen(
             }
             NotificationSection(
                 settings = state.notification,
+                isLoaded = state.isNotificationLoaded,
                 isBlocked = state.isNotificationBlocked,
                 onIntent = onIntent,
                 onTimeClick = { showTimeDialog = true }
@@ -528,22 +535,17 @@ private fun GeneralItems(
     onThemeClick: () -> Unit
 ) {
     ListItem(
+        // 제목만으로 뜻이 전해지는 항목은 보조 설명을 두지 않는다 (#227)
         headlineContent = { Text(stringResource(R.string.category_manage_title)) },
-        supportingContent = {
-            Text(stringResource(R.string.settings_category_manage_description))
-        },
         modifier = Modifier.clickable { onIntent(SettingsIntent.CategoryManageClicked) }
     )
     ListItem(
         headlineContent = { Text(stringResource(R.string.recurring_title)) },
-        supportingContent = { Text(stringResource(R.string.settings_recurring_description)) },
         modifier = Modifier.clickable { onIntent(SettingsIntent.RecurringClicked) }
     )
     ListItem(
+        // 무엇에 쓰이는 통화인지는 고를 때 대화상자에서 알려 준다 (#227)
         headlineContent = { Text(stringResource(R.string.settings_default_currency)) },
-        supportingContent = {
-            Text(stringResource(R.string.settings_default_currency_description))
-        },
         trailingContent = {
             Text(
                 text = state.defaultCurrency
@@ -607,23 +609,31 @@ private fun DataItems(isWorking: Boolean, onIntent: (SettingsIntent) -> Unit) {
 private fun SecurityItems(state: SettingsUiState, onIntent: (SettingsIntent) -> Unit) {
     SwitchItem(
         title = stringResource(R.string.settings_app_lock),
+        // 제목으로 뜻이 전해져 설명은 두지 않는다. 휴대폰 잠금이 필요한 이유와 캡처가 막히는 것은 ⓘ로 알린다 (#227).
         // Android 12 이하는 최근 앱 화면을 가리려면 화면 보안을 켜야 해 스크린샷도 막힌다(MainActivity)
-        description = stringResource(
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                R.string.settings_app_lock_description
-            } else {
-                R.string.settings_app_lock_description_blocks_screenshot
-            }
-        ),
+        info = {
+            InfoTooltipButton(
+                text = stringResource(
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        R.string.settings_app_lock_info
+                    } else {
+                        R.string.settings_app_lock_info_blocks_screenshot
+                    }
+                ),
+                contentDescription = stringResource(R.string.settings_app_lock_info_description)
+            )
+        },
         checked = state.appLock.enabled,
         enabled = !state.isAppLockBlocked,
         onCheckedChange = { onIntent(SettingsIntent.AppLockToggled(it)) }
     )
     if (state.isAppLockBlocked) {
+        // 고장이 아니라 켜기 전에 갖출 조건이라 오류 색 대신 회색으로 알린다.
+        // 빨간 글씨는 켜 두었는데 동작하지 않는 문제(알림 꺼짐 등)에만 쓴다 (#227)
         Text(
             text = stringResource(R.string.settings_app_lock_needs_device_lock),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
         TextButton(
@@ -642,7 +652,6 @@ private fun SecurityItems(state: SettingsUiState, onIntent: (SettingsIntent) -> 
     if (state.isBiometricOptionVisible) {
         SwitchItem(
             title = stringResource(R.string.settings_app_lock_biometric),
-            description = stringResource(R.string.settings_app_lock_biometric_description),
             checked = state.appLock.biometricEnabled,
             onCheckedChange = { onIntent(SettingsIntent.BiometricToggled(it)) }
         )
@@ -750,18 +759,20 @@ private fun SectionHeader(text: String) {
 @Composable
 private fun NotificationSection(
     settings: NotificationSettings,
+    isLoaded: Boolean,
     isBlocked: Boolean,
     onIntent: (SettingsIntent) -> Unit,
     onTimeClick: () -> Unit
 ) {
     SettingsSection(title = stringResource(R.string.settings_section_notification)) {
-        NotificationItems(settings, isBlocked, onIntent, onTimeClick)
+        NotificationItems(settings, isLoaded, isBlocked, onIntent, onTimeClick)
     }
 }
 
 @Composable
 private fun NotificationItems(
     settings: NotificationSettings,
+    isLoaded: Boolean,
     isBlocked: Boolean,
     onIntent: (SettingsIntent) -> Unit,
     onTimeClick: () -> Unit
@@ -789,14 +800,24 @@ private fun NotificationItems(
     val timeText = remember(settings.reminderTime) {
         settings.reminderTime.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
     }
-    // 리마인더가 꺼져 있으면 시간은 의미가 없으므로 흐리게 두고 누를 수 없게 한다
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.settings_reminder_time)) },
-        trailingContent = { Text(text = timeText, style = MaterialTheme.typography.bodyLarge) },
-        modifier = Modifier
-            .clickable(enabled = settings.reminderEnabled, onClick = onTimeClick)
-            .alpha(if (settings.reminderEnabled) 1f else DISABLED_ALPHA)
-    )
+    // 리마인더가 꺼져 있으면 시간은 의미가 없으므로 행을 숨기고, 켜면 아래로 펼쳐 보여 준다 (#241).
+    // 저장된 값을 읽기 전에는 그리지 않는다. 읽는 순간 켜져 있으면 처음부터 보이는 상태로 시작해
+    // 화면에 들어올 때는 움직이지 않고, 직접 켜고 끌 때만 펼쳐지고 접힌다
+    if (isLoaded) {
+        AnimatedVisibility(
+            visible = settings.reminderEnabled,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_reminder_time)) },
+                trailingContent = {
+                    Text(text = timeText, style = MaterialTheme.typography.bodyLarge)
+                },
+                modifier = Modifier.clickable(onClick = onTimeClick)
+            )
+        }
+    }
     SwitchItem(
         title = stringResource(R.string.settings_budget_alert),
         description = stringResource(R.string.settings_budget_alert_description),
@@ -815,27 +836,39 @@ private fun NotificationItems(
 @Composable
 private fun SwitchItem(
     title: String,
-    description: String,
+    description: String? = null,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    // 제목 바로 뒤에 붙일 ⓘ 아이콘. 아이콘은 따로 눌리므로 스위치가 바뀌지 않는다
+    info: (@Composable () -> Unit)? = null
 ) {
+    // 누를 수 없으면 글자와 스위치를 비활성 항목처럼 흐리게 한다.
+    // ⓘ는 행이 왜 꺼져 있는지 알려 주는 곳이라 흐리게 하지 않는다 (#227)
+    val contentAlpha = Modifier.alpha(if (enabled) 1f else DISABLED_ALPHA)
     ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = { Text(description) },
+        headlineContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, modifier = contentAlpha)
+                info?.invoke()
+            }
+        },
+        supportingContent = description?.let { { Text(it, modifier = contentAlpha) } },
         // 행 전체가 클릭을 받으므로 Switch 자체의 클릭은 끈다
         trailingContent = {
-            Switch(checked = checked, onCheckedChange = null, enabled = enabled)
-        },
-        modifier = Modifier
-            .toggleable(
-                value = checked,
+            Switch(
+                checked = checked,
+                onCheckedChange = null,
                 enabled = enabled,
-                onValueChange = onCheckedChange,
-                role = Role.Switch
+                modifier = contentAlpha
             )
-            // 누를 수 없으면 글자도 비활성 항목처럼 흐리게 보인다
-            .alpha(if (enabled) 1f else DISABLED_ALPHA)
+        },
+        modifier = Modifier.toggleable(
+            value = checked,
+            enabled = enabled,
+            onValueChange = onCheckedChange,
+            role = Role.Switch
+        )
     )
 }
 
@@ -886,18 +919,27 @@ private fun DefaultCurrencyDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_default_currency)) },
         text = {
-            Column(
-                modifier = Modifier
-                    .selectableGroup()
-                    .verticalScroll(rememberScrollState())
-            ) {
-                RadioOption(label = krwLabel, selected = selected == null) { onSelect(null) }
-                options.forEach { code ->
-                    val name = exchangeRates.find { it.currencyCode == code }?.currencyName
-                    RadioOption(
-                        label = if (name == null) code else "$code · $name",
-                        selected = code == selected
-                    ) { onSelect(code) }
+            Column {
+                // 홈 합계나 이미 기록한 내역의 통화가 바뀌는 것으로 오해하지 않게, 고를 때 쓰임을 알린다 (#227)
+                Text(
+                    text = stringResource(R.string.settings_default_currency_description),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+                Column(
+                    modifier = Modifier
+                        .selectableGroup()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    RadioOption(label = krwLabel, selected = selected == null) { onSelect(null) }
+                    options.forEach { code ->
+                        val name = exchangeRates.find { it.currencyCode == code }?.currencyName
+                        RadioOption(
+                            label = if (name == null) code else "$code · $name",
+                            selected = code == selected
+                        ) { onSelect(code) }
+                    }
                 }
             }
         },
@@ -981,6 +1023,7 @@ private fun SettingsScreenPreview() {
                     reminderEnabled = true,
                     reminderTime = LocalTime.of(21, 30)
                 ),
+                isNotificationLoaded = true,
                 appVersion = "1.0"
             ),
             onIntent = {}

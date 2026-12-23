@@ -93,7 +93,7 @@ sealed interface AppLockIntent {
     /** 휴대폰 잠금 본인 확인 결과 */
     data class DeviceCredentialResult(val succeeded: Boolean) : AppLockIntent
 
-    /** 휴대폰 화면 잠금이 필요하다는 안내의 "보안 설정 열기" */
+    /** 휴대폰 화면 잠금이 필요하다는 안내의 "화면 잠금 설정" */
     data object OpenSecuritySettingsClicked : AppLockIntent
 
     /** 휴대폰 화면 잠금이 필요하다는 안내를 닫았다 */

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -276,7 +277,10 @@ private fun RecurringEditForm(
         Button(
             onClick = { onIntent(RecurringEditIntent.SaveClicked) },
             enabled = state.isSaveEnabled,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                // 화면의 주 버튼이라 위의 입력 칸(56dp)과 같은 높이로 키운다 (#223)
+                .heightIn(min = 56.dp)
         ) {
             Text(stringResource(R.string.action_save))
         }

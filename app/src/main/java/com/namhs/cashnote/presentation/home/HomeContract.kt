@@ -52,6 +52,20 @@ internal fun List<DailyTransactions>.headerIndexOf(date: LocalDate): Int {
     return 0
 }
 
+/** 목록에서 [transactionId] 거래 줄의 위치. 묶음마다 머리글 1줄이 앞에 있다. 없으면 -1 (#245) */
+internal fun List<DailyTransactions>.itemIndexOf(transactionId: Long): Int {
+    var index = 0
+    for (group in this) {
+        val position = group.items.indexOfFirst { it.transaction.id == transactionId }
+        if (position >= 0) return index + 1 + position
+        index += 1 + group.items.size
+    }
+    return -1
+}
+
+/** 목록 전체 줄 수(머리글 + 거래 줄) */
+internal fun List<DailyTransactions>.rowCount(): Int = sumOf { 1 + it.items.size }
+
 /** 홈 화면에서 발생하는 사용자 의도 */
 sealed interface HomeIntent {
     data object AddClicked : HomeIntent
@@ -117,6 +131,12 @@ sealed interface HomeSideEffect {
 
     /** 삭제 완료. 실행 취소 스낵바를 띄운다 */
     data object ShowDeleteUndo : HomeSideEffect
+
+    /**
+     * 실행 취소로 되살린 거래가 화면 위에 가려져 있으면 그 날짜 묶음까지 스크롤한다 (#245).
+     * 그날의 마지막 거래를 지우면 머리글도 사라져, 되살린 묶음이 목록이 지키는 맨 위 항목보다 위에 생긴다
+     */
+    data class RevealRestored(val transactionId: Long, val date: LocalDate) : HomeSideEffect
 
     /** 삭제·복구 실패 등 사용자에게 알릴 메시지 */
     data class ShowMessage(@StringRes val messageRes: Int) : HomeSideEffect

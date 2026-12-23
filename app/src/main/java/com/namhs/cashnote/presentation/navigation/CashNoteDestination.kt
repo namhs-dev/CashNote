@@ -51,7 +51,7 @@ sealed interface CashNoteDestination {
     @Serializable
     data object OssLicenses : CashNoteDestination
 
-    // 설정 > 사용법 다시 보기 (탭 아님). 처음 실행 때의 안내는 NavHost 밖에서 그린다
+    // 설정 > 사용법 보기 (탭 아님). 처음 실행 때의 안내는 NavHost 밖에서 그린다
     @Serializable
     data object Onboarding : CashNoteDestination
 

@@ -39,6 +39,7 @@ import com.namhs.cashnote.domain.model.CategoryExpense
 import com.namhs.cashnote.domain.model.StatisticsPeriod
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.presentation.component.CategoryColorDot
+import com.namhs.cashnote.presentation.component.RollingAmountText
 import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.time.LocalDate
@@ -122,7 +123,7 @@ private fun ExpenseContent(state: StatisticsUiState, modifier: Modifier = Modifi
             }
         }
         items(state.expenses, key = { it.category.id }) { expense ->
-            LegendRow(expense)
+            LegendRow(expense, modifier = Modifier.animateItem())
         }
     }
 }
@@ -140,8 +141,9 @@ private fun TotalExpense(total: Long) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Text(
+        RollingAmountText(
             text = stringResource(R.string.home_amount, formatted),
+            amount = total,
             style = MaterialTheme.typography.titleMedium
         )
     }
@@ -149,10 +151,10 @@ private fun TotalExpense(total: Long) {
 
 // ● 식비  75%  30,000원. 스크린리더가 한 줄을 한 번에 읽도록 묶는다
 @Composable
-private fun LegendRow(expense: CategoryExpense) {
+private fun LegendRow(expense: CategoryExpense, modifier: Modifier = Modifier) {
     val formatted = remember(expense.amount) { formatAmount(expense.amount) }
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {}
             .padding(horizontal = 16.dp, vertical = 12.dp),

@@ -21,6 +21,11 @@ data class SettingsUiState(
     /** 기록 리마인더·예산 알림 설정 */
     val notification: NotificationSettings = NotificationSettings(),
     /**
+     * 저장된 알림 설정을 한 번이라도 읽었다. 읽기 전의 [notification]은 기본값(꺼짐)이라,
+     * 이걸로 알림 시간 행이 화면에 들어올 때 펼쳐지지 않게 한다 (#241)
+     */
+    val isNotificationLoaded: Boolean = false,
+    /**
      * 이 앱의 알림이 실제로 표시될 수 있다(Android 13+ 권한 허용, 앱 알림 켜짐).
      * 화면이 보일 때마다 Route가 확인해 알려 준다
      */
@@ -85,7 +90,7 @@ sealed interface SettingsIntent {
     /** 도움말의 "자주 묻는 질문" (#115) */
     data object FaqClicked : SettingsIntent
 
-    /** 앱 정보의 "사용법 다시 보기" */
+    /** 앱 정보의 "사용법 보기" */
     data object ReplayOnboardingClicked : SettingsIntent
 
     /** 앱 정보의 "문의하기" */
@@ -162,7 +167,7 @@ sealed interface SettingsIntent {
         val isBiometricAvailable: Boolean
     ) : SettingsIntent
 
-    /** 휴대폰 화면 잠금이 없다는 안내의 "보안 설정 열기" */
+    /** 휴대폰 화면 잠금이 없다는 안내의 "화면 잠금 설정" */
     data object OpenSecuritySettingsClicked : SettingsIntent
 
     /** PIN 입력 화면에서 켜기·변경·끄기를 마치고 돌아왔다 */

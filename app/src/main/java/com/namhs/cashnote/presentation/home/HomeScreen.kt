@@ -26,7 +26,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
@@ -56,6 +57,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -79,6 +81,7 @@ import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.domain.model.TransactionWithCategory
 import com.namhs.cashnote.presentation.component.CategoryColorDot
 import com.namhs.cashnote.presentation.component.MonthSelector
+import com.namhs.cashnote.presentation.component.RollingAmountText
 import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.component.formatForeignAmount
 import com.namhs.cashnote.presentation.component.labelRes
@@ -90,6 +93,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -146,6 +150,14 @@ fun HomeRoute(
                     }
                     if (ready != null) listState.animateScrollToItem(index)
                 }
+
+                is HomeSideEffect.RevealRestored -> launch {
+                    listState.revealRestored(
+                        groups = { viewModel.uiState.value.dailyGroups },
+                        transactionId = effect.transactionId,
+                        date = effect.date
+                    )
+                }
             }
         }
     }
@@ -174,6 +186,39 @@ private const val CSV_MIME_TYPE = "text/csv"
 
 // 달을 옮긴 뒤 목록이 그려지기를 기다리는 최대 시간
 private const val SCROLL_WAIT_MILLIS = 1_000L
+
+/**
+ * 실행 취소로 되살린 거래가 화면 위쪽에 가려져 있으면 그 날짜 머리글까지 스크롤한다. 이미 보이면 움직이지 않는다 (#245).
+ *
+ * 목록은 맨 위에 보이는 항목의 key로 위치를 지킨다. 그날의 마지막 거래를 지우면 머리글도 사라져
+ * 다음 날짜 머리글이 기준이 되고, 되살린 묶음은 그 위에 생겨 화면 밖으로 밀린다.
+ * 조금 스크롤해 맨 위 거래가 위에 붙은 머리글 밑에 걸쳐 있을 때 지운 경우도, 되살린 줄이 그 머리글에 가려진다.
+ * 그래서 되살린 줄이 화면에 없거나, 그 줄의 위쪽이 그 날짜 머리글의 아래 끝보다 위에 있으면 가려진 것으로 본다.
+ * 머리글이 위에 붙어 있지 않고 바로 위에 놓여 있으면 줄의 위쪽이 머리글 아래 끝과 같아 보이는 것으로 본다.
+ * 되살린 거래가 상태와 목록에 다시 그려질 때까지 기다리고, 시간 안에 나타나지 않으면 그대로 둔다
+ */
+internal suspend fun LazyListState.revealRestored(
+    groups: () -> List<DailyTransactions>,
+    transactionId: Long,
+    date: LocalDate
+) {
+    val itemIndex = withTimeoutOrNull(SCROLL_WAIT_MILLIS) {
+        snapshotFlow {
+            // groups는 스냅샷 상태가 아니라 바뀌어도 다시 확인하지 않는다. 목록 배치를 먼저 읽어,
+            // 되살린 거래가 아직 없을 때도 목록이 다시 그려지면 다시 확인하게 한다
+            val totalItemsCount = layoutInfo.totalItemsCount
+            val current = groups()
+            val index = current.itemIndexOf(transactionId)
+            index.takeIf { it >= 0 && totalItemsCount == current.rowCount() }
+        }.filterNotNull().first()
+    } ?: return
+    val headerIndex = groups().headerIndexOf(date)
+    val visibleItems = layoutInfo.visibleItemsInfo
+    val row = visibleItems.firstOrNull { it.index == itemIndex }
+    val header = visibleItems.firstOrNull { it.index == headerIndex }
+    val isHidden = row == null || (header != null && row.offset < header.offset + header.size)
+    if (isHidden) animateScrollToItem(headerIndex)
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -210,12 +255,28 @@ fun HomeScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { onIntent(HomeIntent.AddClicked) }) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_add),
-                    contentDescription = stringResource(R.string.action_add_transaction)
-                )
+            // 처음 쓰는 사람도 뜻을 알게 목록 맨 위에서는 글자와 함께 보이고, 스크롤하면 +만 남긴다 (#225).
+            // 달을 옮겨도 listState는 남으므로 빈 달에서는 스크롤 위치와 상관없이 펼친다
+            val isAtTop by remember(listState) {
+                derivedStateOf { listState.firstVisibleItemIndex == 0 }
             }
+            ExtendedFloatingActionButton(
+                onClick = { onIntent(HomeIntent.AddClicked) },
+                expanded = state.isEmpty || isAtTop,
+                icon = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_add),
+                        contentDescription = stringResource(R.string.action_add_transaction)
+                    )
+                },
+                text = {
+                    // 아이콘 설명과 같은 말이라 두 번 읽히지 않게 숨긴다. 접혀도 아이콘 설명으로 읽힌다
+                    Text(
+                        text = stringResource(R.string.action_add_transaction),
+                        modifier = Modifier.clearAndSetSemantics {}
+                    )
+                }
+            )
         },
         // 하단 내비게이션 바가 이미 시스템 바 여백을 처리하므로 중복으로 넣지 않는다
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
@@ -325,7 +386,7 @@ private fun CancelNoticeLine(
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer
     ) {
         Row(
-            modifier = Modifier.padding(start = 12.dp, end = 4.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -411,10 +472,10 @@ private fun SummaryCard(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             SummaryRow(label = stringResource(R.string.home_summary_income)) {
-                AmountText(amount = summary.income, type = TransactionType.INCOME)
+                SummaryAmountText(amount = summary.income, type = TransactionType.INCOME)
             }
             SummaryRow(label = stringResource(R.string.home_summary_expense)) {
-                AmountText(amount = summary.expense, type = TransactionType.EXPENSE)
+                SummaryAmountText(amount = summary.expense, type = TransactionType.EXPENSE)
             }
             HorizontalDivider()
             SummaryRow(
@@ -422,8 +483,9 @@ private fun SummaryCard(
                 labelStyle = MaterialTheme.typography.titleMedium
             ) {
                 val formatted = remember(summary.balance) { formatAmount(summary.balance) }
-                Text(
+                RollingAmountText(
                     text = stringResource(R.string.home_amount, formatted),
+                    amount = summary.balance,
                     style = MaterialTheme.typography.titleMedium
                 )
             }
@@ -486,7 +548,7 @@ private fun TransactionList(
             }
             items(items = group.items, key = { it.transaction.id }) { item ->
                 val onDelete = { onItemDelete(item.transaction.id) }
-                SwipeToDeleteBox(onDelete = onDelete) {
+                SwipeToDeleteBox(onDelete = onDelete, modifier = Modifier.animateItem()) {
                     TransactionRow(
                         item = item,
                         onClick = { onItemClick(item.transaction.id) },
@@ -501,7 +563,11 @@ private fun TransactionList(
 /** 오른쪽에서 왼쪽으로 끝까지 밀면 [onDelete]를 호출한다 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SwipeToDeleteBox(onDelete: () -> Unit, content: @Composable () -> Unit) {
+private fun SwipeToDeleteBox(
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
     // 밀린 상태가 저장되면 실행 취소로 돌아온 행이 밀린 채 복원되어 다시 삭제되므로,
     // rememberSaveable을 쓰는 rememberSwipeToDismissBoxState 대신 remember를 쓴다 (#229)
     val positionalThreshold = SwipeToDismissBoxDefaults.positionalThreshold
@@ -510,6 +576,7 @@ private fun SwipeToDeleteBox(onDelete: () -> Unit, content: @Composable () -> Un
     }
     SwipeToDismissBox(
         state = state,
+        modifier = modifier,
         backgroundContent = {
             Box(
                 modifier = Modifier
@@ -609,15 +676,32 @@ private fun AmountColumn(transaction: Transaction) {
 @Composable
 private fun AmountText(amount: Long, type: TransactionType) {
     val formatted = remember(amount) { formatAmount(amount) }
-    val (formatRes, color) = when (type) {
-        TransactionType.INCOME -> R.string.home_amount_income to CashNoteTheme.colors.income
-        TransactionType.EXPENSE -> R.string.home_amount_expense to CashNoteTheme.colors.expense
-    }
+    val (formatRes, color) = amountFormatAndColor(type)
     Text(
         text = stringResource(formatRes, formatted),
         style = MaterialTheme.typography.bodyLarge,
         color = color
     )
+}
+
+// 요약 카드의 수입·지출. 목록의 [AmountText]와 같은 모양이고, 금액이 바뀌면 숫자가 굴러간다 (#224)
+@Composable
+private fun SummaryAmountText(amount: Long, type: TransactionType) {
+    val formatted = remember(amount) { formatAmount(amount) }
+    val (formatRes, color) = amountFormatAndColor(type)
+    RollingAmountText(
+        text = stringResource(formatRes, formatted),
+        amount = amount,
+        style = MaterialTheme.typography.bodyLarge,
+        color = color
+    )
+}
+
+// 수입·지출 금액의 문구(+/-)와 색
+@Composable
+private fun amountFormatAndColor(type: TransactionType): Pair<Int, Color> = when (type) {
+    TransactionType.INCOME -> R.string.home_amount_income to CashNoteTheme.colors.income
+    TransactionType.EXPENSE -> R.string.home_amount_expense to CashNoteTheme.colors.expense
 }
 
 @Composable

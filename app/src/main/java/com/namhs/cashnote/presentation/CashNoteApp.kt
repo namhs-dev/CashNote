@@ -36,6 +36,7 @@ import com.namhs.cashnote.presentation.navigation.AppLaunchRequest
 import com.namhs.cashnote.presentation.navigation.AppLaunchTarget
 import com.namhs.cashnote.presentation.navigation.CashNoteDestination
 import com.namhs.cashnote.presentation.navigation.CashNoteNavigationBar
+import com.namhs.cashnote.presentation.navigation.NavTransitions
 import com.namhs.cashnote.presentation.navigation.TopLevelDestination
 import com.namhs.cashnote.presentation.onboarding.OnboardingRoute
 import com.namhs.cashnote.presentation.pending.PendingPaymentListRoute
@@ -133,7 +134,13 @@ fun CashNoteApp(
         NavHost(
             navController = navController,
             startDestination = CashNoteDestination.Home,
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier.padding(innerPadding),
+            enterTransition = NavTransitions.enter,
+            exitTransition = NavTransitions.exit,
+            popEnterTransition = NavTransitions.popEnter,
+            popExitTransition = NavTransitions.popExit,
+            predictivePopEnterTransition = NavTransitions.predictivePopEnter,
+            predictivePopExitTransition = NavTransitions.predictivePopExit
         ) {
             composable<CashNoteDestination.Home> {
                 HomeRoute(
