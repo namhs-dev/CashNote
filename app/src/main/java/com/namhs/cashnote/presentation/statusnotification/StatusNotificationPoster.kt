@@ -44,7 +44,6 @@ class AndroidStatusNotificationPoster @Inject constructor(
     }
 
     override fun post(state: ExpenseWidgetState) {
-        if (!canPost()) return
         val content = statusNotificationContent(context, state)
         // 휴대폰 잠금화면에서는 금액이 없는 문구만 보인다(보안 잠금일 때). 예산 알림과 같은 방식
         val publicVersion = NotificationCompat.Builder(context, NotificationChannels.STATUS)
@@ -70,22 +69,20 @@ class AndroidStatusNotificationPoster @Inject constructor(
                 recordIntent()
             )
             .build()
+        // Android 13+에서 권한이 없거나, 사용자가 앱 알림을 꺼 두었으면 보내지 않는다 (AndroidNotifier와 같은 확인).
+        // lint가 권한 확인을 알아보도록 notify와 같은 함수 안에서 확인한다 (#269)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        if (!manager.areNotificationsEnabled()) return
         manager.notify(STATUS_ID, notification)
     }
 
     override fun cancel() {
         manager.cancel(STATUS_ID)
-    }
-
-    /** Android 13+에서 권한이 없거나, 사용자가 앱 알림을 꺼 두었으면 보내지 않는다 (AndroidNotifier와 같은 확인) */
-    private fun canPost(): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            return false
-        }
-        return manager.areNotificationsEnabled()
     }
 
     private fun openHomeIntent(): PendingIntent = PendingIntent.getActivity(
