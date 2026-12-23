@@ -446,5 +446,9 @@
     <string name="app_lock_disabled_message">앱 잠금을 껐습니다</string>
 
     <string name="whats_new_title">새로워진 점</string>
-    <string-array name="whats_new" />
+    <string-array name="whats_new">
+        <item>내역을 지우거나 되돌릴 때, 화면을 넘길 때 부드럽게 움직여요</item>
+        <item>금액이 바뀌면 숫자가 굴러가고, 차트와 예산 막대가 채워지며 나타나요</item>
+        <item>설정 화면을 간결하게 정리했어요</item>
+    </string-array>
 </resources>

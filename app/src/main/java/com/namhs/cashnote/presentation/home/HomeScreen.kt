@@ -93,6 +93,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -149,6 +150,14 @@ fun HomeRoute(
                     }
                     if (ready != null) listState.animateScrollToItem(index)
                 }
+
+                is HomeSideEffect.RevealRestored -> launch {
+                    listState.revealRestored(
+                        groups = { viewModel.uiState.value.dailyGroups },
+                        transactionId = effect.transactionId,
+                        date = effect.date
+                    )
+                }
             }
         }
     }
@@ -177,6 +186,39 @@ private const val CSV_MIME_TYPE = "text/csv"
 
 // 달을 옮긴 뒤 목록이 그려지기를 기다리는 최대 시간
 private const val SCROLL_WAIT_MILLIS = 1_000L
+
+/**
+ * 실행 취소로 되살린 거래가 화면 위쪽에 가려져 있으면 그 날짜 머리글까지 스크롤한다. 이미 보이면 움직이지 않는다 (#245).
+ *
+ * 목록은 맨 위에 보이는 항목의 key로 위치를 지킨다. 그날의 마지막 거래를 지우면 머리글도 사라져
+ * 다음 날짜 머리글이 기준이 되고, 되살린 묶음은 그 위에 생겨 화면 밖으로 밀린다.
+ * 조금 스크롤해 맨 위 거래가 위에 붙은 머리글 밑에 걸쳐 있을 때 지운 경우도, 되살린 줄이 그 머리글에 가려진다.
+ * 그래서 되살린 줄이 화면에 없거나, 그 줄의 위쪽이 그 날짜 머리글의 아래 끝보다 위에 있으면 가려진 것으로 본다.
+ * 머리글이 위에 붙어 있지 않고 바로 위에 놓여 있으면 줄의 위쪽이 머리글 아래 끝과 같아 보이는 것으로 본다.
+ * 되살린 거래가 상태와 목록에 다시 그려질 때까지 기다리고, 시간 안에 나타나지 않으면 그대로 둔다
+ */
+internal suspend fun LazyListState.revealRestored(
+    groups: () -> List<DailyTransactions>,
+    transactionId: Long,
+    date: LocalDate
+) {
+    val itemIndex = withTimeoutOrNull(SCROLL_WAIT_MILLIS) {
+        snapshotFlow {
+            // groups는 스냅샷 상태가 아니라 바뀌어도 다시 확인하지 않는다. 목록 배치를 먼저 읽어,
+            // 되살린 거래가 아직 없을 때도 목록이 다시 그려지면 다시 확인하게 한다
+            val totalItemsCount = layoutInfo.totalItemsCount
+            val current = groups()
+            val index = current.itemIndexOf(transactionId)
+            index.takeIf { it >= 0 && totalItemsCount == current.rowCount() }
+        }.filterNotNull().first()
+    } ?: return
+    val headerIndex = groups().headerIndexOf(date)
+    val visibleItems = layoutInfo.visibleItemsInfo
+    val row = visibleItems.firstOrNull { it.index == itemIndex }
+    val header = visibleItems.firstOrNull { it.index == headerIndex }
+    val isHidden = row == null || (header != null && row.offset < header.offset + header.size)
+    if (isHidden) animateScrollToItem(headerIndex)
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
