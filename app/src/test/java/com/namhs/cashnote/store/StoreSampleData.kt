@@ -10,6 +10,7 @@ import com.namhs.cashnote.domain.model.ForeignAmount
 import com.namhs.cashnote.domain.model.MonthlySummary
 import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.PendingCardPayment
+import com.namhs.cashnote.domain.model.PendingPaymentCard
 import com.namhs.cashnote.domain.model.PercentRounding
 import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.RecurringTransactionWithCategory
@@ -21,6 +22,7 @@ import com.namhs.cashnote.presentation.cardpayment.CardPaymentListUiState
 import com.namhs.cashnote.presentation.category.CategoryManageUiState
 import com.namhs.cashnote.presentation.home.DailyTransactions
 import com.namhs.cashnote.presentation.home.HomeUiState
+import com.namhs.cashnote.presentation.quickrecord.QuickRecordUiState
 import com.namhs.cashnote.presentation.recurring.RecurringListUiState
 import com.namhs.cashnote.presentation.statistics.StatisticsUiState
 import com.namhs.cashnote.presentation.transaction.TransactionEditUiState
@@ -98,6 +100,21 @@ object StoreSampleData {
         budget = BudgetStatus(budget = 1_500_000, spent = TOTAL_EXPENSE)
     )
 
+    // 금액이 매번 다른 반복 거래(06의 가스비)가 지난 결제일의 금액 입력을 기다린다 (#187)
+    private val pendingPayment = PendingPaymentCard(count = 1, isVisible = true)
+
+    /**
+     * 01 내역. 첫인상이라 대기 카드는 "금액 입력이 필요한 결제" 하나만 둔다 (#248).
+     * 카드 결제 취소 안내 줄은 오류처럼 보여 넣지 않는다
+     */
+    val homeLight = home.copy(pendingCard = pendingPayment)
+
+    /**
+     * 05 내역 다크. "카드 결제 N건 기록 대기" 카드 하나만 두어 다음 장(07 카드 결제 대기 목록)과 잇는다.
+     * 수는 07 목록과 같다. 카드 둘 다 두면 외화 거래 두 줄이 추가(+) 버튼에 가려진다 (#248)
+     */
+    val homeDark = home.copy(cardPaymentCard = PendingPaymentCard(count = 3, isVisible = true))
+
     val foreignEdit = TransactionEditUiState(
         amountInput = "24.99",
         currencyCode = "USD",
@@ -155,7 +172,9 @@ object StoreSampleData {
             recurring(3, "OTT 구독", 13_500, leisure, PaymentMethod.CARD, 20),
             // 금액이 매번 다르므로 결제일에 알림을 보내고, 금액은 예상 금액이다
             recurring(4, "가스비", 48_000, housing, PaymentMethod.BANK_TRANSFER, 25, varies = true)
-        )
+        ),
+        // 맨 위의 입력 대기 줄. 홈의 "금액 입력이 필요한 결제" 카드와 같은 1건 (#248)
+        pendingCount = pendingPayment.count
     )
 
     // 카드 결제 알림으로 모인 기록 대기 (#130). 먼저 온 순서. 시각은 한국 시각 11월 17일
@@ -185,6 +204,9 @@ object StoreSampleData {
             )
         )
     )
+
+    // 빠른 기록 방법 (#248). 위젯·타일을 바로 추가할 수 있는 기기
+    val quickRecord = QuickRecordUiState(isWidgetPinSupported = true, isTileRequestSupported = true)
 
     private fun pendingCard(
         id: Long,

@@ -3,17 +3,22 @@ package com.namhs.cashnote.store
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.namhs.cashnote.presentation.cardpayment.CardPaymentListScreen
 import com.namhs.cashnote.presentation.category.CategoryManageScreen
 import com.namhs.cashnote.presentation.home.HomeScreen
+import com.namhs.cashnote.presentation.home.HomeUiState
 import com.namhs.cashnote.presentation.navigation.CashNoteNavigationBar
 import com.namhs.cashnote.presentation.navigation.TopLevelDestination
+import com.namhs.cashnote.presentation.quickrecord.QuickRecordScreen
 import com.namhs.cashnote.presentation.recurring.RecurringListScreen
 import com.namhs.cashnote.presentation.statistics.StatisticsScreen
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
@@ -53,9 +58,7 @@ class StoreScreenshotTest {
 
     @Test
     fun home() = capture("01-home") {
-        TabFrame(TopLevelDestination.HOME) {
-            HomeScreen(state = StoreSampleData.home, onIntent = {})
-        }
+        HomeTab(StoreSampleData.homeLight)
     }
 
     @Test
@@ -77,9 +80,7 @@ class StoreScreenshotTest {
 
     @Test
     fun homeDark() = capture("05-home-dark", darkTheme = true) {
-        TabFrame(TopLevelDestination.HOME) {
-            HomeScreen(state = StoreSampleData.home, onIntent = {})
-        }
+        HomeTab(StoreSampleData.homeDark)
     }
 
     // 설정 > 반복 거래. 탭 화면이 아니라 하단 바 없이 그린다 (#104)
@@ -94,12 +95,41 @@ class StoreScreenshotTest {
         CardPaymentListScreen(state = StoreSampleData.cardPaymentList, onIntent = {})
     }
 
+    // 설정 > 빠른 기록 방법. 앱을 열지 않고 기록하는 방법을 한 장에 모은다 (#248).
+    // 대부분의 기기처럼 위젯·타일을 바로 추가할 수 있는(+) 모습으로 그린다
+    @Test
+    fun quickRecord() = capture("08-quick-record") {
+        QuickRecordScreen(state = StoreSampleData.quickRecord, onIntent = {})
+    }
+
     private fun capture(name: String, darkTheme: Boolean = false, content: @Composable () -> Unit) {
         composeRule.setContent {
             CashNoteTheme(darkTheme = darkTheme, content = content)
         }
         // 테스트는 app 모듈 폴더에서 실행된다
         composeRule.onRoot().captureRoboImage("../docs/store/screenshots/$name.png")
+    }
+}
+
+/**
+ * 내역(01·05)의 목록을 올리는 정도. 날짜 머리글은 고정되고 첫 거래의 위쪽 여백만 머리글 밑으로 들어간다.
+ * 이보다 더 올리면 첫 거래의 제목이 머리글에 가려진다
+ */
+private val HOME_SCROLL_OFFSET = 12.dp
+
+/**
+ * 하단 바를 붙인 내역 화면. 대기 카드가 들어가 목록이 내려온 만큼 살짝 올려,
+ * 두 번째 외화 거래가 추가(+) 버튼에 닿지 않고 맨 아래 거래 제목도 반쯤 잘리지 않게 한다 (#248)
+ */
+@Composable
+private fun HomeTab(state: HomeUiState) {
+    val scrollOffset = with(LocalDensity.current) { HOME_SCROLL_OFFSET.roundToPx() }
+    TabFrame(TopLevelDestination.HOME) {
+        HomeScreen(
+            state = state,
+            onIntent = {},
+            listState = rememberLazyListState(initialFirstVisibleItemScrollOffset = scrollOffset)
+        )
     }
 }
 
