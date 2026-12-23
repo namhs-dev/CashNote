@@ -105,6 +105,9 @@ class SettingsViewModel @Inject constructor(
             SettingsIntent.OssLicensesClicked ->
                 postSideEffect(SettingsSideEffect.NavigateToOssLicenses)
 
+            SettingsIntent.QuickRecordClicked ->
+                postSideEffect(SettingsSideEffect.NavigateToQuickRecord)
+
             SettingsIntent.ReplayOnboardingClicked ->
                 postSideEffect(SettingsSideEffect.NavigateToOnboarding)
 

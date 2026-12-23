@@ -171,6 +171,17 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun quickRecordClicked_navigatesToQuickRecord() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(SettingsIntent.QuickRecordClicked)
+
+            assertEquals(SettingsSideEffect.NavigateToQuickRecord, awaitItem())
+        }
+    }
+
+    @Test
     fun init_appVersionIsBuildVersionName() {
         val version = viewModel().uiState.value.appVersion
 

@@ -99,6 +99,7 @@
     <string name="contact_email_body">\n\n---\n앱 버전: %1$s (%2$d)\n기기: %3$s\nAndroid: %4$s (API %5$d)</string>
     <!-- %1$s: 문의 메일 주소 -->
     <string name="contact_email_unavailable">메일 앱을 찾을 수 없습니다. %1$s로 보내 주세요</string>
+    <string name="settings_quick_record">빠른 기록 방법</string>
     <string name="settings_faq">자주 묻는 질문</string>
     <!-- GitHub Pages로 게시한 docs/faq.md. 앱 업데이트 없이 내용을 고칠 수 있게 앱 밖에 둔다. 번역하지 않는다 -->
     <string name="faq_url" translatable="false">https://namhs-dev.github.io/CashNote/faq</string>
@@ -447,8 +448,25 @@
 
     <string name="whats_new_title">새로워진 점</string>
     <string-array name="whats_new">
-        <item>내역을 지우거나 되돌릴 때, 화면을 넘길 때 부드럽게 움직여요</item>
-        <item>금액이 바뀌면 숫자가 굴러가고, 차트와 예산 막대가 채워지며 나타나요</item>
-        <item>설정 화면을 간결하게 정리했어요</item>
+        <item>설정에 빠른 기록 방법을 모았어요. 앱을 열지 않고 위젯·타일·바로가기로 기록해요</item>
+        <item>지원하는 기기에서는 위젯과 빠른 설정 타일을 바로 추가할 수 있어요</item>
     </string-array>
+
+    <!-- 설정 > 빠른 기록 방법 (#247). 따옴표 안에는 위젯·타일·바로가기의 실제 이름을 넣는다 -->
+    <string name="quick_record_intro">앱을 열지 않고도 바로 기록할 수 있습니다</string>
+    <string name="quick_record_widget_title">홈 화면 위젯</string>
+    <string name="quick_record_widget_description">\"%1$s\" 위젯으로 지출과 남은 예산을 보고 바로 기록합니다</string>
+    <string name="quick_record_tile_title">빠른 설정 타일</string>
+    <string name="quick_record_tile_description">알림창을 내리면 보이는 \"%1$s\" 타일로 입력 화면을 바로 엽니다</string>
+    <string name="quick_record_shortcut_title">앱 아이콘 바로가기</string>
+    <string name="quick_record_shortcut_description">앱 아이콘을 길게 눌러 \"%1$s\"로 입력 화면을 바로 엽니다</string>
+    <string name="quick_record_card_description">카드 결제 알림의 금액으로 입력 화면을 채웁니다</string>
+    <string name="quick_record_add_widget">위젯 추가</string>
+    <string name="quick_record_add_tile">타일 추가</string>
+    <!-- 바로 추가를 쓸 수 없을 때 대신 보이는 안내. 타일 편집은 기기마다 연필·⋮ 등 들어가는 방법이 달라 "편집"으로만 쓴다 -->
+    <string name="quick_record_widget_manual">홈 화면의 빈 곳을 길게 눌러 위젯에서 추가하세요</string>
+    <string name="quick_record_tile_manual">알림창을 내려 빠른 설정 편집에서 직접 추가하세요</string>
+    <string name="quick_record_tile_already_added">이미 빠른 설정에 \"%1$s\" 타일이 있습니다</string>
+    <string name="quick_record_tile_failed">타일을 추가하지 못했습니다. 잠시 후 다시 시도하거나 빠른 설정 편집에서 직접 추가하세요</string>
+    <string name="quick_record_widget_failed">위젯을 추가하지 못했습니다. 잠시 후 다시 시도하거나 홈 화면의 빈 곳을 길게 눌러 위젯에서 직접 추가하세요</string>
 </resources>

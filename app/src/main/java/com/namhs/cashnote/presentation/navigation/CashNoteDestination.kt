@@ -47,6 +47,10 @@ sealed interface CashNoteDestination {
     @Serializable
     data object CardNotificationSettings : CashNoteDestination
 
+    // 설정 > 빠른 기록 방법 안내 화면 (탭 아님, #247)
+    @Serializable
+    data object QuickRecord : CashNoteDestination
+
     // 설정 > 오픈소스 라이선스 화면 (탭 아님)
     @Serializable
     data object OssLicenses : CashNoteDestination
