@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Android 13+ 알림 권한. 설정에서 알림을 켤 때 요청한다 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 재부팅 뒤 알림창 지출 요약을 다시 띄운다(#261). WorkManager도 넣는 권한이지만 앱 코드가 직접 기대므로 적어 둔다 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!--
         Custom Tabs를 지원하는 브라우저를 찾기 위해 선언한다 (#115, rememberWebPageOpener).
@@ -92,6 +94,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/expense_widget_info" />
+        </receiver>
+
+        <!-- 알림창 지출 요약(#261)을 재부팅·기기 시계 변경·앱 업데이트 뒤 다시 띄운다.
+             세 브로드캐스트 모두 시스템만 보내고 매니페스트로 받을 수 있는 예외라, 공개하지 않아도 전달된다 -->
+        <receiver
+            android:name=".presentation.statusnotification.StatusNotificationReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
         </receiver>
 
         <!-- WorkManager 기본 초기화를 끄고 CashNoteApplication의 HiltWorkerFactory 설정으로 초기화한다 -->

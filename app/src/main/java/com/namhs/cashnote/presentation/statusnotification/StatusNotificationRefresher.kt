@@ -15,12 +15,14 @@ import kotlinx.coroutines.flow.map
  *
  * 값은 위젯과 같은 [ExpenseWidgetStateSource]에서 받는다. 사용자가 지운 알림은 되도록 되살리지 않고,
  * 같은 달 지출이 늘었을 때(새 지출 기록)만 다시 띄운다. 앱 잠금 중에는 금액을 구독하지 않으므로
- * 거래·예산이 바뀌어도 아무것도 하지 않는다. 다음 날·재부팅 뒤 다시 띄우기는 따로 맡는다
+ * 거래·예산이 바뀌어도 아무것도 하지 않는다. 다음 날·재부팅 뒤 다시 띄우기는 [StatusNotificationReposter]가 맡고,
+ * 여기서는 스위치에 맞춰 그 예약만 켜고 끈다
  */
 class StatusNotificationRefresher @Inject constructor(
     private val getNotificationSettings: GetNotificationSettingsUseCase,
     private val stateSource: ExpenseWidgetStateSource,
-    private val poster: StatusNotificationPoster
+    private val poster: StatusNotificationPoster,
+    private val scheduler: StatusNotificationDailyScheduler
 ) {
     // 이 프로세스에서 마지막으로 본 스위치 값과 위젯 값. null이면 아직 처음 값을 받기 전이다
     private var lastEnabled: Boolean? = null
@@ -42,6 +44,10 @@ class StatusNotificationRefresher @Inject constructor(
         lastEnabled = isEnabled
         lastState = state
         try {
+            // 스위치가 바뀌거나 프로세스가 새로 시작될 때만 다음 날 예약을 맞춘다. 이미 있는 예약은 그대로 둔다
+            if (isEnabled != wasEnabled) {
+                if (isEnabled) scheduler.ensureScheduled() else scheduler.cancel()
+            }
             when {
                 !isEnabled -> poster.cancel()
 

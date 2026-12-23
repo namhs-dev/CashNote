@@ -1,7 +1,9 @@
 package com.namhs.cashnote.di
 
 import com.namhs.cashnote.presentation.statusnotification.AndroidStatusNotificationPoster
+import com.namhs.cashnote.presentation.statusnotification.StatusNotificationDailyScheduler
 import com.namhs.cashnote.presentation.statusnotification.StatusNotificationPoster
+import com.namhs.cashnote.presentation.statusnotification.WorkStatusNotificationDailyScheduler
 import com.namhs.cashnote.presentation.widget.ExpenseWidgetUpdater
 import com.namhs.cashnote.presentation.widget.GlanceExpenseWidgetUpdater
 import dagger.Binds
@@ -20,4 +22,9 @@ abstract class WidgetModule {
     abstract fun bindStatusNotificationPoster(
         impl: AndroidStatusNotificationPoster
     ): StatusNotificationPoster
+
+    @Binds
+    abstract fun bindStatusNotificationDailyScheduler(
+        impl: WorkStatusNotificationDailyScheduler
+    ): StatusNotificationDailyScheduler
 }
