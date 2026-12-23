@@ -90,6 +90,7 @@ import com.namhs.cashnote.presentation.applock.isDeviceSecure
 import com.namhs.cashnote.presentation.applock.openSecuritySettings
 import com.namhs.cashnote.presentation.component.InfoTooltipButton
 import com.namhs.cashnote.presentation.component.rememberWebPageOpener
+import com.namhs.cashnote.presentation.component.withLineBreaksOnlyAtSpaces
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.math.BigDecimal
 import java.time.Instant
@@ -787,8 +788,10 @@ private fun NotificationItems(
 ) {
     // 켜 두었는데 시스템에서 막혀 있으면 눌러서 설정 앱으로 갈 수 있게 알린다
     if (isBlocked) {
+        val blockedText = stringResource(R.string.settings_notification_blocked)
         Text(
-            text = stringResource(R.string.settings_notification_blocked),
+            // 단어 중간에서 줄이 바뀌지 않게 띄어쓰기에서만 바꾼다
+            text = remember(blockedText) { blockedText.withLineBreaksOnlyAtSpaces() },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier
