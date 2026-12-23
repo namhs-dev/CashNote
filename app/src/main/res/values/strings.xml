@@ -61,6 +61,11 @@
     <!-- 반복 거래 알림 (#104) -->
     <string name="notification_channel_recurring">반복 거래</string>
     <string name="notification_channel_recurring_description">반복 거래를 기록했거나 금액 입력이 필요할 때 알려 줍니다</string>
+    <!-- 알림창 지출 요약 (#261). 둘째 줄과 "잠금 중"은 위젯 문구(widget_*)를 같이 쓴다 -->
+    <string name="notification_channel_status">알림창 지출 요약</string>
+    <string name="notification_channel_status_description">이번 달 지출과 남은 예산을 알림창에 보여 줍니다</string>
+    <string name="notification_status_title">%1$d월 지출 %2$s원</string>
+    <string name="notification_status_public_title">이번 달 지출</string>
     <string name="notification_recurring_recorded_title">반복 거래를 기록했습니다</string>
     <!-- %1$s: 반복 거래 이름, %2$s: 부호와 원이 붙은 금액(-500,000원), %3$s: 날짜(12월 25일) -->
     <string name="notification_recurring_recorded_text">%1$s %2$s · %3$s</string>

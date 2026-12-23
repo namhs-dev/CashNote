@@ -14,6 +14,7 @@ object NotificationChannels {
     const val REMINDER = "reminder"
     const val BUDGET = "budget"
     const val RECURRING = "recurring"
+    const val STATUS = "status"
 
     /** 앱 시작 시 호출한다. 이미 있으면 이름·설명만 갱신된다 */
     fun create(context: Context) {
@@ -40,8 +41,16 @@ object NotificationChannels {
             .setName(context.getString(R.string.notification_channel_recurring))
             .setDescription(context.getString(R.string.notification_channel_recurring_description))
             .build()
+        // 알림창 지출 요약 (#261). 내용이 자주 바뀌는 상태 표시라 소리·진동 없이 조용히 둔다
+        val status = NotificationChannelCompat.Builder(
+            STATUS,
+            NotificationManagerCompat.IMPORTANCE_LOW
+        )
+            .setName(context.getString(R.string.notification_channel_status))
+            .setDescription(context.getString(R.string.notification_channel_status_description))
+            .build()
         NotificationManagerCompat.from(context).createNotificationChannelsCompat(
-            listOf(reminder, budget, recurring)
+            listOf(reminder, budget, recurring, status)
         )
     }
 }
