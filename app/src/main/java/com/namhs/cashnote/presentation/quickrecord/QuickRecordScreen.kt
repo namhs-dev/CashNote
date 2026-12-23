@@ -224,6 +224,29 @@ fun QuickRecordScreen(
                     stringResource(R.string.shortcut_new_transaction_short)
                 )
             )
+            // 켜고 끄는 곳은 권한 요청 흐름이 있는 설정 화면 하나로 두고, 여기서는 켜는 곳만 안내한다 (#267)
+            val statusBarGuide = stringResource(R.string.quick_record_status_bar_guide)
+            val wrappedStatusBarGuide = remember(statusBarGuide) {
+                statusBarGuide.withLineBreaksOnlyAtSpaces()
+            }
+            QuickRecordItem(
+                iconRes = R.drawable.ic_notifications_active,
+                title = stringResource(R.string.quick_record_status_bar_title),
+                description = stringResource(
+                    R.string.quick_record_status_bar_description,
+                    stringResource(R.string.notification_action_record)
+                ),
+                action = {
+                    Text(
+                        text = wrappedStatusBarGuide,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .clearAndSetSemantics { text = AnnotatedString(statusBarGuide) }
+                    )
+                }
+            )
             // 켜고 끄는 곳은 기존 설정 화면이라, 눌러서 넘어간다는 것을 오른쪽 화살표로 보여 준다
             QuickRecordItem(
                 iconRes = R.drawable.ic_notification,
