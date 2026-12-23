@@ -106,6 +106,7 @@ fun SettingsRoute(
     onNavigateToRecurringList: () -> Unit,
     onNavigateToOssLicenses: () -> Unit,
     onNavigateToCardNotification: () -> Unit,
+    onNavigateToQuickRecord: () -> Unit,
     onNavigateToOnboarding: () -> Unit,
     onNavigateToAppLockPin: (AppLockPinMode) -> Unit,
     // PIN 입력 화면에서 돌아올 때 받은 결과. 스낵바로 알린 뒤 onAppLockPinResultShown으로 지운다
@@ -176,6 +177,8 @@ fun SettingsRoute(
                 SettingsSideEffect.NavigateToOssLicenses -> onNavigateToOssLicenses()
 
                 SettingsSideEffect.NavigateToCardNotification -> onNavigateToCardNotification()
+
+                SettingsSideEffect.NavigateToQuickRecord -> onNavigateToQuickRecord()
 
                 SettingsSideEffect.NavigateToOnboarding -> onNavigateToOnboarding()
 
@@ -416,7 +419,12 @@ fun SettingsScreen(
                 SecurityItems(state = state, onIntent = onIntent)
             }
             SettingsSection(title = stringResource(R.string.settings_section_help)) {
-                // 문의하기 전에 스스로 답을 찾을 수 있게 맨 위에 둔다
+                // 위젯·타일·바로가기·카드 결제 알림은 앱 안에서 소개하는 곳이 없어 도움말 맨 위에 둔다 (#247)
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_quick_record)) },
+                    modifier = Modifier.clickable { onIntent(SettingsIntent.QuickRecordClicked) }
+                )
+                // 문의하기 전에 스스로 답을 찾을 수 있게 위쪽에 둔다
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.settings_faq)) },
                     modifier = Modifier.clickable { onIntent(SettingsIntent.FaqClicked) }

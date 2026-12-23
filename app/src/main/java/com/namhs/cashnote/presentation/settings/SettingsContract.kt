@@ -87,6 +87,9 @@ sealed interface SettingsIntent {
 
     data object OssLicensesClicked : SettingsIntent
 
+    /** 도움말의 "빠른 기록 방법" (#247) */
+    data object QuickRecordClicked : SettingsIntent
+
     /** 도움말의 "자주 묻는 질문" (#115) */
     data object FaqClicked : SettingsIntent
 
@@ -184,6 +187,9 @@ sealed interface SettingsSideEffect {
     data object NavigateToCardNotification : SettingsSideEffect
 
     data object NavigateToOssLicenses : SettingsSideEffect
+
+    /** 빠른 기록 방법 안내 화면 (#247) */
+    data object NavigateToQuickRecord : SettingsSideEffect
 
     /** 첫 실행 안내를 다시 연다. 끝나면 설정으로 돌아온다 */
     data object NavigateToOnboarding : SettingsSideEffect
