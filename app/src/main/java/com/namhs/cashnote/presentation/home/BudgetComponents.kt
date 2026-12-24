@@ -1,12 +1,21 @@
 package com.namhs.cashnote.presentation.home
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColor
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -54,7 +63,20 @@ internal fun BudgetSection(
         return
     }
 
-    val color = budget.level.color()
+    // 80%·100%를 넘으면 색과 안내 문구가 막대가 차오르는 동안 함께 바뀐다 (#281).
+    // 단계는 대개 거래 입력 화면에서 바뀌므로, 막대처럼 마지막 단계를 저장해 두고 돌아오면 거기서부터 바꾼다.
+    // 처음 열 때는 저장값이 없어 바로 그 색으로 보인다
+    var lastLevel by rememberSaveable { mutableStateOf(budget.level) }
+    val levelState = remember { MutableTransitionState(lastLevel) }
+    LaunchedEffect(budget.level) {
+        lastLevel = budget.level
+        levelState.targetState = budget.level
+    }
+    val levelTransition = rememberTransition(levelState, label = "budgetLevel")
+    val color by levelTransition.animateColor(
+        transitionSpec = { tween(durationMillis = BUDGET_ANIMATION_MILLIS) },
+        label = "budgetColor"
+    ) { it.color() }
     val formatted = remember(budget.budget) { formatAmount(budget.budget) }
     val percent = (budget.usageRatio * 100).roundToInt()
     // clickable이 자식 의미를 하나로 묶어 "예산 500,000원, 70% 사용, …" 버튼으로 읽힌다
@@ -66,9 +88,9 @@ internal fun BudgetSection(
                 role = Role.Button,
                 onClick = onClick
             )
-            .padding(vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+            .padding(vertical = 4.dp)
     ) {
+        // 줄 사이는 6dp. 문구가 없을 때 빈 칸 몫의 간격이 생기지 않게 spacedBy 대신 직접 띄운다
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
                 text = stringResource(R.string.home_budget_amount, formatted),
@@ -80,6 +102,7 @@ internal fun BudgetSection(
                 color = color
             )
         }
+        Spacer(Modifier.height(LINE_SPACING))
         // 100%를 넘으면 막대는 가득 찬 채로 두고 초과는 문구로 알린다.
         // 값이 바뀌면 부드럽게 차오른다 (#226).
         // 거래를 추가하는 동안 홈은 컴포지션에서 빠지므로, 마지막 목표값을 저장해 두고 돌아오면 거기서부터 채운다.
@@ -90,27 +113,41 @@ internal fun BudgetSection(
         val progress = remember { Animatable(lastTarget) }
         LaunchedEffect(target) {
             lastTarget = target
-            progress.animateTo(target, tween(durationMillis = 600))
+            progress.animateTo(target, tween(durationMillis = BUDGET_ANIMATION_MILLIS))
         }
         LinearProgressIndicator(
             progress = { progress.value },
             modifier = Modifier.fillMaxWidth(),
             color = color
         )
-        val messageRes = when (budget.level) {
-            BudgetLevel.NORMAL -> null
-            BudgetLevel.WARNING -> R.string.home_budget_warning
-            BudgetLevel.EXCEEDED -> R.string.home_budget_exceeded
-        }
-        if (messageRes != null) {
-            Text(
-                text = stringResource(messageRes),
-                style = MaterialTheme.typography.bodySmall,
-                color = color
-            )
+        // 문구는 페이드로 바뀌고, 생기거나 없어질 때 카드 높이도 부드럽게 늘고 준다
+        levelTransition.AnimatedContent(
+            transitionSpec = {
+                fadeIn(tween(BUDGET_ANIMATION_MILLIS)) togetherWith
+                    fadeOut(tween(BUDGET_ANIMATION_MILLIS / 2))
+            }
+        ) { level ->
+            val messageRes = when (level) {
+                BudgetLevel.NORMAL -> null
+                BudgetLevel.WARNING -> R.string.home_budget_warning
+                BudgetLevel.EXCEEDED -> R.string.home_budget_exceeded
+            }
+            if (messageRes != null) {
+                Text(
+                    text = stringResource(messageRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = color,
+                    modifier = Modifier.padding(top = LINE_SPACING)
+                )
+            }
         }
     }
 }
+
+// 막대가 차오르는 시간. 색·문구도 같은 시간에 바뀐다
+private const val BUDGET_ANIMATION_MILLIS = 600
+
+private val LINE_SPACING = 6.dp
 
 @Composable
 private fun BudgetLevel.color(): Color = when (this) {

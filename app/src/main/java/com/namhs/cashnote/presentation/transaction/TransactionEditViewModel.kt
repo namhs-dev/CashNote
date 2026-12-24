@@ -360,7 +360,7 @@ class TransactionEditViewModel @Inject constructor(
                     )
                 }
                 checkBudgetAlertQuietly(YearMonth.from(state.date))
-                postSideEffect(TransactionEditSideEffect.NavigateBack)
+                postSideEffect(TransactionEditSideEffect.SaveCompleted)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

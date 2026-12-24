@@ -98,6 +98,7 @@ class AppLockPinViewModel @Inject constructor(
                 } else {
                     newPin = ""
                     moveTo(AppLockPinStep.NEW, AppLockPinMessage.Mismatch)
+                    postSideEffect(AppLockPinSideEffect.PinRejected)
                 }
         }
     }
@@ -138,12 +139,14 @@ class AppLockPinViewModel @Inject constructor(
             is PinVerification.Wrong -> {
                 onWrong()
                 clearInput(AppLockPinMessage.Wrong(result.remainingAttempts))
+                postSideEffect(AppLockPinSideEffect.PinRejected)
             }
 
             is PinVerification.LockedOut -> {
                 onWrong()
                 clearInput(message = null)
                 startCountdown(result.until)
+                postSideEffect(AppLockPinSideEffect.PinRejected)
             }
         }
     }

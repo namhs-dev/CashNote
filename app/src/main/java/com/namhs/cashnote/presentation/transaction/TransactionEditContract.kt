@@ -111,7 +111,10 @@ sealed interface TransactionEditIntent {
 
 /** 거래 입력·수정 화면의 일회성 이벤트 */
 sealed interface TransactionEditSideEffect {
-    /** 저장 완료, 뒤로 가기, 수정할 거래가 없을 때 이전 화면으로 돌아간다 */
+    /** 저장을 마쳤다. 확인 진동을 울리고 이전 화면으로 돌아간다 (#280) */
+    data object SaveCompleted : TransactionEditSideEffect
+
+    /** 뒤로 가기, 수정할 거래가 없을 때 이전 화면으로 돌아간다 */
     data object NavigateBack : TransactionEditSideEffect
 
     /** 저장 실패 등 사용자에게 알릴 메시지 */

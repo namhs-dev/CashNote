@@ -2,6 +2,8 @@ package com.namhs.cashnote.presentation.home
 
 import android.content.Context
 import android.content.res.Configuration
+import android.os.Build
+import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,9 +14,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -54,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -93,6 +99,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -278,8 +285,9 @@ fun HomeScreen(
                 }
             )
         },
-        // 하단 내비게이션 바가 이미 시스템 바 여백을 처리하므로 중복으로 넣지 않는다
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+        // 아래쪽 시스템 바 여백은 하단 탭 바가 이미 처리하므로 좌우(가로 화면의 옆쪽 내비게이션 바)만 둔다.
+        // 모두 지우면 가로 화면에서 내용이 옆쪽 내비게이션 바 밑으로 들어간다 (#294)
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
     ) { innerPadding ->
         if (state.isLoading) {
             Box(
@@ -560,6 +568,24 @@ private fun TransactionList(
     }
 }
 
+/**
+ * 밀어서 삭제의 확정 지점을 넘을 때([crossed])·되돌아올 때의 진동 종류 (#280).
+ * Android 14부터는 그 용도의 진동을 쓴다. 그 아래에서 Compose·androidx가 대신 쓰는 CONTEXT_CLICK은
+ * 갤럭시 S8(Android 9)에서 울리지 않아, 저장 진동과 같은 VIRTUAL_KEY와 더 가벼운 CLOCK_TICK으로 대신한다
+ */
+private fun swipeThresholdHaptic(crossed: Boolean): Int = when {
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
+        if (crossed) {
+            HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE
+        } else {
+            HapticFeedbackConstants.GESTURE_THRESHOLD_DEACTIVATE
+        }
+
+    crossed -> HapticFeedbackConstants.VIRTUAL_KEY
+
+    else -> HapticFeedbackConstants.CLOCK_TICK
+}
+
 /** 오른쪽에서 왼쪽으로 끝까지 밀면 [onDelete]를 호출한다 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -573,6 +599,18 @@ private fun SwipeToDeleteBox(
     val positionalThreshold = SwipeToDismissBoxDefaults.positionalThreshold
     val state = remember {
         SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, positionalThreshold)
+    }
+    // 미는 중에 삭제가 확정되는 지점을 넘을 때와 다시 돌아올 때 짧게 울려,
+    // 지금 놓으면 삭제되는지 손으로 알게 한다 (#280). 시스템 "터치 시 진동"이 꺼져 있으면 울리지 않는다
+    val view = LocalView.current
+    LaunchedEffect(state) {
+        snapshotFlow { state.targetValue }
+            .drop(1)
+            .collect { target ->
+                view.performHapticFeedback(
+                    swipeThresholdHaptic(crossed = target == SwipeToDismissBoxValue.EndToStart)
+                )
+            }
     }
     SwipeToDismissBox(
         state = state,

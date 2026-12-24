@@ -35,7 +35,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -66,6 +68,7 @@ fun AppLockRoute(viewModel: AppLockViewModel) {
     val activity = LocalActivity.current
     val context = LocalContext.current
     val resources = LocalResources.current
+    val haptic = LocalHapticFeedback.current
 
     val biometricLauncher = rememberAuthenticationLauncher { result ->
         viewModel.onIntent(AppLockIntent.BiometricResult(result is AuthenticationResult.Success))
@@ -100,6 +103,10 @@ fun AppLockRoute(viewModel: AppLockViewModel) {
         viewModel.sideEffect.collect { effect ->
             when (effect) {
                 AppLockSideEffect.MoveTaskToBack -> activity?.moveTaskToBack(true)
+
+                // 시스템 "터치 시 진동"이 꺼져 있으면 울리지 않는다
+                AppLockSideEffect.PinRejected ->
+                    haptic.performHapticFeedback(HapticFeedbackType.Reject)
 
                 // 지문만 받는다. "PIN 입력" 버튼을 누르면(성공이 아닌 결과) 키패드로 돌아온다
                 AppLockSideEffect.LaunchBiometric -> biometricLauncher.launch(
