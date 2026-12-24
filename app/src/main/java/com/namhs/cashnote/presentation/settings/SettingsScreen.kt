@@ -840,9 +840,10 @@ private fun NotificationItems(
         checked = settings.budgetAlertEnabled,
         onCheckedChange = { onIntent(SettingsIntent.BudgetAlertToggled(it)) }
     )
-    // 제목으로 뜻이 전해져 설명은 두지 않고, 무엇을 보이고 지울 수 있는지는 ⓘ로 알린다 (#261)
+    // 다른 항목과 맞춰 무엇을 보여 주는지는 설명 줄에 두고, ⓘ는 사용법만 알린다 (#261, #276)
     SwitchItem(
         title = stringResource(R.string.settings_status_bar),
+        description = stringResource(R.string.settings_status_bar_description),
         info = {
             InfoTooltipButton(
                 text = stringResource(R.string.settings_status_bar_info),
