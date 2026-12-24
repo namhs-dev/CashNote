@@ -39,6 +39,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -81,10 +83,17 @@ fun TransactionEditRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
+    val haptic = LocalHapticFeedback.current
 
     LaunchedEffect(viewModel) {
         viewModel.sideEffect.collect { effect ->
             when (effect) {
+                TransactionEditSideEffect.SaveCompleted -> {
+                    // 시스템 "터치 시 진동"이 꺼져 있으면 울리지 않는다
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    onBack()
+                }
+
                 TransactionEditSideEffect.NavigateBack -> onBack()
 
                 // 스낵바가 닫힐 때까지 다음 이벤트 처리가 막히지 않도록 따로 띄운다

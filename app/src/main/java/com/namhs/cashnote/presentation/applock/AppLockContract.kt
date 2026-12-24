@@ -112,4 +112,7 @@ sealed interface AppLockSideEffect {
 
     /** 휴대폰의 보안(화면 잠금) 설정 화면을 연다 */
     data object OpenSecuritySettings : AppLockSideEffect
+
+    /** PIN이 틀렸거나 두 번 입력한 PIN이 다르다. 거절 진동을 울린다 (#280) */
+    data object PinRejected : AppLockSideEffect
 }
