@@ -1,5 +1,6 @@
 package com.namhs.cashnote.presentation.component
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -51,6 +52,9 @@ fun InfoTooltipButton(text: String, contentDescription: String, modifier: Modifi
     // 저절로 사라지지 않고, 바깥을 누를 때까지 열어 둔다
     val state = rememberTooltipState(isPersistent = true)
     val scope = rememberCoroutineScope()
+    // 말풍선은 포커스를 받지 않는 팝업이라 뒤로 가기가 화면으로 바로 간다.
+    // 떠 있을 때만 뒤로 가기를 받아 말풍선만 닫는다 (#287)
+    BackHandler(enabled = state.isVisible) { state.dismiss() }
     // "…확인합니" / "다"처럼 단어 중간에서 끊기지 않게 띄어쓰기에서만 줄을 바꾼다
     val wrappedText = remember(text) { text.withLineBreaksOnlyAtSpaces() }
     // 기본 위치는 화면 안으로 밀어 넣을 때 가장자리에 딱 붙인다. 설정 목록처럼 좌우 16dp를 남긴다 (#261)
