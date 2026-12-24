@@ -121,7 +121,9 @@
     <string name="settings_budget_alert_description">예산의 80%·100%에서 알려 줍니다</string>
     <!-- 알림창 지출 요약 (#261) -->
     <string name="settings_status_bar">알림창에 표시</string>
-    <string name="settings_status_bar_info">이번 달 지출과 남은 예산을 알림창에 보여 주고, 기록하기 버튼으로 바로 기록합니다. 밀어서 지울 수 있습니다</string>
+    <!-- 글꼴 1.15·360dp 화면에서도 한 줄이 되게 "이번 달"을 뺐다. 알림 제목에 월이 나온다 (#276) -->
+    <string name="settings_status_bar_description">지출과 남은 예산을 보여 줍니다</string>
+    <string name="settings_status_bar_info">알림을 펼친 뒤 기록하기 버튼을 누르면 바로 기록합니다. 알림은 밀어서 지울 수 있습니다</string>
     <string name="settings_status_bar_info_description">알림창에 표시 설명</string>
     <string name="settings_notification_permission_denied">알림 권한이 없어 켤 수 없습니다</string>
     <string name="settings_notification_permission_title">알림을 허용해 주세요</string>
