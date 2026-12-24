@@ -1,7 +1,13 @@
 package com.namhs.cashnote.presentation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -12,9 +18,16 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
@@ -104,6 +117,14 @@ fun CashNoteApp(
         WhatsNewDialog(onDismiss = onWhatsNewDismissed)
     }
 
+    // 하단 탭 바의 실제 높이(시스템 내비게이션 바 포함). 탭 화면이 이만큼 아래를 비운다.
+    // 탭 바가 숨어 있는 동안에도 마지막 값을 유지해 탭 화면 크기가 바뀌지 않게 한다
+    val density = LocalDensity.current
+    var tabBarHeight by remember { mutableStateOf(0.dp) }
+    // 탭 바가 내려가며 사라지는 동안에도 떠나온 탭을 선택한 채로 그린다
+    var lastTab by remember { mutableStateOf(TopLevelDestination.HOME) }
+    LaunchedEffect(currentTab) { currentTab?.let { lastTab = it } }
+
     Scaffold(
         modifier = modifier,
         snackbarHost = {
@@ -117,35 +138,64 @@ fun CashNoteApp(
             }
             SnackbarHost(
                 hostState = appSnackbarHostState,
-                modifier = Modifier.windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(snackbarSides)
-                )
+                modifier = Modifier
+                    .padding(bottom = if (currentTab == null) 0.dp else tabBarHeight)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(snackbarSides))
             )
-        },
-        bottomBar = {
-            if (currentTab != null) {
-                CashNoteNavigationBar(
-                    currentTab = currentTab,
-                    onTabClick = { tab -> navController.navigateToTab(tab) }
-                )
-            }
         },
         // 시스템 바 여백은 각 화면이 직접 처리한다
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = CashNoteDestination.Home,
-            modifier = Modifier.padding(innerPadding),
-            enterTransition = NavTransitions.enter,
-            exitTransition = NavTransitions.exit,
-            popEnterTransition = NavTransitions.popEnter,
-            popExitTransition = NavTransitions.popExit,
-            predictivePopEnterTransition = NavTransitions.predictivePopEnter,
-            predictivePopExitTransition = NavTransitions.predictivePopExit
+        // 하단 탭 바를 Scaffold의 bottomBar에 두면 탭 화면과 하위 화면을 오갈 때 NavHost 영역이
+        // 탭 바 높이만큼 한 번에 줄거나 늘어, 빠져나가는 화면이 위아래로 툭 밀린다 (#291).
+        // NavHost는 늘 전체 높이를 쓰고 탭 화면만 탭 바 높이를 비우며, 탭 바는 그 위에 겹쳐
+        // 화면 전환과 같은 시간 동안 밀려 올라오고 내려가게 한다
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
         ) {
-            // 화면 이동은 모두 ifCurrent로 감싸 연타해도 한 번만 열리고 닫히게 한다 (#274)
-            composable<CashNoteDestination.Home> { entry ->
+            CashNoteNavHost(
+                navController = navController,
+                tabBarHeight = tabBarHeight
+            )
+            // NavHost가 첫 화면(내역)을 정하기 전에도 보이게 해, 앱을 켤 때 탭 바가 밀려 올라오지 않게 한다
+            AnimatedVisibility(
+                visible = currentTab != null || currentDestination == null,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = slideInVertically(tween(NavTransitions.DURATION_MILLIS)) { it },
+                exit = slideOutVertically(tween(NavTransitions.DURATION_MILLIS)) { it }
+            ) {
+                CashNoteNavigationBar(
+                    currentTab = currentTab ?: lastTab,
+                    onTabClick = { tab -> navController.navigateToTab(tab) },
+                    modifier = Modifier.onSizeChanged { size ->
+                        tabBarHeight = with(density) { size.height.toDp() }
+                    }
+                )
+            }
+        }
+    }
+}
+
+/** 앱의 화면들. 탭 화면(내역·통계·설정)은 [tabBarHeight]만큼 아래를 비워 하단 탭 바에 가리지 않게 한다 */
+@Composable
+private fun CashNoteNavHost(navController: NavHostController, tabBarHeight: Dp) {
+    val tabModifier = Modifier.padding(bottom = tabBarHeight)
+    NavHost(
+        navController = navController,
+        startDestination = CashNoteDestination.Home,
+        modifier = Modifier.fillMaxSize(),
+        enterTransition = NavTransitions.enter,
+        exitTransition = NavTransitions.exit,
+        popEnterTransition = NavTransitions.popEnter,
+        popExitTransition = NavTransitions.popExit,
+        predictivePopEnterTransition = NavTransitions.predictivePopEnter,
+        predictivePopExitTransition = NavTransitions.predictivePopExit
+    ) {
+        // 화면 이동은 모두 ifCurrent로 감싸 연타해도 한 번만 열리고 닫히게 한다 (#274)
+        composable<CashNoteDestination.Home> { entry ->
+            Box(tabModifier) {
                 HomeRoute(
                     onNavigateToEdit = { transactionId ->
                         navController.ifCurrent(entry) {
@@ -164,12 +214,16 @@ fun CashNoteApp(
                     }
                 )
             }
-            composable<CashNoteDestination.Statistics> { StatisticsRoute() }
-            composable<CashNoteDestination.Settings> { entry ->
-                // PIN 입력 화면이 돌려준 결과. 설정 화면의 자리에 남겨 두고, 스낵바로 알린 뒤 지운다
-                val appLockPinResult by entry.savedStateHandle
-                    .getStateFlow<String?>(KEY_APP_LOCK_PIN_RESULT, null)
-                    .collectAsStateWithLifecycle()
+        }
+        composable<CashNoteDestination.Statistics> {
+            Box(tabModifier) { StatisticsRoute() }
+        }
+        composable<CashNoteDestination.Settings> { entry ->
+            // PIN 입력 화면이 돌려준 결과. 설정 화면의 자리에 남겨 두고, 스낵바로 알린 뒤 지운다
+            val appLockPinResult by entry.savedStateHandle
+                .getStateFlow<String?>(KEY_APP_LOCK_PIN_RESULT, null)
+                .collectAsStateWithLifecycle()
+            Box(tabModifier) {
                 SettingsRoute(
                     onNavigateToAppLockPin = { mode ->
                         navController.ifCurrent(entry) {
@@ -212,93 +266,93 @@ fun CashNoteApp(
                     }
                 )
             }
-            // 끝나면 설정으로 돌아온다. 첫 장에서 뒤로 가기도 NavHost가 설정으로 돌려보낸다
-            composable<CashNoteDestination.Onboarding> { entry ->
-                OnboardingRoute(onFinished = { navController.ifCurrent(entry) { navigateUp() } })
-            }
-            composable<CashNoteDestination.CategoryManage> { entry ->
-                CategoryManageRoute(onBack = { navController.ifCurrent(entry) { navigateUp() } })
-            }
-            composable<CashNoteDestination.RecurringList> { entry ->
-                RecurringListRoute(
-                    onBack = { navController.ifCurrent(entry) { navigateUp() } },
-                    onNavigateToPendingList = {
-                        navController.ifCurrent(entry) {
-                            navigate(CashNoteDestination.PendingPaymentList)
-                        }
-                    },
-                    onNavigateToEdit = { recurringId ->
-                        navController.ifCurrent(entry) {
-                            navigate(CashNoteDestination.RecurringEdit(recurringId))
-                        }
+        }
+        // 끝나면 설정으로 돌아온다. 첫 장에서 뒤로 가기도 NavHost가 설정으로 돌려보낸다
+        composable<CashNoteDestination.Onboarding> { entry ->
+            OnboardingRoute(onFinished = { navController.ifCurrent(entry) { navigateUp() } })
+        }
+        composable<CashNoteDestination.CategoryManage> { entry ->
+            CategoryManageRoute(onBack = { navController.ifCurrent(entry) { navigateUp() } })
+        }
+        composable<CashNoteDestination.RecurringList> { entry ->
+            RecurringListRoute(
+                onBack = { navController.ifCurrent(entry) { navigateUp() } },
+                onNavigateToPendingList = {
+                    navController.ifCurrent(entry) {
+                        navigate(CashNoteDestination.PendingPaymentList)
                     }
-                )
-            }
-            composable<CashNoteDestination.RecurringEdit> { entry ->
-                RecurringEditRoute(onBack = { navController.ifCurrent(entry) { navigateUp() } })
-            }
-            // 줄을 누르면 알림과 같은 채워진 입력 화면을 열고, 저장하고 돌아오면 그 줄이 빠져 있다
-            composable<CashNoteDestination.PendingPaymentList> { entry ->
-                PendingPaymentListRoute(
-                    onBack = { navController.ifCurrent(entry) { navigateUp() } },
-                    onNavigateToRecord = { recurringId, dueDate ->
-                        navController.ifCurrent(entry) {
-                            navigate(
-                                CashNoteDestination.TransactionEdit(
-                                    recurringId = recurringId,
-                                    recurringDueDate = dueDate.toEpochDay()
-                                )
+                },
+                onNavigateToEdit = { recurringId ->
+                    navController.ifCurrent(entry) {
+                        navigate(CashNoteDestination.RecurringEdit(recurringId))
+                    }
+                }
+            )
+        }
+        composable<CashNoteDestination.RecurringEdit> { entry ->
+            RecurringEditRoute(onBack = { navController.ifCurrent(entry) { navigateUp() } })
+        }
+        // 줄을 누르면 알림과 같은 채워진 입력 화면을 열고, 저장하고 돌아오면 그 줄이 빠져 있다
+        composable<CashNoteDestination.PendingPaymentList> { entry ->
+            PendingPaymentListRoute(
+                onBack = { navController.ifCurrent(entry) { navigateUp() } },
+                onNavigateToRecord = { recurringId, dueDate ->
+                    navController.ifCurrent(entry) {
+                        navigate(
+                            CashNoteDestination.TransactionEdit(
+                                recurringId = recurringId,
+                                recurringDueDate = dueDate.toEpochDay()
                             )
-                        }
+                        )
                     }
-                )
-            }
-            // 줄을 누르면 알림의 금액·날짜·카드로 채운 입력 화면을 열고, 저장하고 돌아오면 그 줄이 빠져 있다 (#130)
-            composable<CashNoteDestination.CardPaymentList> { entry ->
-                CardPaymentListRoute(
-                    onBack = { navController.ifCurrent(entry) { navigateUp() } },
-                    onNavigateToRecord = { cardPaymentId ->
-                        navController.ifCurrent(entry) {
-                            navigate(
-                                CashNoteDestination.TransactionEdit(cardPaymentId = cardPaymentId)
-                            )
-                        }
+                }
+            )
+        }
+        // 줄을 누르면 알림의 금액·날짜·카드로 채운 입력 화면을 열고, 저장하고 돌아오면 그 줄이 빠져 있다 (#130)
+        composable<CashNoteDestination.CardPaymentList> { entry ->
+            CardPaymentListRoute(
+                onBack = { navController.ifCurrent(entry) { navigateUp() } },
+                onNavigateToRecord = { cardPaymentId ->
+                    navController.ifCurrent(entry) {
+                        navigate(
+                            CashNoteDestination.TransactionEdit(cardPaymentId = cardPaymentId)
+                        )
                     }
-                )
-            }
-            composable<CashNoteDestination.AppLockPin> { entry ->
-                AppLockPinRoute(
-                    onFinished = { result ->
-                        navController.ifCurrent(entry) {
-                            previousBackStackEntry?.savedStateHandle
-                                ?.set(KEY_APP_LOCK_PIN_RESULT, result.name)
-                            navigateUp()
-                        }
-                    },
-                    onNavigateBack = { navController.ifCurrent(entry) { navigateUp() } }
-                )
-            }
-            composable<CashNoteDestination.CardNotificationSettings> { entry ->
-                CardNotificationSettingsRoute(
-                    onBack = { navController.ifCurrent(entry) { navigateUp() } }
-                )
-            }
-            composable<CashNoteDestination.QuickRecord> { entry ->
-                QuickRecordRoute(
-                    onBack = { navController.ifCurrent(entry) { navigateUp() } },
-                    onNavigateToCardNotification = {
-                        navController.ifCurrent(entry) {
-                            navigate(CashNoteDestination.CardNotificationSettings)
-                        }
+                }
+            )
+        }
+        composable<CashNoteDestination.AppLockPin> { entry ->
+            AppLockPinRoute(
+                onFinished = { result ->
+                    navController.ifCurrent(entry) {
+                        previousBackStackEntry?.savedStateHandle
+                            ?.set(KEY_APP_LOCK_PIN_RESULT, result.name)
+                        navigateUp()
                     }
-                )
-            }
-            composable<CashNoteDestination.OssLicenses> { entry ->
-                OssLicensesRoute(onBack = { navController.ifCurrent(entry) { navigateUp() } })
-            }
-            composable<CashNoteDestination.TransactionEdit> { entry ->
-                TransactionEditRoute(onBack = { navController.ifCurrent(entry) { navigateUp() } })
-            }
+                },
+                onNavigateBack = { navController.ifCurrent(entry) { navigateUp() } }
+            )
+        }
+        composable<CashNoteDestination.CardNotificationSettings> { entry ->
+            CardNotificationSettingsRoute(
+                onBack = { navController.ifCurrent(entry) { navigateUp() } }
+            )
+        }
+        composable<CashNoteDestination.QuickRecord> { entry ->
+            QuickRecordRoute(
+                onBack = { navController.ifCurrent(entry) { navigateUp() } },
+                onNavigateToCardNotification = {
+                    navController.ifCurrent(entry) {
+                        navigate(CashNoteDestination.CardNotificationSettings)
+                    }
+                }
+            )
+        }
+        composable<CashNoteDestination.OssLicenses> { entry ->
+            OssLicensesRoute(onBack = { navController.ifCurrent(entry) { navigateUp() } })
+        }
+        composable<CashNoteDestination.TransactionEdit> { entry ->
+            TransactionEditRoute(onBack = { navController.ifCurrent(entry) { navigateUp() } })
         }
     }
 }
