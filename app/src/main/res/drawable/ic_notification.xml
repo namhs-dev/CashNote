@@ -1,10 +1,24 @@
-<!-- 상태 표시줄 알림 아이콘. 시스템이 단색으로 칠하므로 모양만 쓴다 -->
+<!--
+  알림 아이콘: 원화(₩) 기호 (#277). 모든 알림과 빠른 기록 방법 화면의 지출 요약 항목이 쓴다.
+  상태 표시줄에서 포켓장부 알림으로 알아보게, 앱 아이콘의 원화 기호를 세로로 키워 작은 크기에서도 W와 가로줄이 구분되게 했다.
+  시스템이 단색으로 칠하므로 모양만 쓴다.
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
+    <!-- W -->
     <path
-        android:fillColor="@android:color/white"
-        android:pathData="M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.89,2 2,2zM18,16v-5c0,-3.07 -1.64,-5.64 -4.5,-6.32V4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.63,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2z" />
+        android:pathData="M4,4.5 L8,19.5 L12,8.5 L16,19.5 L20,4.5"
+        android:strokeWidth="2"
+        android:strokeColor="@android:color/white"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- 가로줄 두 개 -->
+    <path
+        android:pathData="M3,10 L21,10 M3,14 L21,14"
+        android:strokeWidth="2"
+        android:strokeColor="@android:color/white"
+        android:strokeLineCap="round" />
 </vector>
