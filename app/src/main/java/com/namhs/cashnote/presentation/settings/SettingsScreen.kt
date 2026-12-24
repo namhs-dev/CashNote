@@ -24,9 +24,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -389,7 +395,10 @@ fun SettingsScreen(
         topBar = {
             TopAppBar(title = { Text(stringResource(R.string.settings_title)) })
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        // 아래쪽 시스템 바 여백은 하단 탭 바가 이미 처리하므로 좌우(가로 화면의 옆쪽 내비게이션 바)만 둔다.
+        // 아래쪽까지 넣으면 탭 바 위에 내비게이션 바 높이만큼 빈 띠가 생겨 항목이 그 위에서 잘린다 (#293)
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
     ) { innerPadding ->
         // 설정 묶음(일반·알림·데이터·보안·도움말·앱 정보)을 위에서부터 쌓는다. 묶음 사이에만 구분선을 둔다
         Column(
@@ -471,6 +480,8 @@ fun SettingsScreen(
                     modifier = Modifier.clickable { onIntent(SettingsIntent.OssLicensesClicked) }
                 )
             }
+            // 다른 묶음 끝은 구분선 위 여백(8dp)이 있어, 마지막 묶음 끝도 같은 간격을 두고 탭 바와 떨어지게 한다 (#293)
+            Spacer(Modifier.height(SECTION_END_SPACING))
         }
     }
 
@@ -744,7 +755,7 @@ private fun SettingsSection(
         if (showDivider) {
             // 색은 직접 정하지 않고 테마 색을 써서 라이트·다크 모두 흐린 선으로 보이게 한다
             HorizontalDivider(
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(top = SECTION_END_SPACING),
                 color = MaterialTheme.colorScheme.outlineVariant
             )
         }
@@ -933,6 +944,9 @@ private fun ReminderTimeDialog(
 }
 
 private const val DISABLED_ALPHA = 0.38f
+
+// 묶음 끝 여백. 구분선 위와 마지막 묶음 아래에 같이 써서 묶음 끝 간격을 맞춘다
+private val SECTION_END_SPACING = 8.dp
 
 /** 원화와 저장된 환율 통화 중 하나를 고르는 다이얼로그. 고르면 바로 적용하고 닫는다 */
 @Composable
