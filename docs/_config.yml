@@ -5,3 +5,4 @@ lang: ko
 exclude:
   - store/
   - icon/
+  - tech-notes.md
