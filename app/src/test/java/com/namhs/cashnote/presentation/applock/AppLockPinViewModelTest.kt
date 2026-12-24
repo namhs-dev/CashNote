@@ -195,6 +195,29 @@ class AppLockPinViewModelTest {
     }
 
     @Test
+    fun disable_wrongPin_sendsPinRejected() = runTest {
+        repository.setPin("1234")
+        val viewModel = viewModel(AppLockPinMode.DISABLE)
+
+        // 거절 진동을 울리도록 알린다 (#280)
+        viewModel.sideEffect.test {
+            viewModel.type("4321")
+            assertEquals(AppLockPinSideEffect.PinRejected, awaitItem())
+        }
+    }
+
+    @Test
+    fun enable_mismatch_sendsPinRejected() = runTest {
+        val viewModel = viewModel(AppLockPinMode.ENABLE)
+
+        viewModel.sideEffect.test {
+            viewModel.type("1234")
+            viewModel.type("5678")
+            assertEquals(AppLockPinSideEffect.PinRejected, awaitItem())
+        }
+    }
+
+    @Test
     fun disable_wrongPin_keepsLock() = runTest {
         repository.setPin("1234")
         val viewModel = viewModel(AppLockPinMode.DISABLE)

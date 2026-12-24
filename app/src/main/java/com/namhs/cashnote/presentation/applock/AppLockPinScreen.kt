@@ -21,6 +21,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -47,6 +49,7 @@ fun AppLockPinRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
+    val haptic = LocalHapticFeedback.current
 
     LaunchedEffect(viewModel) {
         viewModel.sideEffect.collect { effect ->
@@ -54,6 +57,10 @@ fun AppLockPinRoute(
                 is AppLockPinSideEffect.Finished -> onFinished(effect.result)
 
                 AppLockPinSideEffect.NavigateBack -> onNavigateBack()
+
+                // 시스템 "터치 시 진동"이 꺼져 있으면 울리지 않는다
+                AppLockPinSideEffect.PinRejected ->
+                    haptic.performHapticFeedback(HapticFeedbackType.Reject)
 
                 is AppLockPinSideEffect.ShowMessage -> launch {
                     snackbarHostState.showSnackbar(resources.getString(effect.messageRes))

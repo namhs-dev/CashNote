@@ -84,5 +84,8 @@ sealed interface AppLockPinSideEffect {
 
     data object NavigateBack : AppLockPinSideEffect
 
+    /** PIN이 틀렸거나 두 번 입력한 PIN이 다르다. 거절 진동을 울린다 (#280) */
+    data object PinRejected : AppLockPinSideEffect
+
     data class ShowMessage(@StringRes val messageRes: Int) : AppLockPinSideEffect
 }

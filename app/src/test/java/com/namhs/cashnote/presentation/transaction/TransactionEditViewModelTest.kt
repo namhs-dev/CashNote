@@ -174,7 +174,7 @@ class TransactionEditViewModelTest {
         viewModel.sideEffect.test {
             viewModel.onIntent(TransactionEditIntent.SaveClicked)
 
-            assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
+            assertEquals(TransactionEditSideEffect.SaveCompleted, awaitItem())
         }
         // 반복 거래 결제는 대기 해소와 한 트랜잭션으로 저장한다 (#187)
         assertTrue(transactionRepository.added.isEmpty())
@@ -201,7 +201,7 @@ class TransactionEditViewModelTest {
         viewModel.sideEffect.test {
             viewModel.onIntent(TransactionEditIntent.SaveClicked)
 
-            assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
+            assertEquals(TransactionEditSideEffect.SaveCompleted, awaitItem())
         }
         assertEquals(setOf(other), recurringRepository.pendingPayments.value)
         assertEquals(listOf(gasBill.id to dueDate), notifier.recurringAmountCanceled)
@@ -222,7 +222,7 @@ class TransactionEditViewModelTest {
         viewModel.sideEffect.test {
             viewModel.onIntent(TransactionEditIntent.SaveClicked)
 
-            assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
+            assertEquals(TransactionEditSideEffect.SaveCompleted, awaitItem())
         }
         assertEquals(48_300L, recurringRepository.recordedTransactions.single().amount)
     }
@@ -238,7 +238,7 @@ class TransactionEditViewModelTest {
         viewModel.sideEffect.test {
             viewModel.onIntent(TransactionEditIntent.SaveClicked)
 
-            assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
+            assertEquals(TransactionEditSideEffect.SaveCompleted, awaitItem())
         }
         assertEquals(1, transactionRepository.added.size)
         assertEquals(setOf(pending), recurringRepository.pendingPayments.value)
@@ -322,7 +322,7 @@ class TransactionEditViewModelTest {
         viewModel.sideEffect.test {
             viewModel.onIntent(TransactionEditIntent.SaveClicked)
 
-            assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
+            assertEquals(TransactionEditSideEffect.SaveCompleted, awaitItem())
         }
         // 대기 해소와 한 트랜잭션으로 저장한다
         assertTrue(transactionRepository.added.isEmpty())
@@ -386,6 +386,16 @@ class TransactionEditViewModelTest {
         assertEquals(food.id, state.selectedCategoryId)
         assertEquals(existing.date, state.date)
         assertEquals("점심", state.memo)
+    }
+
+    @Test
+    fun backClicked_navigatesBackWithoutSaveCompleted() = runTest {
+        // 저장하지 않고 돌아갈 때는 확인 진동이 울리지 않도록 NavigateBack을 보낸다 (#280)
+        val viewModel = viewModel()
+        viewModel.sideEffect.test {
+            viewModel.onIntent(TransactionEditIntent.BackClicked)
+            assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
+        }
     }
 
     @Test
@@ -496,7 +506,7 @@ class TransactionEditViewModelTest {
             viewModel.onIntent(TransactionEditIntent.MemoChanged("버스"))
             viewModel.onIntent(TransactionEditIntent.SaveClicked)
 
-            assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
+            assertEquals(TransactionEditSideEffect.SaveCompleted, awaitItem())
         }
         val added = transactionRepository.added.single()
         assertEquals(0L, added.id)
@@ -515,7 +525,7 @@ class TransactionEditViewModelTest {
             viewModel.onIntent(TransactionEditIntent.AmountChanged("15000"))
             viewModel.onIntent(TransactionEditIntent.SaveClicked)
 
-            assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
+            assertEquals(TransactionEditSideEffect.SaveCompleted, awaitItem())
         }
         assertTrue(transactionRepository.added.isEmpty())
         assertEquals(existing.copy(amount = 15_000), transactionRepository.updated.single())
@@ -628,7 +638,7 @@ class TransactionEditViewModelTest {
             viewModel.onIntent(TransactionEditIntent.CategorySelected(food.id))
             viewModel.onIntent(TransactionEditIntent.SaveClicked)
 
-            assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
+            assertEquals(TransactionEditSideEffect.SaveCompleted, awaitItem())
         }
         val added = transactionRepository.added.single()
         // 12.5 × 1450.5 = 18131.25 → 18131원
@@ -691,7 +701,7 @@ class TransactionEditViewModelTest {
             viewModel.onIntent(TransactionEditIntent.AmountChanged("30"))
             viewModel.onIntent(TransactionEditIntent.SaveClicked)
 
-            assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
+            assertEquals(TransactionEditSideEffect.SaveCompleted, awaitItem())
         }
         val updated = transactionRepository.updated.single()
         assertEquals(45_000L, updated.amount)
@@ -707,7 +717,7 @@ class TransactionEditViewModelTest {
             viewModel.onIntent(TransactionEditIntent.CurrencySelected("USD"))
             viewModel.onIntent(TransactionEditIntent.SaveClicked)
 
-            assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
+            assertEquals(TransactionEditSideEffect.SaveCompleted, awaitItem())
         }
         val updated = transactionRepository.updated.single()
         // 20.00 × 1450.5 = 29010원
@@ -725,7 +735,7 @@ class TransactionEditViewModelTest {
             viewModel.onIntent(TransactionEditIntent.AmountChanged("30000"))
             viewModel.onIntent(TransactionEditIntent.SaveClicked)
 
-            assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
+            assertEquals(TransactionEditSideEffect.SaveCompleted, awaitItem())
         }
         val updated = transactionRepository.updated.single()
         assertEquals(30_000L, updated.amount)
@@ -773,7 +783,7 @@ class TransactionEditViewModelTest {
         viewModel.sideEffect.test {
             viewModel.onIntent(TransactionEditIntent.SaveClicked)
 
-            assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
+            assertEquals(TransactionEditSideEffect.SaveCompleted, awaitItem())
         }
         assertEquals(PaymentMethod.OTHER, transactionRepository.added.single().paymentMethod)
     }
@@ -790,7 +800,7 @@ class TransactionEditViewModelTest {
         viewModel.sideEffect.test {
             viewModel.onIntent(TransactionEditIntent.SaveClicked)
 
-            assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
+            assertEquals(TransactionEditSideEffect.SaveCompleted, awaitItem())
         }
         assertEquals(
             PaymentMethod.BANK_TRANSFER,
@@ -806,7 +816,7 @@ class TransactionEditViewModelTest {
         viewModel.sideEffect.test {
             viewModel.onIntent(TransactionEditIntent.SaveClicked)
 
-            assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
+            assertEquals(TransactionEditSideEffect.SaveCompleted, awaitItem())
         }
         assertEquals(PaymentMethod.CASH, transactionRepository.updated.single().paymentMethod)
     }
@@ -1004,7 +1014,7 @@ class TransactionEditViewModelTest {
         viewModel.sideEffect.test {
             viewModel.onIntent(TransactionEditIntent.SaveClicked)
 
-            assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
+            assertEquals(TransactionEditSideEffect.SaveCompleted, awaitItem())
         }
         // 42,500 + 10,000 = 52,500원으로 예산 50,000원을 넘었다
         assertEquals(
@@ -1024,7 +1034,7 @@ class TransactionEditViewModelTest {
         viewModel.sideEffect.test {
             viewModel.onIntent(TransactionEditIntent.SaveClicked)
 
-            assertEquals(TransactionEditSideEffect.NavigateBack, awaitItem())
+            assertEquals(TransactionEditSideEffect.SaveCompleted, awaitItem())
         }
         assertTrue(notifier.budgetAlerts.isEmpty())
     }

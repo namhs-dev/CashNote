@@ -147,6 +147,18 @@ class AppLockViewModelTest {
     // PIN 입력
 
     @Test
+    fun wrongPin_sendsPinRejected() = runTest {
+        repository.setPin("1234")
+        val viewModel = viewModel()
+
+        // 거절 진동을 울리도록 알린다 (#280)
+        viewModel.sideEffect.test {
+            viewModel.type("0000")
+            assertEquals(AppLockSideEffect.PinRejected, awaitItem())
+        }
+    }
+
+    @Test
     fun wrongPin_showsRemainingAndStaysLocked() = runTest {
         repository.setPin("1234")
         val viewModel = viewModel()
