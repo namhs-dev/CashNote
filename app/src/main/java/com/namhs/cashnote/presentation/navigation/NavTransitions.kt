@@ -23,6 +23,9 @@ import androidx.navigation.compose.DefaultNavTransitions
  * 예측 뒤로 가기도 같은 슬라이드를 스와이프에 맞춰 보여 준다.
  */
 internal object NavTransitions {
+    /** 하위 화면이 미끄러지는 시간. 하단 탭 바도 같은 시간 동안 오르내린다 (#291) */
+    const val DURATION_MILLIS = SLIDE_DURATION_MILLIS
+
     val enter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
         if (isSlide()) {
             slideIn(fromStart = false)
