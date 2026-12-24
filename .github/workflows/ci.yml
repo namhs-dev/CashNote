@@ -47,5 +47,20 @@ jobs:
       - name: Debug 빌드
         run: ./gradlew assembleDebug
 
+      # Robolectric이 받는 테스트용 Android 런타임은 ~/.m2에 저장돼 setup-gradle 캐시에 들지 않는다.
+      # Robolectric 버전이나 테스트가 쓰는 SDK가 바뀔 때만 키가 바뀐다 (#284)
+      - name: Robolectric 캐시 키 계산
+        id: robolectric
+        run: |
+          version=$(grep '^robolectric = "' gradle/libs.versions.toml | cut -d'"' -f2)
+          sdks=$(grep -rhoE 'sdk = \[[0-9, ]+\]' app/src/test | sort -u | tr -dc '0-9,')
+          echo "key=robolectric-$version-sdk$sdks" >> "$GITHUB_OUTPUT"
+
+      - name: Robolectric 런타임 캐시
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ steps.robolectric.outputs.key }}
+
       - name: 단위 테스트
         run: ./gradlew testDebugUnitTest
