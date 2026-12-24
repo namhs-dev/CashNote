@@ -147,10 +147,9 @@ fun OnboardingScreen(
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 // 마지막 장에서는 [시작하기]와 같은 일이라 숨긴다
                 if (!isLastPage) {
-                    TextButton(
-                        onClick = { onIntent(OnboardingIntent.SkipClicked) },
-                        enabled = !state.isSaving
-                    ) {
+                    // 닫히는 동안 버튼이 회색으로 바뀌지 않게 비활성으로 만들지 않는다.
+                    // 두 번 누르는 것은 ViewModel이 isSaving으로 막는다
+                    TextButton(onClick = { onIntent(OnboardingIntent.SkipClicked) }) {
                         Text(stringResource(R.string.onboarding_skip))
                     }
                 }
@@ -166,7 +165,8 @@ fun OnboardingScreen(
                     onClick = {
                         if (isLastPage) {
                             onIntent(OnboardingIntent.StartClicked)
-                        } else {
+                        } else if (!state.isSaving) {
+                            // [건너뛰기]를 누른 뒤 닫히는 동안에는 장을 넘기지 않는다
                             scope.launch {
                                 pagerState.animateScrollToPage(
                                     pagerState.currentPage + 1,
@@ -174,8 +174,7 @@ fun OnboardingScreen(
                                 )
                             }
                         }
-                    },
-                    enabled = !state.isSaving
+                    }
                 ) {
                     Text(
                         stringResource(
