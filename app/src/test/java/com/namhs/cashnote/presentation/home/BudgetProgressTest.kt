@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import com.namhs.cashnote.domain.model.BudgetStatus
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import org.junit.Assert.assertEquals
@@ -17,7 +18,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** 예산 막대가 처음엔 바로 그 값으로, 다른 화면에서 돌아오면 저장값부터 차오르는지 (#226) */
+/**
+ * 예산 막대가 처음엔 바로 그 값으로, 다른 화면에서 돌아오면 저장값부터 차오르는지 (#226).
+ * 80%·100%를 넘을 때 안내 문구가 따라 바뀌는지 (#281). 색이 바뀌는 모습은 기기에서 확인한다
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class BudgetProgressTest {
@@ -93,6 +97,39 @@ class BudgetProgressTest {
         assertEquals(0.88f, progress(), 0.001f)
     }
 
+    // 80%를 넘은 채로 처음 열면 저장값이 없어 첫 프레임부터 문구가 보인다 (#281)
+    @Test
+    fun firstShown_overWarning_showsMessageAtFirstFrame() {
+        spent = 85_000L
+        composeRule.mainClock.autoAdvance = false
+        setSection()
+        composeRule.mainClock.advanceTimeByFrame()
+
+        composeRule.onNodeWithText(WARNING_TEXT, substring = true).assertExists()
+    }
+
+    // 다른 화면에서 지출이 늘어 80%를 넘고 돌아오면 문구가 생기고, 다시 줄면 사라진다 (#281)
+    @Test
+    fun returningOverWarning_showsMessage_andRemovesWhenBackToNormal() {
+        setSection()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(WARNING_TEXT, substring = true).assertDoesNotExist()
+
+        composeRule.runOnIdle { isHomeShown = false }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            spent = 85_000L
+            isHomeShown = true
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(WARNING_TEXT, substring = true).assertExists()
+
+        // 내역을 지워 다시 80% 아래로 내려가면 문구가 사라진다
+        composeRule.runOnIdle { spent = 70_000L }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(WARNING_TEXT, substring = true).assertDoesNotExist()
+    }
+
     @Test
     fun overBudget_stopsAtFull() {
         setSection()
@@ -102,5 +139,9 @@ class BudgetProgressTest {
         composeRule.waitForIdle()
 
         assertEquals(1f, progress(), 0.001f)
+    }
+
+    private companion object {
+        const val WARNING_TEXT = "80%를 넘었어요"
     }
 }
