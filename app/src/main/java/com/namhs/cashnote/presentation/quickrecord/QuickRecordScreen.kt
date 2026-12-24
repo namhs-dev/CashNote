@@ -230,7 +230,8 @@ fun QuickRecordScreen(
                 statusBarGuide.withLineBreaksOnlyAtSpaces()
             }
             QuickRecordItem(
-                iconRes = R.drawable.ic_notifications_active,
+                // 실제 알림과 같은 ₩ 아이콘이라 안내가 알림으로 바로 이어진다 (#277)
+                iconRes = R.drawable.ic_notification,
                 title = stringResource(R.string.quick_record_status_bar_title),
                 description = stringResource(
                     R.string.quick_record_status_bar_description,
@@ -249,7 +250,7 @@ fun QuickRecordScreen(
             )
             // 켜고 끄는 곳은 기존 설정 화면이라, 눌러서 넘어간다는 것을 오른쪽 화살표로 보여 준다
             QuickRecordItem(
-                iconRes = R.drawable.ic_notification,
+                iconRes = R.drawable.ic_notifications,
                 title = stringResource(R.string.card_notification_title),
                 description = stringResource(R.string.quick_record_card_description),
                 trailingContent = {
