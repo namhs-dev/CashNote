@@ -2,6 +2,7 @@ package com.namhs.cashnote.data.backup
 
 import com.namhs.cashnote.data.local.entity.BudgetEntity
 import com.namhs.cashnote.data.local.entity.CategoryEntity
+import com.namhs.cashnote.data.local.entity.InstallmentEntity
 import com.namhs.cashnote.data.local.entity.RecurringPendingPaymentEntity
 import com.namhs.cashnote.data.local.entity.RecurringTransactionEntity
 import com.namhs.cashnote.data.local.entity.TransactionEntity
@@ -20,7 +21,9 @@ data class BackupContent(
     val settings: BackupSettings,
     val recurringTransactions: List<RecurringTransactionEntity> = emptyList(),
     /** 금액 입력 대기 결제(#187). 파일에는 행 id를 쓰지 않으므로 읽은 값의 id는 0이다 */
-    val recurringPendingPayments: List<RecurringPendingPaymentEntity> = emptyList()
+    val recurringPendingPayments: List<RecurringPendingPaymentEntity> = emptyList(),
+    /** 카드 할부 (#307). 회차는 [transactions]에 있다 */
+    val installments: List<InstallmentEntity> = emptyList()
 )
 
 /** 백업에 담는 설정 */

@@ -1,9 +1,11 @@
 package com.namhs.cashnote.data.backup
 
 import com.namhs.cashnote.data.local.entity.CategoryEntity
+import com.namhs.cashnote.data.repository.mapper.keepCompleteInstallments
 import com.namhs.cashnote.data.repository.mapper.toBackupDto
 import com.namhs.cashnote.data.repository.mapper.toBackupSettings
 import com.namhs.cashnote.data.repository.mapper.toEntity
+import com.namhs.cashnote.domain.model.InstallmentCalculator
 import com.namhs.cashnote.domain.model.TransactionType
 import java.time.Instant
 import java.time.format.DateTimeParseException
@@ -53,7 +55,8 @@ object BackupFormat {
             transactions = content.transactions.map { it.toBackupDto() },
             budgets = content.budgets.map { it.toBackupDto() },
             recurringTransactions = content.recurringTransactions.map { it.toBackupDto() },
-            recurringPendingPayments = content.recurringPendingPayments.map { it.toBackupDto() }
+            recurringPendingPayments = content.recurringPendingPayments.map { it.toBackupDto() },
+            installments = content.installments.map { it.toBackupDto() }
         )
     )
 
@@ -90,7 +93,7 @@ object BackupFormat {
         }
 
         return validate(content)?.let { BackupDecodeResult.InvalidData(it) }
-            ?: BackupDecodeResult.Success(content, createdAt)
+            ?: BackupDecodeResult.Success(content.keepCompleteInstallments(), createdAt)
     }
 
     /** 만든 시각은 참고용이라 없거나 형식이 틀려도 복원을 막지 않고 null로 둔다 */
@@ -106,7 +109,8 @@ object BackupFormat {
         budgets = budgets.map { it.toEntity() },
         settings = settings.toBackupSettings(),
         recurringTransactions = recurringTransactions.map { it.toEntity() },
-        recurringPendingPayments = recurringPendingPayments.map { it.toEntity() }
+        recurringPendingPayments = recurringPendingPayments.map { it.toEntity() },
+        installments = installments.map { it.toEntity() }
     )
 
     /** DB에 넣기 전에 확인할 수 있는 문제를 찾는다. 문제가 없으면 null */
@@ -116,6 +120,14 @@ object BackupFormat {
         content.budgets.map { it.startMonth }.firstDuplicate()?.let { return "예산 월 중복: $it" }
         content.recurringTransactions.map { it.id }.firstDuplicate()
             ?.let { return "반복 거래 id 중복: $it" }
+        content.installments.map { it.id }.firstDuplicate()?.let { return "할부 id 중복: $it" }
+        content.installments.forEach { installment ->
+            if (installment.months !in
+                InstallmentCalculator.MIN_MONTHS..InstallmentCalculator.MAX_MONTHS
+            ) {
+                return "할부 ${installment.id}의 개월 수(${installment.months})가 범위를 벗어남"
+            }
+        }
 
         val categoryById = content.categories.associateBy { it.id }
         content.transactions.forEach { transaction ->

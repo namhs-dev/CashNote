@@ -9,6 +9,7 @@ import com.namhs.cashnote.data.local.database.DefaultCategories
 import com.namhs.cashnote.data.local.database.DefaultCategoryCallback
 import com.namhs.cashnote.data.local.entity.BudgetEntity
 import com.namhs.cashnote.data.local.entity.CategoryEntity
+import com.namhs.cashnote.data.local.entity.InstallmentEntity
 import com.namhs.cashnote.data.local.entity.RecurringPendingPaymentEntity
 import com.namhs.cashnote.data.local.entity.RecurringTransactionEntity
 import com.namhs.cashnote.data.local.entity.TransactionEntity
@@ -181,5 +182,58 @@ class BackupDaoTest {
 
         assertTrue(result.exceptionOrNull() is SQLiteConstraintException)
         assertEquals(before, dao.snapshot())
+    }
+
+    // 할부 (#307)
+
+    private fun installment(id: Long) = InstallmentEntity(
+        id = id,
+        totalAmount = 20_000,
+        months = 2,
+        firstDate = nov30,
+        createdAt = Instant.parse("2026-11-30T03:00:00Z")
+    )
+
+    private fun rounds(installmentId: Long, categoryId: Long) = (1..2).map { round ->
+        transaction(id = 30L + round, categoryId = categoryId)
+            .copy(installmentId = installmentId, installmentRound = round)
+    }
+
+    @Test
+    fun replaceAll_replacesInstallmentsWithRounds() = runBlocking {
+        database.installmentDao().add(installment(id = 4), rounds(4, categoryId = 1))
+        val rounds = rounds(installmentId = 9, categoryId = gift.id)
+
+        dao.replaceAll(
+            categories = listOf(gift),
+            transactions = rounds,
+            budgets = emptyList(),
+            recurringTransactions = emptyList(),
+            installments = listOf(installment(id = 9))
+        )
+
+        val restored = dao.snapshot()
+        assertEquals(listOf(installment(id = 9)), restored.installments)
+        assertEquals(rounds, restored.transactions)
+    }
+
+    @Test
+    fun replaceAll_unknownInstallment_rollsBackAll() = runBlocking {
+        database.installmentDao().add(installment(id = 4), rounds(4, categoryId = 1))
+        val before = dao.snapshot()
+
+        // 회차가 넣지 않은 할부(99)를 가리켜 외래 키 위반이 난다
+        val result = runCatching {
+            dao.replaceAll(
+                categories = listOf(gift),
+                transactions = rounds(installmentId = 99, categoryId = gift.id),
+                budgets = emptyList(),
+                recurringTransactions = emptyList()
+            )
+        }
+
+        assertTrue(result.exceptionOrNull() is SQLiteConstraintException)
+        assertEquals(before, dao.snapshot())
+        assertEquals(1, before.installments.size)
     }
 }
