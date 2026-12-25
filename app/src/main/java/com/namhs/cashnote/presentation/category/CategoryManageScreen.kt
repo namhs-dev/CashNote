@@ -50,10 +50,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -71,6 +70,9 @@ import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.presentation.component.CategoryColorDot
 import com.namhs.cashnote.presentation.component.DialogAdjustResize
+import com.namhs.cashnote.presentation.component.gestureEndHaptic
+import com.namhs.cashnote.presentation.component.segmentFrequentTickHaptic
+import com.namhs.cashnote.presentation.component.thresholdActivateHaptic
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
@@ -219,12 +221,12 @@ private fun ReorderableCategoryList(
     onIntent: (CategoryManageIntent) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
+    val view = LocalView.current
     var items by remember(categories) { mutableStateOf(categories) }
     val lazyListState = rememberLazyListState()
     val reorderState = rememberReorderableLazyListState(lazyListState) { from, to ->
         items = items.toMutableList().apply { add(to.index, removeAt(from.index)) }
-        haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+        view.performHapticFeedback(segmentFrequentTickHaptic())
     }
 
     // 마지막 행의 손잡이가 추가 버튼(FAB 56dp + 위아래 여백 16dp)에 가리지 않도록 아래에 여백을 둔다
@@ -254,12 +256,10 @@ private fun ReorderableCategoryList(
                             DragHandle(
                                 modifier = Modifier.draggableHandle(
                                     onDragStarted = {
-                                        haptic.performHapticFeedback(
-                                            HapticFeedbackType.GestureThresholdActivate
-                                        )
+                                        view.performHapticFeedback(thresholdActivateHaptic())
                                     },
                                     onDragStopped = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
+                                        view.performHapticFeedback(gestureEndHaptic())
                                         onIntent(
                                             CategoryManageIntent.OrderChanged(items.map { it.id })
                                         )
