@@ -27,7 +27,9 @@ data class BackupFileV1Dto(
     /** 반복 거래(#104). 1.2 출시 전에 형식 1에 더했으므로, 이 필드가 없는 파일은 빈 목록으로 읽는다 */
     val recurringTransactions: List<RecurringTransactionBackupDto> = emptyList(),
     /** 금액 입력 대기 결제(#187). 1.2 출시 뒤 형식 1에 더했으므로, 이 필드가 없는 파일은 빈 목록으로 읽는다 */
-    val recurringPendingPayments: List<RecurringPendingPaymentBackupDto> = emptyList()
+    val recurringPendingPayments: List<RecurringPendingPaymentBackupDto> = emptyList(),
+    /** 카드 할부(#307). 1.8에서 형식 1에 더했으므로, 이 필드가 없는 파일은 빈 목록으로 읽는다 */
+    val installments: List<InstallmentBackupDto> = emptyList()
 )
 
 /** 설정 중 옮길 값만 담는다. 온보딩 완료·예산 알림 보낸 기록은 기기 상태라 넣지 않는다 */
@@ -73,7 +75,25 @@ data class TransactionBackupDto(
     /** PaymentMethod 이름 */
     val paymentMethod: String = "OTHER",
     /** 외화 거래면 통화·원금액·적용 환율, 원화 거래면 null */
-    val foreign: ForeignAmountBackupDto? = null
+    val foreign: ForeignAmountBackupDto? = null,
+    /** 할부 회차면 할부 id와 회차(1부터), 아니면 둘 다 null (#307). 1.8에서 더했다 */
+    val installmentId: Long? = null,
+    val installmentRound: Int? = null
+)
+
+/** 카드 할부 하나 (#307). 회차별 금액은 이 할부를 가리키는 거래에 있다 */
+@Serializable
+data class InstallmentBackupDto(
+    val id: Long,
+    /** 산 금액. 원 단위이고 이자는 포함하지 않는다 */
+    val totalAmount: Long,
+    val months: Int,
+    /** 연 이자율(%). BigDecimal 문자열, 무이자면 null */
+    val interestRate: String? = null,
+    /** 산 날. yyyy-MM-dd */
+    val firstDate: String,
+    /** 생성 시각. ISO-8601 UTC */
+    val createdAt: String
 )
 
 /** BigDecimal은 정밀도를 지키려고 문자열(toPlainString)로 쓴다 */

@@ -18,11 +18,13 @@ import com.namhs.cashnote.data.local.entity.RecurringTransactionEntity
 import com.namhs.cashnote.data.local.entity.TransactionEntity
 import com.namhs.cashnote.domain.model.BackupSummary
 import com.namhs.cashnote.domain.model.InspectBackupResult
+import com.namhs.cashnote.domain.model.Installment
 import com.namhs.cashnote.domain.model.NotificationSettings
 import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.RestoreBackupResult
 import com.namhs.cashnote.domain.model.ThemeMode
 import com.namhs.cashnote.domain.model.TransactionType
+import com.namhs.cashnote.domain.model.withRounds
 import com.namhs.cashnote.domain.usecase.RecordDueRecurringTransactionsUseCase
 import java.io.File
 import java.math.BigDecimal
@@ -401,5 +403,54 @@ class BackupRepositoryImplTest {
         // 새 카테고리는 지출의 맨 뒤 (여행 0, 식비 1 다음)
         val expense = database.categoryDao().observeByType(TransactionType.EXPENSE).first()
         assertEquals(listOf(12L, 1L, categoryId), expense.map { it.id })
+    }
+
+    // 할부 (#307)
+
+    /** 100만 원 3개월 할부를 저장하고, 백업한 뒤 다른 데이터로 바꿨다가 다시 복원한다. 할부 id를 반환한다 */
+    private suspend fun restoreInstallment(installments: InstallmentRepositoryImpl): Long {
+        val id = installments.add(
+            Installment(
+                totalAmount = 1_000_000,
+                months = 3,
+                interestRate = BigDecimal("15"),
+                firstDate = LocalDate.of(2026, 12, 25),
+                createdAt = Instant.parse("2026-12-25T03:00:00Z")
+            ).withRounds(listOf(345_834, 341_700, 337_499), categoryId = 1, memo = "노트북")
+        )
+        val before = database.backupDao().snapshot()
+        val backup = repository.createBackup()
+        repository.restoreBackup(backupJson())
+        assertTrue(database.backupDao().snapshot().installments.isEmpty())
+
+        assertTrue(repository.restoreBackup(backup.content) is RestoreBackupResult.Restored)
+
+        assertEquals(before, database.backupDao().snapshot())
+        return id
+    }
+
+    @Test
+    fun restoredInstallment_updateChangesAllRounds() = runBlocking {
+        val installments = InstallmentRepositoryImpl(database.installmentDao())
+        val saved = installments.getInstallment(restoreInstallment(installments))!!.installment
+
+        val changed = saved.copy(totalAmount = 600_000, months = 2, interestRate = null)
+        assertTrue(installments.replace(changed.withRounds(listOf(300_000, 300_000), 1)))
+
+        assertEquals(
+            listOf(300_000L, 300_000L),
+            database.backupDao().snapshot().transactions.map { it.amount }
+        )
+    }
+
+    @Test
+    fun restoredInstallment_deleteRemovesAllRounds() = runBlocking {
+        val installments = InstallmentRepositoryImpl(database.installmentDao())
+
+        installments.delete(restoreInstallment(installments))
+
+        val snapshot = database.backupDao().snapshot()
+        assertTrue(snapshot.installments.isEmpty())
+        assertTrue(snapshot.transactions.isEmpty())
     }
 }

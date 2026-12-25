@@ -1,6 +1,7 @@
 package com.namhs.cashnote.domain.usecase
 
 import com.namhs.cashnote.domain.model.CsvExport
+import com.namhs.cashnote.domain.model.InstallmentRound
 import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.domain.model.TransactionWithCategory
@@ -49,7 +50,9 @@ class ExportMonthlyCsvUseCase @Inject constructor(
             "통화",
             "외화 금액",
             "적용 환율",
-            "메모"
+            "메모",
+            // 기존 칸의 위치가 바뀌지 않도록 맨 끝에 둔다 (#307)
+            "할부"
         )
 
         /** 가계부 원장처럼 날짜가 빠른 순서로 쓴다. 같은 날은 입력한 순서 */
@@ -80,9 +83,13 @@ class ExportMonthlyCsvUseCase @Inject constructor(
                 foreign?.currencyCode ?: "KRW",
                 foreign?.amount?.toPlainString().orEmpty(),
                 foreign?.appliedRate?.stripTrailingZeros()?.toPlainString().orEmpty(),
-                transaction.memo.neutralizeFormula()
+                transaction.memo.neutralizeFormula(),
+                transaction.installment?.csvValue().orEmpty()
             )
         }
+
+        /** "2/3회". "2/3"만 쓰면 엑셀이 날짜(2월 3일)로 바꾸므로 "회"를 붙인다 (#307) */
+        private fun InstallmentRound.csvValue(): String = "$round/${months}회"
 
         /**
          * 결제수단 이름. 화면 문자열 payment_method_card·payment_method_bank_transfer·payment_method_cash·

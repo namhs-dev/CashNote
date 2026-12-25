@@ -2,6 +2,7 @@ package com.namhs.cashnote.data.backup
 
 import com.namhs.cashnote.data.local.entity.BudgetEntity
 import com.namhs.cashnote.data.local.entity.CategoryEntity
+import com.namhs.cashnote.data.local.entity.InstallmentEntity
 import com.namhs.cashnote.data.local.entity.RecurringPendingPaymentEntity
 import com.namhs.cashnote.data.local.entity.RecurringTransactionEntity
 import com.namhs.cashnote.data.local.entity.TransactionEntity
@@ -399,6 +400,10 @@ class BackupFormatTest {
         assertEquals(null, result.createdAt)
         // 반복 거래(#104)를 넣기 전에 만든 백업도 읽힌다
         assertEquals(emptyList<RecurringTransactionEntity>(), result.content.recurringTransactions)
+        // 할부(#307)를 넣기 전(1.7 이하)에 만든 백업도 읽힌다
+        assertEquals(emptyList<InstallmentEntity>(), result.content.installments)
+        assertEquals(null, transaction.installmentId)
+        assertEquals(null, transaction.installmentRound)
     }
 
     @Test
@@ -504,5 +509,94 @@ class BackupFormatTest {
 
     private fun assertInvalid(result: BackupDecodeResult) {
         assertTrue(result.toString(), result is BackupDecodeResult.InvalidData)
+    }
+
+    // 할부 (#307)
+
+    private val installment = InstallmentEntity(
+        id = 5,
+        totalAmount = 1_000_000,
+        months = 3,
+        interestRate = BigDecimal("15.50"),
+        firstDate = LocalDate.of(2026, 12, 25),
+        createdAt = Instant.parse("2026-12-25T03:00:00.123Z")
+    )
+
+    private fun round(round: Int, installmentId: Long = installment.id) = TransactionEntity(
+        id = 100L + round,
+        amount = 340_000L + round,
+        type = TransactionType.EXPENSE,
+        categoryId = food.id,
+        date = LocalDate.of(2026, 12, 25).plusMonths(round - 1L),
+        createdAt = installment.createdAt,
+        paymentMethod = PaymentMethod.CARD,
+        installmentId = installmentId,
+        installmentRound = round
+    )
+
+    private fun decodeInstallments(
+        rounds: List<TransactionEntity>,
+        installments: List<InstallmentEntity> = listOf(installment)
+    ) = BackupFormat.decode(
+        encode(content.copy(transactions = rounds, installments = installments))
+    )
+
+    /** 할부 연결만 떼고 금액·날짜는 그대로 남았는지 확인한다 */
+    private fun assertPlain(rounds: List<TransactionEntity>, result: BackupDecodeResult) {
+        val restored = (result as BackupDecodeResult.Success).content
+        assertEquals(
+            rounds.map { it.copy(installmentId = null, installmentRound = null) },
+            restored.transactions
+        )
+        assertEquals(emptyList<InstallmentEntity>(), restored.installments)
+    }
+
+    @Test
+    fun roundTrip_keepsInstallments() {
+        val interestFree = installment.copy(id = 6, months = 2, interestRate = null)
+        val full = content.copy(
+            transactions = transactions + (1..3).map { round(it) } +
+                (1..2).map { round(it, installmentId = 6).copy(id = 200L + it) },
+            installments = listOf(installment, interestFree)
+        )
+
+        assertEquals(
+            BackupDecodeResult.Success(full, createdAt),
+            BackupFormat.decode(encode(full))
+        )
+    }
+
+    @Test
+    fun installment_missingInFile_restoresRoundsAsPlain() {
+        val rounds = (1..3).map { round(it) }
+
+        assertPlain(rounds, decodeInstallments(rounds, installments = emptyList()))
+    }
+
+    @Test
+    fun installment_missingOrRepeatedRounds_restoresRoundsAsPlain() {
+        val missing = listOf(round(1), round(3))
+        val repeated = listOf(round(1), round(2), round(2).copy(id = 150))
+
+        assertPlain(missing, decodeInstallments(missing))
+        assertPlain(repeated, decodeInstallments(repeated))
+        // 회차가 하나도 없는 할부는 남기지 않는다
+        assertPlain(emptyList(), decodeInstallments(emptyList()))
+    }
+
+    @Test
+    fun installment_badValues_areInvalid() {
+        val rounds = (1..3).map { round(it) }
+
+        assertInvalid(decodeInstallments(rounds, listOf(installment, installment)))
+        assertInvalid(decodeInstallments(rounds, listOf(installment.copy(months = 1))))
+        assertInvalid(decodeInstallments(rounds, listOf(installment.copy(months = 61))))
+        val text = encode(content.copy(transactions = rounds, installments = listOf(installment)))
+        assertInvalid(BackupFormat.decode(text.replace("\"15.50\"", "\"십오\"")))
+        assertInvalid(
+            BackupFormat.decode(
+                text.replace("\"firstDate\":\"2026-12-25\"", "\"firstDate\":\"2026-13-25\"")
+            )
+        )
     }
 }
