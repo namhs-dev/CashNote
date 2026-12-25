@@ -3,14 +3,18 @@ package com.namhs.cashnote.presentation.home
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.namhs.cashnote.R
+import com.namhs.cashnote.domain.model.InstallmentWithRounds
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionWithCategory
+import com.namhs.cashnote.domain.usecase.AddInstallmentUseCase
 import com.namhs.cashnote.domain.usecase.AddTransactionUseCase
+import com.namhs.cashnote.domain.usecase.DeleteInstallmentUseCase
 import com.namhs.cashnote.domain.usecase.DeleteTransactionUseCase
 import com.namhs.cashnote.domain.usecase.DismissCancelNoticeUseCase
 import com.namhs.cashnote.domain.usecase.DismissCardPaymentCardUseCase
 import com.namhs.cashnote.domain.usecase.DismissPendingPaymentCardUseCase
 import com.namhs.cashnote.domain.usecase.GetBudgetStatusUseCase
+import com.namhs.cashnote.domain.usecase.GetInstallmentUseCase
 import com.namhs.cashnote.domain.usecase.GetMonthlySummaryUseCase
 import com.namhs.cashnote.domain.usecase.GetMonthlyTransactionsUseCase
 import com.namhs.cashnote.domain.usecase.ObserveCardPaymentCardUseCase
@@ -41,6 +45,9 @@ class HomeViewModel @Inject constructor(
     private val getMonthlySummary: GetMonthlySummaryUseCase,
     private val deleteTransaction: DeleteTransactionUseCase,
     private val addTransaction: AddTransactionUseCase,
+    private val getInstallment: GetInstallmentUseCase,
+    private val deleteInstallment: DeleteInstallmentUseCase,
+    private val addInstallment: AddInstallmentUseCase,
     private val getBudgetStatus: GetBudgetStatusUseCase,
     private val setMonthlyBudget: SetMonthlyBudgetUseCase,
     private val shareMonthlyCsv: ShareMonthlyCsvUseCase,
@@ -57,8 +64,8 @@ class HomeViewModel @Inject constructor(
     )
 ) {
 
-    // 실행 취소용으로 마지막에 삭제한 거래를 보관한다. 새로 삭제하면 덮어쓴다
-    private var recentlyDeleted: Transaction? = null
+    // 실행 취소용으로 마지막에 삭제한 내역을 보관한다. 새로 삭제하면 덮어쓴다
+    private var recentlyDeleted: DeletedItem? = null
 
     // 취소 안내를 눌러 옮겨 간 달의 목록이 불러와지면 스크롤할 날짜 (#130)
     private var pendingScrollDate: LocalDate? = null
@@ -90,6 +97,10 @@ class HomeViewModel @Inject constructor(
             HomeIntent.NextMonthClicked -> moveMonth(1)
 
             is HomeIntent.DeleteRequested -> delete(intent.transactionId)
+
+            HomeIntent.InstallmentDeleteConfirmed -> deleteWholeInstallment()
+
+            HomeIntent.InstallmentDeleteDismissed -> setState { copy(installmentToDelete = null) }
 
             HomeIntent.UndoDeleteClicked -> undoDelete()
 
@@ -240,11 +251,48 @@ class HomeViewModel @Inject constructor(
             .firstOrNull { it.transaction.id == transactionId }
             ?.transaction
             ?: return
+        val round = transaction.installment
+        if (round != null) {
+            val firstMonth = YearMonth.from(transaction.date).minusMonths(round.round - 1L)
+            setState {
+                copy(
+                    installmentToDelete = InstallmentToDelete(
+                        transaction = transaction,
+                        hasPastRounds = firstMonth < YearMonth.now()
+                    )
+                )
+            }
+            return
+        }
         viewModelScope.launch {
             try {
                 deleteTransaction(transaction)
-                recentlyDeleted = transaction
-                postSideEffect(HomeSideEffect.ShowDeleteUndo)
+                recentlyDeleted = DeletedItem(transaction)
+                postSideEffect(HomeSideEffect.ShowDeleteUndo(R.string.home_deleted_message))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                postSideEffect(HomeSideEffect.ShowMessage(R.string.home_delete_failed))
+            }
+        }
+    }
+
+    /**
+     * 확인한 할부의 모든 회차를 지운다 (#307). 실행 취소로 그대로 되돌리도록 지우기 전에 전체를 읽어 둔다
+     */
+    private fun deleteWholeInstallment() {
+        val transaction = currentState.installmentToDelete?.transaction ?: return
+        val installmentId = transaction.installment?.installmentId ?: return
+        setState { copy(installmentToDelete = null) }
+        viewModelScope.launch {
+            try {
+                // 그사이 이미 지워졌으면 목록에서도 사라지므로 할 일이 없다
+                val installment = getInstallment(installmentId) ?: return@launch
+                deleteInstallment(installmentId)
+                recentlyDeleted = DeletedItem(transaction, installment)
+                postSideEffect(
+                    HomeSideEffect.ShowDeleteUndo(R.string.home_installment_deleted_message)
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -254,12 +302,16 @@ class HomeViewModel @Inject constructor(
     }
 
     private fun undoDelete() {
-        val transaction = recentlyDeleted ?: return
+        val (transaction, installment) = recentlyDeleted ?: return
         recentlyDeleted = null
         viewModelScope.launch {
             try {
-                // 같은 id로 다시 넣어 원래 거래를 그대로 복구한다
-                addTransaction(transaction)
+                // 같은 id로 다시 넣어 원래 거래나 할부 전체를 그대로 복구한다
+                if (installment == null) {
+                    addTransaction(transaction)
+                } else {
+                    addInstallment(installment)
+                }
                 postSideEffect(HomeSideEffect.RevealRestored(transaction.id, transaction.date))
             } catch (e: CancellationException) {
                 throw e
@@ -268,6 +320,12 @@ class HomeViewModel @Inject constructor(
             }
         }
     }
+
+    /** 마지막에 지운 거래. 할부면 [installment]에 모든 회차가 있고 [transaction]은 사용자가 민 회차다 */
+    private data class DeletedItem(
+        val transaction: Transaction,
+        val installment: InstallmentWithRounds? = null
+    )
 
     companion object {
         // 이동 인자가 아니라 이 화면이 직접 저장하는 값. "2026-11" 형식 문자열

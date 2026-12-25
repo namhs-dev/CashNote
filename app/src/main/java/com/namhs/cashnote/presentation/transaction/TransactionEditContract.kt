@@ -52,6 +52,8 @@ data class TransactionEditUiState(
     val isAmountError: Boolean = false,
     /** 저장 시 카테고리를 고르지 않았다 */
     val isCategoryError: Boolean = false,
+    /** 저장된 할부 회차를 열어 할부 전체를 고치는 중인지 (#307) */
+    val isInstallmentEdit: Boolean = false,
     /** 할부 입력값. 할부를 고를 수 없는 조건이 되면 숨기기만 하고 값은 남겨 둔다 (#307) */
     val installment: InstallmentInput = InstallmentInput(),
     val isSaving: Boolean = false
@@ -122,7 +124,7 @@ data class TransactionEditUiState(
 /** 할부 입력값 (#307) */
 data class InstallmentInput(
     /**
-     * 이 화면에서 할부를 다룰 수 있는지. 반복 거래·카드 결제 대기에서 열었거나 할부 회차를 열었으면 false다.
+     * 이 화면에서 할부를 다룰 수 있는지. 반복 거래·카드 결제 대기에서 열었으면 false다.
      */
     val isSupported: Boolean = true,
     /** true면 할부, false면 일시불 */
