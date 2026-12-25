@@ -8,6 +8,8 @@ import com.namhs.cashnote.domain.model.CardCancelNotice
 import com.namhs.cashnote.domain.model.CardCompany
 import com.namhs.cashnote.domain.model.CardNotificationSource
 import com.namhs.cashnote.domain.model.Category
+import com.namhs.cashnote.domain.model.Installment
+import com.namhs.cashnote.domain.model.InstallmentWithRounds
 import com.namhs.cashnote.domain.model.MonthlySummary
 import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.PendingCardPayment
@@ -17,13 +19,17 @@ import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.domain.model.TransactionWithCategory
+import com.namhs.cashnote.domain.model.withRounds
+import com.namhs.cashnote.domain.usecase.AddInstallmentUseCase
 import com.namhs.cashnote.domain.usecase.AddTransactionUseCase
+import com.namhs.cashnote.domain.usecase.DeleteInstallmentUseCase
 import com.namhs.cashnote.domain.usecase.DeleteTransactionUseCase
 import com.namhs.cashnote.domain.usecase.DismissCancelNoticeUseCase
 import com.namhs.cashnote.domain.usecase.DismissCardPaymentCardUseCase
 import com.namhs.cashnote.domain.usecase.DismissPendingPaymentCardUseCase
 import com.namhs.cashnote.domain.usecase.ExportMonthlyCsvUseCase
 import com.namhs.cashnote.domain.usecase.GetBudgetStatusUseCase
+import com.namhs.cashnote.domain.usecase.GetInstallmentUseCase
 import com.namhs.cashnote.domain.usecase.GetMonthlySummaryUseCase
 import com.namhs.cashnote.domain.usecase.GetMonthlyTransactionsUseCase
 import com.namhs.cashnote.domain.usecase.ObserveCardPaymentCardUseCase
@@ -35,6 +41,7 @@ import com.namhs.cashnote.testing.FakeBudgetRepository
 import com.namhs.cashnote.testing.FakeCardPaymentRepository
 import com.namhs.cashnote.testing.FakeCategoryRepository
 import com.namhs.cashnote.testing.FakeExportFileRepository
+import com.namhs.cashnote.testing.FakeInstallmentRepository
 import com.namhs.cashnote.testing.FakeRecurringTransactionRepository
 import com.namhs.cashnote.testing.FakeSettingsRepository
 import com.namhs.cashnote.testing.FakeTransactionRepository
@@ -75,6 +82,7 @@ class HomeViewModelTest {
 
     private val transactionRepository =
         FakeTransactionRepository(listOf(breakfast, lunch, dinner, nextMonthTransaction))
+    private val installmentRepository = FakeInstallmentRepository()
     private val categoryRepository = FakeCategoryRepository(listOf(food))
     private val budgetRepository = FakeBudgetRepository()
     private val exportFileRepository = FakeExportFileRepository()
@@ -349,7 +357,10 @@ class HomeViewModelTest {
         viewModel.sideEffect.test {
             viewModel.onIntent(HomeIntent.DeleteRequested(breakfast.id))
 
-            assertEquals(HomeSideEffect.ShowDeleteUndo, awaitItem())
+            assertEquals(
+                HomeSideEffect.ShowDeleteUndo(R.string.home_deleted_message),
+                awaitItem()
+            )
         }
         assertEquals(listOf(breakfast), transactionRepository.deleted)
         assertEquals(listOf(day2), viewModel.uiState.value.dailyGroups.map { it.date })
@@ -373,7 +384,10 @@ class HomeViewModelTest {
 
         viewModel.sideEffect.test {
             viewModel.onIntent(HomeIntent.DeleteRequested(breakfast.id))
-            assertEquals(HomeSideEffect.ShowDeleteUndo, awaitItem())
+            assertEquals(
+                HomeSideEffect.ShowDeleteUndo(R.string.home_deleted_message),
+                awaitItem()
+            )
 
             viewModel.onIntent(HomeIntent.UndoDeleteClicked)
 
@@ -423,6 +437,9 @@ class HomeViewModelTest {
         getMonthlySummary = GetMonthlySummaryUseCase(repository),
         deleteTransaction = DeleteTransactionUseCase(repository),
         addTransaction = AddTransactionUseCase(repository),
+        getInstallment = GetInstallmentUseCase(installmentRepository),
+        deleteInstallment = DeleteInstallmentUseCase(installmentRepository),
+        addInstallment = AddInstallmentUseCase(installmentRepository),
         getBudgetStatus = GetBudgetStatusUseCase(budgetRepository, repository),
         setMonthlyBudget = SetMonthlyBudgetUseCase(budgetRepository),
         shareMonthlyCsv = ShareMonthlyCsvUseCase(
@@ -731,4 +748,91 @@ class HomeViewModelTest {
         date = date,
         createdAt = Instant.parse("2026-01-01T00:00:00Z")
     )
+
+    // 할부 전체 삭제 (#307)
+
+    /** [firstMonth]부터 3개월 할부를 저장하고, 이번 달 회차를 목록에 넣는다 */
+    private fun addInstallment(firstMonth: YearMonth): InstallmentWithRounds {
+        val whole = Installment(
+            id = 5,
+            totalAmount = 90_000,
+            months = 3,
+            interestRate = null,
+            firstDate = firstMonth.atDay(3),
+            createdAt = Instant.parse("2026-01-01T00:00:00Z")
+        ).withRounds(listOf(30_000, 30_000, 30_000), food.id)
+        val saved = whole.copy(
+            rounds = whole.rounds.mapIndexed { index, round -> round.copy(id = 101L + index) }
+        )
+        installmentRepository.installments[5] = saved
+        val current = saved.rounds.first { YearMonth.from(it.date) == thisMonth }
+        runBlocking { transactionRepository.add(current) }
+        return saved
+    }
+
+    @Test
+    fun deleteInstallmentRound_asksFirstAndDismissKeepsAll() {
+        addInstallment(firstMonth = thisMonth.minusMonths(1))
+        val viewModel = viewModel()
+
+        viewModel.onIntent(HomeIntent.DeleteRequested(102))
+
+        val target = viewModel.uiState.value.installmentToDelete
+        assertEquals(102L, target?.transaction?.id)
+        assertEquals(true, target?.hasPastRounds)
+
+        viewModel.onIntent(HomeIntent.InstallmentDeleteDismissed)
+
+        assertNull(viewModel.uiState.value.installmentToDelete)
+        assertEquals(1, installmentRepository.installments.size)
+        assertTrue(transactionRepository.deleted.isEmpty())
+    }
+
+    @Test
+    fun deleteInstallment_startedThisMonth_hasNoPastRounds() {
+        addInstallment(firstMonth = thisMonth)
+        val viewModel = viewModel()
+
+        viewModel.onIntent(HomeIntent.DeleteRequested(101))
+
+        assertEquals(false, viewModel.uiState.value.installmentToDelete?.hasPastRounds)
+    }
+
+    @Test
+    fun deleteInstallmentConfirmed_deletesAllAndUndoRestoresAll() = runTest {
+        val saved = addInstallment(firstMonth = thisMonth.minusMonths(1))
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(HomeIntent.DeleteRequested(102))
+            viewModel.onIntent(HomeIntent.InstallmentDeleteConfirmed)
+            assertEquals(
+                HomeSideEffect.ShowDeleteUndo(R.string.home_installment_deleted_message),
+                awaitItem()
+            )
+            assertNull(viewModel.uiState.value.installmentToDelete)
+            assertTrue(installmentRepository.installments.isEmpty())
+
+            viewModel.onIntent(HomeIntent.UndoDeleteClicked)
+            // 사용자가 민 회차가 보이게 한다
+            assertEquals(HomeSideEffect.RevealRestored(102, thisMonth.atDay(3)), awaitItem())
+        }
+        // 할부 id와 모든 회차 id까지 그대로 되돌린다
+        assertEquals(saved, installmentRepository.installments[5])
+        assertEquals(1, transactionRepository.added.size)
+    }
+
+    @Test
+    fun deleteInstallmentConfirmed_failure_showsMessage() = runTest {
+        addInstallment(firstMonth = thisMonth)
+        installmentRepository.failure = IOException("disk")
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(HomeIntent.DeleteRequested(101))
+            viewModel.onIntent(HomeIntent.InstallmentDeleteConfirmed)
+            assertEquals(HomeSideEffect.ShowMessage(R.string.home_delete_failed), awaitItem())
+        }
+        assertEquals(1, installmentRepository.installments.size)
+    }
 }

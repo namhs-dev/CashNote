@@ -9,7 +9,8 @@ import com.namhs.cashnote.domain.model.CardNotificationSource
 import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.model.ForeignAmount
-import com.namhs.cashnote.domain.model.InstallmentRound
+import com.namhs.cashnote.domain.model.Installment
+import com.namhs.cashnote.domain.model.InstallmentWithRounds
 import com.namhs.cashnote.domain.model.NotificationSettings
 import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.PendingCardPayment
@@ -17,14 +18,17 @@ import com.namhs.cashnote.domain.model.RecurringAmountRequest
 import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
+import com.namhs.cashnote.domain.model.withRounds
 import com.namhs.cashnote.domain.usecase.AddInstallmentUseCase
 import com.namhs.cashnote.domain.usecase.AddTransactionUseCase
 import com.namhs.cashnote.domain.usecase.CheckBudgetAlertUseCase
+import com.namhs.cashnote.domain.usecase.ConvertInstallmentToTransactionUseCase
 import com.namhs.cashnote.domain.usecase.ConvertTransactionToInstallmentUseCase
 import com.namhs.cashnote.domain.usecase.GetBudgetStatusUseCase
 import com.namhs.cashnote.domain.usecase.GetCategoriesUseCase
 import com.namhs.cashnote.domain.usecase.GetDefaultCurrencyUseCase
 import com.namhs.cashnote.domain.usecase.GetExchangeRatesUseCase
+import com.namhs.cashnote.domain.usecase.GetInstallmentUseCase
 import com.namhs.cashnote.domain.usecase.GetPendingCardPaymentUseCase
 import com.namhs.cashnote.domain.usecase.GetRecurringTransactionUseCase
 import com.namhs.cashnote.domain.usecase.GetTransactionUseCase
@@ -34,6 +38,7 @@ import com.namhs.cashnote.domain.usecase.RecordCardPaymentUseCase
 import com.namhs.cashnote.domain.usecase.RecordRecurringPaymentUseCase
 import com.namhs.cashnote.domain.usecase.RefreshExchangeRatesUseCase
 import com.namhs.cashnote.domain.usecase.ShouldHideAmountUseCase
+import com.namhs.cashnote.domain.usecase.UpdateInstallmentUseCase
 import com.namhs.cashnote.domain.usecase.UpdateTransactionUseCase
 import com.namhs.cashnote.testing.FakeAppLockRepository
 import com.namhs.cashnote.testing.FakeBudgetRepository
@@ -997,7 +1002,10 @@ class TransactionEditViewModelTest {
         getPendingCardPayment = GetPendingCardPaymentUseCase(cardPaymentRepository),
         recordCardPayment = RecordCardPaymentUseCase(cardPaymentRepository),
         addInstallment = AddInstallmentUseCase(installmentRepository),
-        convertToInstallment = ConvertTransactionToInstallmentUseCase(installmentRepository)
+        convertToInstallment = ConvertTransactionToInstallmentUseCase(installmentRepository),
+        getInstallment = GetInstallmentUseCase(installmentRepository),
+        updateInstallment = UpdateInstallmentUseCase(installmentRepository),
+        convertToTransaction = ConvertInstallmentToTransactionUseCase(installmentRepository)
     )
 
     // 예산 알림
@@ -1348,11 +1356,125 @@ class TransactionEditViewModelTest {
         assertTrue(viewModel.uiState.value.isSaveEnabled)
     }
 
-    @Test
-    fun editInstallmentRound_doesNotOfferInstallmentInput() {
-        val round = savedCard.copy(installment = InstallmentRound(1, round = 2, months = 3))
-        runBlocking { transactionRepository.add(round) }
+    // 할부 회차를 열어 전체 고치기
 
-        assertFalse(viewModel(transactionId = round.id).uiState.value.isInstallmentAvailable)
+    private val boughtOn = LocalDate.of(2026, 12, 25)
+
+    /** 100만 원 3개월 할부를 저장하고 2회차 거래를 목록에 넣는다. 2회차의 거래 id는 32다 */
+    private fun saveInstallment(
+        rate: String? = null,
+        amounts: List<Long> = listOf(333_334, 333_333, 333_333)
+    ): InstallmentWithRounds {
+        val whole = Installment(
+            id = 3,
+            totalAmount = 1_000_000,
+            months = 3,
+            interestRate = rate?.let(::BigDecimal),
+            firstDate = boughtOn,
+            createdAt = existing.createdAt
+        ).withRounds(amounts, food.id, "노트북")
+        installmentRepository.installments[3] = whole
+        runBlocking { transactionRepository.add(whole.rounds[1].copy(id = 32)) }
+        return whole
+    }
+
+    @Test
+    fun openRound_showsWholeInstallment() {
+        saveInstallment()
+
+        val state = viewModel(transactionId = 32).uiState.value
+
+        assertTrue(state.isInstallmentEdit)
+        assertTrue(state.usesInstallment)
+        assertFalse(state.isLoading)
+        assertEquals("1000000", state.amountInput)
+        assertEquals(boughtOn, state.date)
+        assertEquals("노트북", state.memo)
+        assertEquals("3", state.installment.monthsInput)
+        assertFalse(state.installment.hasInterest)
+    }
+
+    @Test
+    fun openRound_withInterest_keepsSavedAmountsUntilRecalculated() = runTest {
+        saveInstallment(rate = "15.00", amounts = listOf(345_834, 341_700, 337_499))
+        val viewModel = viewModel(transactionId = 32)
+
+        val input = viewModel.uiState.value.installment
+        assertEquals("15", input.interestRateInput)
+        assertEquals(listOf("345834", "341700", "337499"), input.roundAmountInputs)
+
+        viewModel.sideEffect.test {
+            // 저장된 금액이 계산과 달랐으므로, 다시 계산해 지워지면 알린다
+            viewModel.onIntent(TransactionEditIntent.InstallmentMonthsChanged("2"))
+            assertEquals(recalculated, awaitItem())
+        }
+    }
+
+    @Test
+    fun openRound_withCalculatedAmounts_recalculatesSilently() = runTest {
+        saveInstallment(rate = "15", amounts = listOf(345_834, 341_666, 337_499))
+        val viewModel = viewModel(transactionId = 32)
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(TransactionEditIntent.InstallmentMonthsChanged("2"))
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun saveRound_updatesWholeInstallment() = runTest {
+        saveInstallment()
+        val viewModel = viewModel(transactionId = 32)
+        viewModel.onIntent(TransactionEditIntent.AmountChanged("600000"))
+        viewModel.onIntent(TransactionEditIntent.InstallmentMonthsChanged("2"))
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(TransactionEditIntent.SaveClicked)
+            assertEquals(TransactionEditSideEffect.SaveCompleted, awaitItem())
+        }
+        val saved = installmentRepository.installments.getValue(3)
+        assertEquals(listOf(300_000L, 300_000L), saved.rounds.map { it.amount })
+        assertEquals(boughtOn, saved.rounds.first().date)
+        assertEquals(existing.createdAt, saved.installment.createdAt)
+        assertEquals(1, installmentRepository.installments.size)
+        assertTrue(transactionRepository.updated.isEmpty())
+    }
+
+    @Test
+    fun saveRound_asLumpSum_replacesWithSingleTransaction() = runTest {
+        saveInstallment(rate = "15", amounts = listOf(345_834, 341_666, 337_499))
+        val viewModel = viewModel(transactionId = 32)
+        viewModel.onIntent(TransactionEditIntent.InstallmentSelected(false))
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(TransactionEditIntent.SaveClicked)
+            assertEquals(TransactionEditSideEffect.SaveCompleted, awaitItem())
+        }
+        assertTrue(installmentRepository.installments.isEmpty())
+        val saved = transactionRepository.added.last()
+        // 이자를 뺀 총 금액을 산 날에 기록한다
+        assertEquals(1_000_000L, saved.amount)
+        assertEquals(boughtOn, saved.date)
+        assertEquals(existing.createdAt, saved.createdAt)
+        assertNull(saved.installment)
+    }
+
+    @Test
+    fun saveRound_deletedMeanwhile_showsMessage() = runTest {
+        saveInstallment()
+        val viewModel = viewModel(transactionId = 32)
+        installmentRepository.installments.clear()
+
+        viewModel.sideEffect.test {
+            for (isInstallment in listOf(true, false)) {
+                viewModel.onIntent(TransactionEditIntent.InstallmentSelected(isInstallment))
+                viewModel.onIntent(TransactionEditIntent.SaveClicked)
+                assertEquals(
+                    TransactionEditSideEffect.ShowMessage(R.string.transaction_not_found),
+                    awaitItem()
+                )
+            }
+        }
+        assertTrue(viewModel.uiState.value.isSaveEnabled)
     }
 }

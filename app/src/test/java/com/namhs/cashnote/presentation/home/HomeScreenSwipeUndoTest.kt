@@ -5,10 +5,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import com.namhs.cashnote.domain.model.Category
+import com.namhs.cashnote.domain.model.InstallmentRound
 import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
@@ -87,6 +90,60 @@ class HomeScreenSwipeUndoTest {
         composeRule.waitForIdle()
 
         assertEquals(listOf(2L), deletedIds)
+        assertEquals(before, row.getBoundsInRoot())
+    }
+
+    // 할부 회차 (#307)
+
+    private val round = item(9, "노트북").let {
+        it.copy(
+            transaction = it.transaction.copy(
+                paymentMethod = PaymentMethod.CARD,
+                installment = InstallmentRound(installmentId = 1, round = 2, months = 3)
+            )
+        )
+    }
+
+    @Test
+    fun swipeInstallment_asksOnceAndRowReturns() {
+        val intents = mutableListOf<HomeIntent>()
+        var target by mutableStateOf<InstallmentToDelete?>(null)
+        composeRule.setContent {
+            CashNoteTheme {
+                HomeScreen(
+                    state = HomeUiState(
+                        month = YearMonth.from(day),
+                        isLoading = false,
+                        dailyGroups = listOf(DailyTransactions(day, listOf(round))),
+                        installmentToDelete = target
+                    ),
+                    onIntent = {
+                        intents += it
+                        target = if (it is HomeIntent.DeleteRequested) {
+                            InstallmentToDelete(round.transaction, hasPastRounds = true)
+                        } else {
+                            null
+                        }
+                    }
+                )
+            }
+        }
+        // 화면에는 "할부 2/3회"이고, 스크린리더는 분수로 읽지 않는 문구를 쓴다
+        val row = composeRule.onNodeWithContentDescription("카드 · 할부 3회 중 2회차 · 노트북")
+        val before = row.getBoundsInRoot()
+
+        row.performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("3회차까지 모든 회차가 함께 삭제됩니다. 지난달 내역도 포함됩니다")
+            .assertExists()
+        composeRule.onNodeWithText("취소").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(
+            listOf(HomeIntent.DeleteRequested(9), HomeIntent.InstallmentDeleteDismissed),
+            intents
+        )
         assertEquals(before, row.getBoundsInRoot())
     }
 }

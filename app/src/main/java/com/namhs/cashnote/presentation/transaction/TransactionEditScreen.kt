@@ -191,6 +191,15 @@ private fun TransactionEditForm(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // 누른 회차가 아니라 산 날과 총 금액이 보이므로 할부 전체를 고친다고 먼저 알린다 (#307)
+        if (state.isInstallmentEdit) {
+            Text(
+                text = stringResource(R.string.installment_edit_guide),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
         TypeSelector(
             selected = state.type,
             onSelect = { onIntent(TransactionEditIntent.TypeChanged(it)) }
