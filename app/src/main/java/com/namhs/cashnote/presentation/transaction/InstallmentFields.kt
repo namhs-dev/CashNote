@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -165,20 +166,36 @@ private fun InstallmentTextField(
 private fun InterestFreeSummary(amounts: List<Long>) {
     val first = amounts.first()
     val rest = amounts.last()
-    Text(
-        text = if (first == rest) {
-            stringResource(R.string.installment_interest_free_summary_even, formatAmount(rest))
-        } else {
-            stringResource(
-                R.string.installment_interest_free_summary,
-                formatAmount(first),
-                formatAmount(rest)
-            )
-        },
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp)
-    )
+    SummaryBox {
+        Text(
+            text = if (first == rest) {
+                stringResource(R.string.installment_interest_free_summary_even, formatAmount(rest))
+            } else {
+                stringResource(
+                    R.string.installment_interest_free_summary,
+                    formatAmount(first),
+                    formatAmount(rest)
+                )
+            },
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
+}
+
+/** 계산 결과를 입력 칸과 구분해 보여 주는 옅은 배경 상자. 무이자·유이자가 함께 쓴다 (#315) */
+@Composable
+private fun SummaryBox(content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            content = content
+        )
+    }
 }
 
 /** 유이자 회차별 금액. 회차가 많으면 앞의 몇 회만 보여 주고 "모두 보기"로 펼친다 */
@@ -307,27 +324,18 @@ private fun InstallmentTotalBox(total: Long?, principal: Long?) {
     } else {
         (total - principal).takeIf { it >= 0 }
     }
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainer
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            TotalBoxRow(
-                labelRes = R.string.installment_total_payment_label,
-                amount = total,
-                style = MaterialTheme.typography.titleMedium
-            )
-            TotalBoxRow(
-                labelRes = R.string.installment_interest_label,
-                amount = interest,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+    SummaryBox {
+        TotalBoxRow(
+            labelRes = R.string.installment_total_payment_label,
+            amount = total,
+            style = MaterialTheme.typography.titleMedium
+        )
+        TotalBoxRow(
+            labelRes = R.string.installment_interest_label,
+            amount = interest,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
