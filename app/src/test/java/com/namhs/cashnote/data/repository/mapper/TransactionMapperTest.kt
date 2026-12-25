@@ -1,7 +1,9 @@
 package com.namhs.cashnote.data.repository.mapper
 
+import com.namhs.cashnote.data.local.dao.TransactionWithInstallmentMonths
 import com.namhs.cashnote.data.local.entity.TransactionEntity
 import com.namhs.cashnote.domain.model.ForeignAmount
+import com.namhs.cashnote.domain.model.InstallmentRound
 import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
@@ -99,5 +101,28 @@ class TransactionMapperTest {
         val partial = entity.copy(currencyCode = "USD", foreignAmount = null, appliedRate = null)
 
         assertNull(partial.toDomain().foreign)
+    }
+
+    // 할부 회차 (#307)
+
+    @Test
+    fun installmentRound_roundTrip() {
+        val round = InstallmentRound(installmentId = 5, round = 2, months = 3)
+        val second = domain.copy(installment = round)
+
+        val converted = second.toEntity()
+
+        assertEquals(5L, converted.installmentId)
+        assertEquals(2, converted.installmentRound)
+        assertEquals(second, TransactionWithInstallmentMonths(converted, 3).toDomain())
+    }
+
+    @Test
+    fun transactionWithoutInstallment_hasNoInstallmentColumns() {
+        val converted = domain.toEntity()
+
+        assertNull(converted.installmentId)
+        assertNull(converted.installmentRound)
+        assertNull(TransactionWithInstallmentMonths(converted, null).toDomain().installment)
     }
 }

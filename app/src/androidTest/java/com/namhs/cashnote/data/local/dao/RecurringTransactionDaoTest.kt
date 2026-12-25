@@ -154,8 +154,8 @@ class RecurringTransactionDaoTest {
 
         assertEquals(2, ids.size)
         assertEquals(dec25, dao.getById(id)?.lastRecordedDate)
-        assertEquals(nov25, database.transactionDao().getById(ids[0])?.date)
-        assertEquals(dec25, database.transactionDao().getById(ids[1])?.date)
+        assertEquals(nov25, database.transactionDao().getById(ids[0])?.transaction?.date)
+        assertEquals(dec25, database.transactionDao().getById(ids[1])?.transaction?.date)
     }
 
     @Test
@@ -271,7 +271,7 @@ class RecurringTransactionDaoTest {
 
         val transactionId = dao.recordPending(transaction(nov25), id, nov25)
 
-        assertEquals(nov25, database.transactionDao().getById(transactionId)?.date)
+        assertEquals(nov25, database.transactionDao().getById(transactionId)?.transaction?.date)
         assertEquals(listOf(id to dec25), pendingRows())
     }
 
