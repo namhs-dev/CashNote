@@ -9,6 +9,7 @@ import com.namhs.cashnote.domain.model.CardNotificationSource
 import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.model.ForeignAmount
+import com.namhs.cashnote.domain.model.InstallmentRound
 import com.namhs.cashnote.domain.model.NotificationSettings
 import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.PendingCardPayment
@@ -16,8 +17,10 @@ import com.namhs.cashnote.domain.model.RecurringAmountRequest
 import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
+import com.namhs.cashnote.domain.usecase.AddInstallmentUseCase
 import com.namhs.cashnote.domain.usecase.AddTransactionUseCase
 import com.namhs.cashnote.domain.usecase.CheckBudgetAlertUseCase
+import com.namhs.cashnote.domain.usecase.ConvertTransactionToInstallmentUseCase
 import com.namhs.cashnote.domain.usecase.GetBudgetStatusUseCase
 import com.namhs.cashnote.domain.usecase.GetCategoriesUseCase
 import com.namhs.cashnote.domain.usecase.GetDefaultCurrencyUseCase
@@ -37,6 +40,7 @@ import com.namhs.cashnote.testing.FakeBudgetRepository
 import com.namhs.cashnote.testing.FakeCardPaymentRepository
 import com.namhs.cashnote.testing.FakeCategoryRepository
 import com.namhs.cashnote.testing.FakeExchangeRateRepository
+import com.namhs.cashnote.testing.FakeInstallmentRepository
 import com.namhs.cashnote.testing.FakeNetworkMonitor
 import com.namhs.cashnote.testing.FakeNotifier
 import com.namhs.cashnote.testing.FakeRecurringTransactionRepository
@@ -90,6 +94,8 @@ class TransactionEditViewModelTest {
     )
 
     private val transactionRepository = FakeTransactionRepository(listOf(existing, existingForeign))
+    private val installmentRepository =
+        FakeInstallmentRepository(transactions = transactionRepository)
     private val categoryRepository = FakeCategoryRepository(listOf(food, transport, salary))
     private val exchangeRateRepository = FakeExchangeRateRepository()
     private val networkMonitor = FakeNetworkMonitor()
@@ -989,7 +995,9 @@ class TransactionEditViewModelTest {
         getRecurringTransaction = GetRecurringTransactionUseCase(recurringRepository),
         recordRecurringPayment = RecordRecurringPaymentUseCase(recurringRepository, notifier),
         getPendingCardPayment = GetPendingCardPaymentUseCase(cardPaymentRepository),
-        recordCardPayment = RecordCardPaymentUseCase(cardPaymentRepository)
+        recordCardPayment = RecordCardPaymentUseCase(cardPaymentRepository),
+        addInstallment = AddInstallmentUseCase(installmentRepository),
+        convertToInstallment = ConvertTransactionToInstallmentUseCase(installmentRepository)
     )
 
     // 예산 알림
@@ -1057,5 +1065,294 @@ class TransactionEditViewModelTest {
             )
         }
         assertTrue(notifier.budgetAlerts.isEmpty())
+    }
+
+    // 할부 (#307)
+
+    private fun TransactionEditViewModel.enterInstallment(
+        amount: String = "1000000",
+        months: String = "3",
+        rate: String? = null
+    ) {
+        onIntent(TransactionEditIntent.AmountChanged(amount))
+        onIntent(TransactionEditIntent.CategorySelected(food.id))
+        onIntent(TransactionEditIntent.DateSelected(LocalDate.of(2026, 12, 25)))
+        onIntent(TransactionEditIntent.InstallmentSelected(true))
+        onIntent(TransactionEditIntent.InstallmentMonthsChanged(months))
+        if (rate != null) {
+            onIntent(TransactionEditIntent.InstallmentInterestSelected(true))
+            onIntent(TransactionEditIntent.InstallmentRateChanged(rate))
+        }
+    }
+
+    private val recalculated =
+        TransactionEditSideEffect.ShowMessage(R.string.installment_recalculated)
+
+    @Test
+    fun installment_availableOnlyForKrwCardExpense() {
+        exchangeRateRepository.rates.value = listOf(usd)
+        val viewModel = viewModel()
+        assertTrue(viewModel.uiState.value.isInstallmentAvailable)
+
+        viewModel.onIntent(TransactionEditIntent.PaymentMethodSelected(PaymentMethod.CASH))
+        assertFalse(viewModel.uiState.value.isInstallmentAvailable)
+        viewModel.onIntent(TransactionEditIntent.PaymentMethodSelected(PaymentMethod.CARD))
+        viewModel.onIntent(TransactionEditIntent.TypeChanged(TransactionType.INCOME))
+        assertFalse(viewModel.uiState.value.isInstallmentAvailable)
+        viewModel.onIntent(TransactionEditIntent.TypeChanged(TransactionType.EXPENSE))
+        viewModel.onIntent(TransactionEditIntent.CurrencySelected("USD"))
+        assertFalse(viewModel.uiState.value.isInstallmentAvailable)
+        viewModel.onIntent(TransactionEditIntent.CurrencySelected(null))
+        assertTrue(viewModel.uiState.value.isInstallmentAvailable)
+    }
+
+    @Test
+    fun installment_notOfferedForRecurringAndCardPayment() {
+        val fromRecurring = viewModel(
+            recurringId = gasBill.id,
+            recurringDueDate = LocalDate.of(2026, 11, 20)
+        )
+        fromRecurring.onIntent(TransactionEditIntent.PaymentMethodSelected(PaymentMethod.CARD))
+
+        assertFalse(fromRecurring.uiState.value.isInstallmentAvailable)
+        assertFalse(viewModel(cardPaymentId = 1).uiState.value.isInstallmentAvailable)
+    }
+
+    @Test
+    fun installment_hiddenInputIsKeptButNotUsedForSaving() = runTest {
+        val viewModel = viewModel()
+        viewModel.enterInstallment()
+        viewModel.onIntent(TransactionEditIntent.PaymentMethodSelected(PaymentMethod.CASH))
+        assertEquals("3", viewModel.uiState.value.installment.monthsInput)
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(TransactionEditIntent.SaveClicked)
+            assertEquals(TransactionEditSideEffect.SaveCompleted, awaitItem())
+        }
+        assertTrue(installmentRepository.installments.isEmpty())
+        val saved = transactionRepository.added.single()
+        assertEquals(1_000_000L, saved.amount)
+        assertNull(saved.installment)
+    }
+
+    @Test
+    fun saveInstallment_interestFree_splitsByMonth() = runTest {
+        val viewModel = viewModel()
+        viewModel.enterInstallment()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(TransactionEditIntent.SaveClicked)
+            assertEquals(TransactionEditSideEffect.SaveCompleted, awaitItem())
+        }
+        val saved = installmentRepository.installments.values.single()
+        assertEquals(1_000_000L, saved.installment.totalAmount)
+        assertNull(saved.installment.interestRate)
+        assertEquals(listOf(333_334L, 333_333L, 333_333L), saved.rounds.map { it.amount })
+        assertEquals(LocalDate.of(2027, 2, 25), saved.rounds.last().date)
+        // 일반 거래로 따로 저장하지 않는다
+        assertTrue(transactionRepository.added.isEmpty())
+    }
+
+    @Test
+    fun saveInstallment_withInterest_usesEditedAmounts() = runTest {
+        val viewModel = viewModel()
+        viewModel.enterInstallment(rate = "15")
+        val input = viewModel.uiState.value.installment
+        assertEquals(listOf("345834", "341666", "337499"), input.roundAmountInputs)
+        assertEquals(1_024_999L, input.roundAmountsTotal)
+
+        viewModel.onIntent(TransactionEditIntent.InstallmentRoundAmountChanged(1, "341,700원"))
+        viewModel.sideEffect.test {
+            viewModel.onIntent(TransactionEditIntent.SaveClicked)
+            assertEquals(TransactionEditSideEffect.SaveCompleted, awaitItem())
+        }
+        val saved = installmentRepository.installments.values.single()
+        assertEquals(BigDecimal("15"), saved.installment.interestRate)
+        assertEquals(1_000_000L, saved.installment.totalAmount)
+        assertEquals(listOf(345_834L, 341_700L, 337_499L), saved.rounds.map { it.amount })
+    }
+
+    @Test
+    fun recalculation_afterEdit_notifiesOnce() = runTest {
+        val viewModel = viewModel()
+        viewModel.enterInstallment(rate = "15")
+        viewModel.onIntent(TransactionEditIntent.InstallmentRoundAmountChanged(0, "350000"))
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(TransactionEditIntent.AmountChanged("900000"))
+            assertEquals(recalculated, awaitItem())
+            viewModel.onIntent(TransactionEditIntent.AmountChanged("9000000"))
+            expectNoEvents()
+        }
+        assertFalse(viewModel.uiState.value.installment.isRoundAmountEdited)
+    }
+
+    @Test
+    fun recalculation_withoutEdit_isSilent() = runTest {
+        val viewModel = viewModel()
+        viewModel.enterInstallment(rate = "15")
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(TransactionEditIntent.InstallmentRateChanged("12"))
+            viewModel.onIntent(TransactionEditIntent.InstallmentMonthsChanged("6"))
+            expectNoEvents()
+        }
+        assertEquals(6, viewModel.uiState.value.installment.roundAmountInputs.size)
+    }
+
+    @Test
+    fun recalculation_whileRetypingMonths_notifiesWhenNewAmountsAppear() = runTest {
+        val viewModel = viewModel()
+        viewModel.enterInstallment(rate = "15")
+        viewModel.onIntent(TransactionEditIntent.InstallmentRoundAmountChanged(0, "350000"))
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(TransactionEditIntent.InstallmentMonthsChanged(""))
+            expectNoEvents()
+            viewModel.onIntent(TransactionEditIntent.InstallmentMonthsChanged("6"))
+            assertEquals(recalculated, awaitItem())
+        }
+    }
+
+    @Test
+    fun sameResult_keepsEditedAmounts() = runTest {
+        val viewModel = viewModel()
+        viewModel.enterInstallment(rate = "15")
+        viewModel.onIntent(TransactionEditIntent.InstallmentRoundAmountChanged(0, "350000"))
+
+        viewModel.sideEffect.test {
+            // 계산에 쓰지 않는 날짜와, 값이 같은 이자율은 고친 금액을 지우지 않는다
+            viewModel.onIntent(TransactionEditIntent.DateSelected(LocalDate.of(2026, 12, 1)))
+            viewModel.onIntent(TransactionEditIntent.InstallmentRateChanged("15."))
+            viewModel.onIntent(TransactionEditIntent.InstallmentInterestSelected(false))
+            viewModel.onIntent(TransactionEditIntent.InstallmentInterestSelected(true))
+            expectNoEvents()
+        }
+        assertEquals("350000", viewModel.uiState.value.installment.roundAmountInputs.first())
+    }
+
+    @Test
+    fun saveInstallment_invalidInput_showsErrorsAndSavesNothing() {
+        val viewModel = viewModel()
+        viewModel.enterInstallment(months = "1", rate = "")
+        viewModel.onIntent(TransactionEditIntent.SaveClicked)
+
+        var input = viewModel.uiState.value.installment
+        assertTrue(input.isMonthsError)
+        assertTrue(input.isInterestRateError)
+
+        // 고치면 오류가 사라진다
+        viewModel.onIntent(TransactionEditIntent.InstallmentMonthsChanged("3"))
+        viewModel.onIntent(TransactionEditIntent.InstallmentRateChanged("15"))
+        viewModel.onIntent(TransactionEditIntent.InstallmentRoundAmountChanged(2, ""))
+        assertFalse(viewModel.uiState.value.installment.hasError)
+        assertNull(viewModel.uiState.value.installment.roundAmountsTotal)
+
+        viewModel.onIntent(TransactionEditIntent.SaveClicked)
+        input = viewModel.uiState.value.installment
+        assertEquals(setOf(2), input.roundAmountErrors)
+
+        viewModel.onIntent(TransactionEditIntent.AmountChanged("2"))
+        viewModel.onIntent(TransactionEditIntent.SaveClicked)
+        assertTrue(viewModel.uiState.value.installment.isTotalTooSmall)
+        assertFalse(viewModel.uiState.value.isAmountError)
+        assertTrue(installmentRepository.installments.isEmpty())
+    }
+
+    @Test
+    fun overLimitInput_showsErrorBeforeSaving() {
+        val viewModel = viewModel()
+        viewModel.enterInstallment(months = "61", rate = "20.01")
+
+        val input = viewModel.uiState.value.installment
+        assertTrue(input.showsMonthsError)
+        assertTrue(input.showsInterestRateError)
+
+        viewModel.onIntent(TransactionEditIntent.InstallmentMonthsChanged("60"))
+        viewModel.onIntent(TransactionEditIntent.InstallmentRateChanged("20"))
+        assertFalse(viewModel.uiState.value.installment.showsMonthsError)
+        assertFalse(viewModel.uiState.value.installment.showsInterestRateError)
+    }
+
+    @Test
+    fun rateError_thenInterestFree_savesOnFirstClick() = runTest {
+        val viewModel = viewModel()
+        viewModel.enterInstallment(rate = "")
+        viewModel.onIntent(TransactionEditIntent.SaveClicked)
+        assertTrue(viewModel.uiState.value.installment.isInterestRateError)
+        viewModel.onIntent(TransactionEditIntent.InstallmentInterestSelected(false))
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(TransactionEditIntent.SaveClicked)
+            assertEquals(TransactionEditSideEffect.SaveCompleted, awaitItem())
+        }
+    }
+
+    // 저장된 카드 지출을 할부로 바꾸기
+
+    private val savedCard = existing.copy(id = 20, paymentMethod = PaymentMethod.CARD)
+
+    @Test
+    fun editPlainCardExpense_convertsToInstallmentFromOriginalDate() = runTest {
+        runBlocking { transactionRepository.add(savedCard) }
+        val viewModel = viewModel(transactionId = savedCard.id)
+        assertTrue(viewModel.uiState.value.isInstallmentAvailable)
+        viewModel.onIntent(TransactionEditIntent.InstallmentSelected(true))
+        viewModel.onIntent(TransactionEditIntent.InstallmentMonthsChanged("2"))
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(TransactionEditIntent.SaveClicked)
+            assertEquals(TransactionEditSideEffect.SaveCompleted, awaitItem())
+        }
+        assertNull(transactionRepository.getTransaction(savedCard.id))
+        val saved = installmentRepository.installments.values.single()
+        assertEquals(savedCard.date, saved.installment.firstDate)
+        assertEquals(savedCard.createdAt, saved.installment.createdAt)
+        assertEquals(savedCard.date, saved.rounds.first().date)
+        assertEquals("점심", saved.rounds.first().memo)
+        assertTrue(transactionRepository.updated.isEmpty())
+    }
+
+    @Test
+    fun editPlainCardExpense_deletedMeanwhile_showsMessageAndSavesNothing() = runTest {
+        runBlocking { transactionRepository.add(savedCard) }
+        val viewModel = viewModel(transactionId = savedCard.id)
+        viewModel.onIntent(TransactionEditIntent.InstallmentSelected(true))
+        viewModel.onIntent(TransactionEditIntent.InstallmentMonthsChanged("2"))
+        runBlocking { transactionRepository.delete(savedCard) }
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(TransactionEditIntent.SaveClicked)
+            assertEquals(
+                TransactionEditSideEffect.ShowMessage(R.string.transaction_not_found),
+                awaitItem()
+            )
+        }
+        assertTrue(installmentRepository.installments.isEmpty())
+        assertTrue(viewModel.uiState.value.isSaveEnabled)
+    }
+
+    @Test
+    fun saveInstallment_failure_showsMessageAndAllowsRetry() = runTest {
+        installmentRepository.failure = IOException("disk")
+        val viewModel = viewModel()
+        viewModel.enterInstallment()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(TransactionEditIntent.SaveClicked)
+            assertEquals(
+                TransactionEditSideEffect.ShowMessage(R.string.transaction_save_failed),
+                awaitItem()
+            )
+        }
+        assertTrue(viewModel.uiState.value.isSaveEnabled)
+    }
+
+    @Test
+    fun editInstallmentRound_doesNotOfferInstallmentInput() {
+        val round = savedCard.copy(installment = InstallmentRound(1, round = 2, months = 3))
+        runBlocking { transactionRepository.add(round) }
+
+        assertFalse(viewModel(transactionId = round.id).uiState.value.isInstallmentAvailable)
     }
 }

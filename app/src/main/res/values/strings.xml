@@ -338,6 +338,42 @@
     <string name="transaction_amount_label">금액</string>
     <string name="transaction_amount_suffix">원</string>
     <string name="transaction_amount_error">0보다 큰 금액을 입력해 주세요</string>
+    <!-- 할부 입력 (#307) -->
+    <string name="installment_total_amount_label">총 금액</string>
+    <!-- 버튼 묶음의 스크린리더 설명. 화면에는 보이지 않는다 -->
+    <string name="installment_payment_type_label">결제 방식</string>
+    <string name="installment_lump_sum">일시불</string>
+    <string name="installment_installment">할부</string>
+    <string name="installment_interest_type_label">할부 이자</string>
+    <string name="installment_interest_free">무이자</string>
+    <string name="installment_with_interest">유이자</string>
+    <string name="installment_months_label">할부 개월 수</string>
+    <string name="installment_months_suffix">개월</string>
+    <string name="installment_months_placeholder">예: 3</string>
+    <string name="installment_months_error">2~60개월로 입력해 주세요</string>
+    <string name="installment_rate_label">연 이자율</string>
+    <string name="installment_rate_suffix">%</string>
+    <string name="installment_rate_placeholder">예: 15</string>
+    <string name="installment_rate_error">0보다 크고 20% 이하로 입력해 주세요</string>
+    <string name="installment_total_too_small">할부로 나누기에는 금액이 너무 작습니다</string>
+    <!-- 무이자 회차 금액. %1$s: 1회차 금액, %2$s: 2회차부터의 금액 -->
+    <string name="installment_interest_free_summary">1회 %1$s원, 2회부터 %2$s원씩</string>
+    <string name="installment_interest_free_summary_even">매달 %1$s원씩</string>
+    <string name="installment_rounds_title">회차별 예상 금액</string>
+    <string name="installment_rounds_info">남은 원금에 이자율을 적용한 예상 금액입니다. 카드 명세서와 다르면 직접 고쳐 주세요</string>
+    <string name="installment_rounds_info_description">회차별 예상 금액 설명</string>
+    <!-- %1$d: 회차, %2$s: 날짜 -->
+    <string name="installment_round_label">%1$d회 · %2$s</string>
+    <!-- 회차 금액 칸의 스크린리더 문구. %1$d: 회차, %2$s: 날짜, %3$s: 금액(쉼표 포함) -->
+    <string name="installment_round_description">%1$d회차, %2$s, %3$s원</string>
+    <string name="installment_round_description_empty">%1$d회차, %2$s, 금액 없음</string>
+    <string name="installment_round_date_pattern">M월 d일</string>
+    <string name="installment_round_date_pattern_with_year">yyyy년 M월 d일</string>
+    <string name="installment_show_all_rounds">모두 보기</string>
+    <!-- 회차 금액의 합계. %1$s: 합계, %2$s: 이자 -->
+    <string name="installment_rounds_total_with_interest">총 %1$s원 (이자 %2$s원)</string>
+    <string name="installment_rounds_total">총 %1$s원</string>
+    <string name="installment_recalculated">회차 금액을 다시 계산했습니다</string>
     <string name="transaction_category_label">카테고리</string>
     <string name="transaction_category_error">카테고리를 선택해 주세요</string>
     <string name="transaction_date_label">날짜</string>

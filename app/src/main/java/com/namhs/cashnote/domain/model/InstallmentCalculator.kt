@@ -25,12 +25,19 @@ object InstallmentCalculator {
     const val MIN_MONTHS = 2
     const val MAX_MONTHS = 60
 
+    /** 입력받는 연 이자율(%) 상한. 카드 할부 수수료는 법정 최고금리를 넘지 않으므로 더 크면 오타로 본다 */
+    val MAX_INTEREST_RATE: BigDecimal = BigDecimal(20)
+
     // 연 이자율(%)을 한 달 비율로 바꿀 때 나누는 값: 100(퍼센트) × 12(개월)
     private val MONTHLY_RATE_DIVISOR = BigDecimal(1_200)
 
     /** 개월 수가 범위 안이고 회차마다 원금이 1원 이상인지 */
     fun canSplit(totalAmount: Long, months: Int): Boolean =
         months in MIN_MONTHS..MAX_MONTHS && totalAmount >= months
+
+    /** 유이자로 입력할 수 있는 이자율인지. 0보다 크고 [MAX_INTEREST_RATE] 이하 */
+    fun isValidInterestRate(rate: BigDecimal): Boolean =
+        rate.signum() > 0 && rate <= MAX_INTEREST_RATE
 
     /**
      * 1회차부터 순서대로 회차별 금액을 계산한다. 원금의 합은 항상 [totalAmount]와 같다.
