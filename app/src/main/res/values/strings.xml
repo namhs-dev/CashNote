@@ -508,8 +508,8 @@
 
     <string name="whats_new_title">새로워진 점</string>
     <string-array name="whats_new">
-        <item>카드 지출을 할부로 나눠 기록할 수 있어요. 내역 입력에서 카드를 고르고 할부를 눌러 보세요</item>
-        <item>카테고리 순서를 끌어서 바꾸거나 내역을 밀 때, Android 13 이하에서도 진동해요</item>
+        <item>카드 할부 기록 추가</item>
+        <item>위젯 금액 표시 개선</item>
     </string-array>
 
     <!-- 설정 > 빠른 기록 방법 (#247). 따옴표 안에는 위젯·타일·바로가기의 실제 이름을 넣는다 -->
