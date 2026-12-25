@@ -84,6 +84,14 @@ class InstallmentCalculatorTest {
         }
     }
 
+    @Test
+    fun isValidInterestRate_acceptsAboveZeroUpTo20() {
+        assertFalse(InstallmentCalculator.isValidInterestRate(BigDecimal("0")))
+        assertTrue(InstallmentCalculator.isValidInterestRate(BigDecimal("0.01")))
+        assertTrue(InstallmentCalculator.isValidInterestRate(BigDecimal("20.00")))
+        assertFalse(InstallmentCalculator.isValidInterestRate(BigDecimal("20.01")))
+    }
+
     // 날짜
 
     @Test

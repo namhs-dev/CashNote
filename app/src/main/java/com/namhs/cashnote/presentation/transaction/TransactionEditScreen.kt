@@ -5,11 +5,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -140,7 +142,16 @@ fun TransactionEditScreen(
                 }
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = {
+            // 금액을 고치는 중에 뜨는 안내가 키보드에 가리지 않게 한다 (#307).
+            // 하단 시스템 바 여백은 Scaffold가 이미 준다
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .consumeWindowInsets(WindowInsets.navigationBars)
+                    .imePadding()
+            )
+        }
     ) { innerPadding ->
         if (state.isLoading) {
             Box(
@@ -208,6 +219,8 @@ private fun TransactionEditForm(
             }
             AmountSupportingText(state = state)
         }
+
+        if (state.isInstallmentAvailable) InstallmentFields(state = state, onIntent = onIntent)
 
         CategorySelector(
             categories = state.categories,
@@ -318,7 +331,17 @@ private fun AmountField(
         onValueChange = onAmountChange,
         // 안내 문구는 통화 칸까지 걸친 아래 줄(AmountSupportingText)에 두므로, 스크린리더에는 여기서 오류를 알린다
         modifier = modifier.semantics { if (errorText != null) error(errorText) },
-        label = { Text(stringResource(R.string.transaction_amount_label)) },
+        label = {
+            Text(
+                stringResource(
+                    if (state.usesInstallment) {
+                        R.string.installment_total_amount_label
+                    } else {
+                        R.string.transaction_amount_label
+                    }
+                )
+            )
+        },
         suffix = { Text(code ?: stringResource(R.string.transaction_amount_suffix)) },
         isError = errorText != null,
         keyboardOptions = KeyboardOptions(
@@ -332,6 +355,9 @@ private fun AmountField(
 @Composable
 private fun amountErrorText(state: TransactionEditUiState): String? = when {
     state.isAmountError -> stringResource(R.string.transaction_amount_error)
+
+    state.usesInstallment && state.installment.isTotalTooSmall ->
+        stringResource(R.string.installment_total_too_small)
 
     state.isRateUnavailableOffline ->
         stringResource(R.string.transaction_rate_unavailable_offline)
