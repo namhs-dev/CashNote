@@ -4,6 +4,8 @@ import android.content.res.Configuration
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,6 +16,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,11 +27,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -85,7 +92,13 @@ internal fun InstallmentFields(
                         .takeIf { input.showsInterestRateError },
                     keyboardType = KeyboardType.Decimal
                 )
-                if (state.showsRoundAmounts) RoundAmounts(state = state, onIntent = onIntent)
+                if (state.showsRoundAmounts) {
+                    InstallmentTotalBox(
+                        total = input.roundAmountsTotal,
+                        principal = state.amountInput.toLongOrNull()
+                    )
+                    RoundAmounts(state = state, onIntent = onIntent)
+                }
             } else {
                 state.interestFreeAmounts?.let { InterestFreeSummary(amounts = it) }
             }
@@ -153,20 +166,36 @@ private fun InstallmentTextField(
 private fun InterestFreeSummary(amounts: List<Long>) {
     val first = amounts.first()
     val rest = amounts.last()
-    Text(
-        text = if (first == rest) {
-            stringResource(R.string.installment_interest_free_summary_even, formatAmount(rest))
-        } else {
-            stringResource(
-                R.string.installment_interest_free_summary,
-                formatAmount(first),
-                formatAmount(rest)
-            )
-        },
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp)
-    )
+    SummaryBox {
+        Text(
+            text = if (first == rest) {
+                stringResource(R.string.installment_interest_free_summary_even, formatAmount(rest))
+            } else {
+                stringResource(
+                    R.string.installment_interest_free_summary,
+                    formatAmount(first),
+                    formatAmount(rest)
+                )
+            },
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
+}
+
+/** 계산 결과를 입력 칸과 구분해 보여 주는 옅은 배경 상자. 무이자·유이자가 함께 쓴다 (#315) */
+@Composable
+private fun SummaryBox(content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            content = content
+        )
+    }
 }
 
 /** 유이자 회차별 금액. 회차가 많으면 앞의 몇 회만 보여 주고 "모두 보기"로 펼친다 */
@@ -211,10 +240,6 @@ private fun RoundAmounts(state: TransactionEditUiState, onIntent: (TransactionEd
                 Text(stringResource(R.string.installment_show_all_rounds))
             }
         }
-        RoundAmountsTotal(
-            total = input.roundAmountsTotal,
-            principal = state.amountInput.toLongOrNull()
-        )
     }
 }
 
@@ -286,24 +311,66 @@ private fun RoundAmountRow(
     }
 }
 
-/** "총 1,024,999원 (이자 24,999원)". 총 금액 칸은 원금이라 회차 합계와 다르므로 함께 보여 준다 */
+/**
+ * 회차 금액의 합계와 이자. 총 금액 칸은 원금이라 합계와 다르므로 따로 보여 준다 (#315).
+ *
+ * 아래 회차 금액을 고치는 동안 입력 칸이 위아래로 움직이지 않도록, 계산할 수 없어도 줄은 남기고 "-"로 둔다
+ */
 @Composable
-private fun RoundAmountsTotal(total: Long?, principal: Long?) {
-    if (total == null || principal == null) return
-    val interest = total - principal
-    Text(
-        text = if (interest >= 0) {
-            stringResource(
-                R.string.installment_rounds_total_with_interest,
-                formatAmount(total),
-                formatAmount(interest)
+private fun InstallmentTotalBox(total: Long?, principal: Long?) {
+    // 회차 금액을 원금보다 적게 고쳤으면 이자를 말할 수 없다
+    val interest = if (total == null || principal == null) {
+        null
+    } else {
+        (total - principal).takeIf { it >= 0 }
+    }
+    SummaryBox {
+        TotalBoxRow(
+            labelRes = R.string.installment_total_payment_label,
+            amount = total,
+            style = MaterialTheme.typography.titleMedium
+        )
+        TotalBoxRow(
+            labelRes = R.string.installment_interest_label,
+            amount = interest,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/** 왼쪽 이름, 오른쪽 금액. 큰 글꼴에서 한 줄에 안 들어가면 금액을 다음 줄로 내린다 */
+@Composable
+private fun TotalBoxRow(
+    @StringRes labelRes: Int,
+    amount: Long?,
+    style: TextStyle,
+    color: Color = Color.Unspecified
+) {
+    val unavailable = stringResource(R.string.installment_amount_unavailable_description)
+    FlowRow(
+        // 스크린리더가 "총 납부 금액, 1,024,999원"처럼 한 번에 읽도록 묶는다
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(text = stringResource(labelRes), style = style, color = color)
+        if (amount == null) {
+            Text(
+                text = stringResource(R.string.installment_amount_unavailable),
+                style = style,
+                color = color,
+                modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(unavailable) }
             )
         } else {
-            // 회차 금액을 원금보다 적게 고쳤으면 이자를 말할 수 없다
-            stringResource(R.string.installment_rounds_total, formatAmount(total))
-        },
-        style = MaterialTheme.typography.bodyMedium
-    )
+            Text(
+                text = stringResource(R.string.home_amount, formatAmount(amount)),
+                style = style,
+                color = color
+            )
+        }
+    }
 }
 
 /** 이 개월 수까지는 접지 않고 모두 보여 준다 */
@@ -313,6 +380,7 @@ private const val MAX_ROUNDS_WITHOUT_COLLAPSE = 6
 private const val COLLAPSED_ROUNDS = 3
 
 @Preview(name = "할부 유이자", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Preview(name = "할부 유이자 · 다크", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Preview(name = "할부 유이자 · 글꼴 2배", fontScale = 2f)
 @Composable
 private fun InstallmentFieldsPreview() {
