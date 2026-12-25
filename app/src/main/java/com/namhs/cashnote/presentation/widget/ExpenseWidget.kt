@@ -11,10 +11,13 @@ import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
+import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.appWidgetBackground
+import androidx.glance.appwidget.components.CircleIconButton
 import androidx.glance.appwidget.components.FilledButton
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
@@ -51,6 +54,9 @@ import kotlinx.coroutines.flow.first
  * 위젯이 떠 있지 않을 때의 변경은 [ExpenseWidgetRefresher]가 updateAll로 다시 그린다
  */
 class ExpenseWidget : GlanceAppWidget() {
+    // 크기에 맞춰 버튼과 글자를 정하려고 실제 크기를 받는다 (#316)
+    override val sizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val entryPoint = EntryPointAccessors.fromApplication(
             context.applicationContext,
@@ -71,10 +77,25 @@ class ExpenseWidget : GlanceAppWidget() {
 /** 앱과 같은 초록 팔레트. 앱이 동적 색상을 쓰지 않으므로 위젯도 쓰지 않는다. 라이트·다크는 시스템을 따른다 */
 private val ExpenseWidgetColors = ColorProviders(light = LightColorScheme, dark = DarkColorScheme)
 
-/** 왼쪽에 "12월 지출"·금액·예산, 오른쪽에 [+ 추가] */
+/** 왼쪽에 "12월 지출"·금액·예산, 오른쪽에 [+ 추가]. 폭이 좁으면 [+]만 보인다 */
 @Composable
 fun ExpenseWidgetContent(state: ExpenseWidgetState) {
     val context = LocalContext.current
+    val amountText = if (state.isAmountHidden) {
+        context.getString(R.string.widget_locked)
+    } else {
+        context.getString(R.string.widget_amount, formatAmount(state.expense))
+    }
+    val monthText = context.getString(R.string.widget_expense_month, state.month.monthValue)
+    val budgetText = budgetText(context, state.budget)
+    val layout = expenseWidgetLayout(
+        widgetSize = LocalSize.current,
+        amountText = amountText,
+        monthText = monthText,
+        budgetText = budgetText,
+        addText = context.getString(R.string.widget_add),
+        measurer = widgetTextMeasurer(context)
+    )
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = GlanceModifier
@@ -84,61 +105,80 @@ fun ExpenseWidgetContent(state: ExpenseWidgetState) {
             .cornerRadius(16.dp)
             .background(ImageProvider(R.drawable.widget_background))
             .clickable(actionStartActivity(AppLaunchIntents.createHome(context)))
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = WIDGET_HORIZONTAL_PADDING, vertical = WIDGET_VERTICAL_PADDING)
     ) {
         Column(modifier = GlanceModifier.defaultWeight()) {
             Text(
-                text = context.getString(R.string.widget_expense_month, state.month.monthValue),
-                style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
+                text = monthText,
+                style = TextStyle(
+                    color = GlanceTheme.colors.onSurfaceVariant,
+                    fontSize = layout.monthFontSize.sp
+                ),
                 maxLines = 1
             )
-            val amountText = if (state.isAmountHidden) {
-                context.getString(R.string.widget_locked)
-            } else {
-                context.getString(R.string.widget_amount, formatAmount(state.expense))
-            }
             Text(
                 text = amountText,
                 style = TextStyle(
                     color = GlanceTheme.colors.onSurface,
-                    fontSize = 20.sp,
+                    fontSize = layout.amountFontSize.sp,
                     fontWeight = FontWeight.Bold
                 ),
                 maxLines = 1
             )
-            BudgetLine(state.budget)
+            if (budgetText != null) {
+                Text(
+                    text = budgetText,
+                    style = TextStyle(
+                        color = if (state.budget is WidgetBudget.Exceeded) {
+                            GlanceTheme.colors.error
+                        } else {
+                            GlanceTheme.colors.onSurfaceVariant
+                        },
+                        fontSize = layout.budgetFontSize.sp
+                    ),
+                    maxLines = 1
+                )
+            }
         }
-        Spacer(modifier = GlanceModifier.width(8.dp))
+        Spacer(modifier = GlanceModifier.width(WIDGET_BUTTON_GAP))
+        AddButton(isCompact = layout.isCompact)
+    }
+}
+
+/** 새 내역 입력을 여는 버튼. 모양이 달라도 화면 읽기는 "내역 추가"로 읽는다 */
+@Composable
+private fun AddButton(isCompact: Boolean) {
+    val context = LocalContext.current
+    val description = context.getString(R.string.action_add_transaction)
+    val onClick = actionStartActivity(
+        AppLaunchIntents.create(context, AppLaunchTarget.NEW_TRANSACTION)
+    )
+    if (isCompact) {
+        CircleIconButton(
+            imageProvider = ImageProvider(R.drawable.ic_add),
+            contentDescription = description,
+            onClick = onClick,
+            backgroundColor = GlanceTheme.colors.primary,
+            contentColor = GlanceTheme.colors.onPrimary
+        )
+    } else {
         FilledButton(
             text = context.getString(R.string.widget_add),
-            onClick = actionStartActivity(
-                AppLaunchIntents.create(context, AppLaunchTarget.NEW_TRANSACTION)
-            ),
+            onClick = onClick,
             icon = ImageProvider(R.drawable.ic_add),
             maxLines = 1,
-            modifier = GlanceModifier.semantics {
-                contentDescription = context.getString(R.string.action_add_transaction)
-            }
+            modifier = GlanceModifier.semantics { contentDescription = description }
         )
     }
 }
 
-/** 남은 예산이나 초과 금액. 예산이 없으면 아무것도 그리지 않는다 */
-@Composable
-private fun BudgetLine(budget: WidgetBudget) {
-    val context = LocalContext.current
-    val (text, color) = when (budget) {
-        WidgetBudget.None -> return
+/** 남은 예산이나 초과 금액. 예산이 없으면 null */
+private fun budgetText(context: Context, budget: WidgetBudget): String? = when (budget) {
+    WidgetBudget.None -> null
 
-        is WidgetBudget.Remaining -> context.getString(
-            R.string.widget_budget_remaining,
-            formatAmount(budget.amount)
-        ) to GlanceTheme.colors.onSurfaceVariant
+    is WidgetBudget.Remaining ->
+        context.getString(R.string.widget_budget_remaining, formatAmount(budget.amount))
 
-        is WidgetBudget.Exceeded -> context.getString(
-            R.string.widget_budget_exceeded,
-            formatAmount(budget.amount)
-        ) to GlanceTheme.colors.error
-    }
-    Text(text = text, style = TextStyle(color = color, fontSize = 12.sp), maxLines = 1)
+    is WidgetBudget.Exceeded ->
+        context.getString(R.string.widget_budget_exceeded, formatAmount(budget.amount))
 }
