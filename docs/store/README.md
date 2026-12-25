@@ -4,11 +4,11 @@
 
 | 파일 | 화면 |
 |---|---|
-| `screenshots/01-home.png` | 내역: 월 합계·예산, 외화 거래 |
+| `screenshots/01-home.png` | 내역: 월 합계·예산, 외화 거래, 반복 거래 금액 입력 대기 |
 | `screenshots/02-foreign-edit.png` | 입력: 외화(USD)를 원화로 환산 |
 | `screenshots/03-statistics.png` | 통계: 카테고리별 지출 도넛 차트 |
 | `screenshots/04-category-manage.png` | 카테고리 관리 |
-| `screenshots/05-home-dark.png` | 내역 다크 모드 |
+| `screenshots/05-home-dark.png` | 내역 다크 모드: 예산 80% 경고, 카드 결제 기록 대기 |
 | `screenshots/06-recurring.png` | 반복 거래: 매달 결제일 자동 기록, 금액 변동은 알림 후 입력 |
 | `screenshots/07-card-payment.png` | 카드 결제 기록 대기: 카드 결제 알림에서 찾은 금액을 확인 후 기록 |
 | `screenshots/08-quick-record.png` | 빠른 기록 방법: 앱을 열지 않고 위젯·타일·바로가기·알림창·카드 결제 알림으로 기록 |

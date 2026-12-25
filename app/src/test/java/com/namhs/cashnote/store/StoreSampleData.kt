@@ -110,10 +110,17 @@ object StoreSampleData {
     val homeLight = home.copy(pendingCard = pendingPayment)
 
     /**
-     * 05 내역 다크. "카드 결제 N건 기록 대기" 카드 하나만 두어 다음 장(07 카드 결제 대기 목록)과 잇는다.
-     * 수는 07 목록과 같다. 카드 둘 다 두면 외화 거래 두 줄이 추가(+) 버튼에 가려진다 (#248)
+     * 05 내역 다크. 스토어 마지막 장. 01과 겹치지 않게 예산 80% 경고(85% 사용)를 보여 준다 (#304).
+     * 지출은 통계(03)와 같아야 하므로 예산만 낮춘다.
+     * 경고 문구만큼 목록이 내려와, 17일에 외화 거래를 한 건만 두어 외화 금액이 추가(+) 버튼에 가려지지 않게 한다.
+     * "카드 결제 N건 기록 대기" 카드의 수는 07 목록과 같다 (#248)
      */
-    val homeDark = home.copy(cardPaymentCard = PendingPaymentCard(count = 3, isVisible = true))
+    val homeDark = home.copy(
+        dailyGroups = listOf(day(17, item(2, 36_248, shopping, "해외 직구 책", 17, foreign = bookUsd))) +
+            home.dailyGroups.drop(1),
+        budget = BudgetStatus(budget = 1_400_000, spent = TOTAL_EXPENSE),
+        cardPaymentCard = PendingPaymentCard(count = 3, isVisible = true)
+    )
 
     val foreignEdit = TransactionEditUiState(
         amountInput = "24.99",

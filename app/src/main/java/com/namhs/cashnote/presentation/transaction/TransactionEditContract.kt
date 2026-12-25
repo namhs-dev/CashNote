@@ -5,6 +5,7 @@ import com.namhs.cashnote.domain.model.CardCompany
 import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.model.ForeignAmount
+import com.namhs.cashnote.domain.model.InstallmentCalculator
 import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.TransactionType
 import java.math.BigDecimal
@@ -51,8 +52,41 @@ data class TransactionEditUiState(
     val isAmountError: Boolean = false,
     /** 저장 시 카테고리를 고르지 않았다 */
     val isCategoryError: Boolean = false,
+    /** 저장된 할부 회차를 열어 할부 전체를 고치는 중인지 (#307) */
+    val isInstallmentEdit: Boolean = false,
+    /** 할부 입력값. 할부를 고를 수 없는 조건이 되면 숨기기만 하고 값은 남겨 둔다 (#307) */
+    val installment: InstallmentInput = InstallmentInput(),
     val isSaving: Boolean = false
 ) {
+    /** 할부를 고를 수 있는 조건인지: 카드·지출·원화 */
+    val isInstallmentAvailable: Boolean
+        get() = installment.isSupported && paymentMethod == PaymentMethod.CARD &&
+            type == TransactionType.EXPENSE && currencyCode == null
+
+    /** 할부로 저장할지. 숨겨진 할부 입력은 저장에 쓰지 않는다 */
+    val usesInstallment: Boolean
+        get() = isInstallmentAvailable && installment.isSelected
+
+    /** 총 금액·개월 수로 계산한 무이자 회차 금액. 입력이 모자라거나 잘못됐으면 null */
+    val interestFreeAmounts: List<Long>?
+        get() = calculateRoundAmounts(interestRate = null)
+
+    /** 이자율까지 넣어 계산한 유이자 회차 예상 금액. 입력이 모자라거나 잘못됐으면 null */
+    val estimatedAmounts: List<Long>?
+        get() = installment.validInterestRate?.let(::calculateRoundAmounts)
+
+    /** 고칠 수 있는 회차별 금액 목록이 보이는지 */
+    val showsRoundAmounts: Boolean
+        get() = usesInstallment && installment.hasInterest &&
+            installment.roundAmountInputs.isNotEmpty()
+
+    private fun calculateRoundAmounts(interestRate: BigDecimal?): List<Long>? {
+        val total = amountInput.toLongOrNull() ?: return null
+        val months = installment.months ?: return null
+        if (!InstallmentCalculator.canSplit(total, months)) return null
+        return InstallmentCalculator.payments(total, months, interestRate).map { it.amount }
+    }
+
     /** 메모 칸 아래 "○○카드 결제 내용을 입력하세요" 안내의 카드사. 카드 결제 대기에서 열었고 메모가 비어 있을 때만 있다 (#130) */
     val memoHintCompany: CardCompany?
         get() = cardCompany?.takeIf { memo.isEmpty() }
@@ -87,6 +121,67 @@ data class TransactionEditUiState(
         }
 }
 
+/** 할부 입력값 (#307) */
+data class InstallmentInput(
+    /**
+     * 이 화면에서 할부를 다룰 수 있는지. 반복 거래·카드 결제 대기에서 열었으면 false다.
+     */
+    val isSupported: Boolean = true,
+    /** true면 할부, false면 일시불 */
+    val isSelected: Boolean = false,
+    val monthsInput: String = "",
+    /** true면 유이자, false면 무이자 */
+    val hasInterest: Boolean = false,
+    /** 연 이자율(%) 입력값 */
+    val interestRateInput: String = "",
+    /** 유이자 회차별 금액 입력값. 계산한 예상 금액으로 채우고 사용자가 고칠 수 있다 */
+    val roundAmountInputs: List<String> = emptyList(),
+    /** 회차 금액을 직접 고쳤는지 */
+    val isRoundAmountEdited: Boolean = false,
+    /** 저장 시 개월 수가 비었거나 범위를 벗어났다 */
+    val isMonthsError: Boolean = false,
+    /** 저장 시 이자율이 비었거나 범위를 벗어났다 */
+    val isInterestRateError: Boolean = false,
+    /** 저장 시 총 금액이 개월 수보다 작아 나눌 수 없었다 */
+    val isTotalTooSmall: Boolean = false,
+    /** 저장 시 금액이 비었거나 0이었던 회차 금액의 위치(0부터) */
+    val roundAmountErrors: Set<Int> = emptySet()
+) {
+    /** 저장을 막는 오류가 있는지 */
+    val hasError: Boolean
+        get() = isMonthsError || isInterestRateError || isTotalTooSmall ||
+            roundAmountErrors.isNotEmpty()
+
+    val months: Int?
+        get() = monthsInput.toIntOrNull()
+
+    val isMonthsValid: Boolean
+        get() = months in InstallmentCalculator.MIN_MONTHS..InstallmentCalculator.MAX_MONTHS
+
+    /** 범위 안의 이자율. 비었거나 범위를 벗어나면 null */
+    val validInterestRate: BigDecimal?
+        get() = interestRateInput.toBigDecimalOrNull()
+            ?.takeIf(InstallmentCalculator::isValidInterestRate)
+
+    /** 상한을 넘으면 더 입력해도 맞아질 수 없으므로 저장 전에도 알린다 */
+    val showsMonthsError: Boolean
+        get() = isMonthsError || (months ?: 0) > InstallmentCalculator.MAX_MONTHS
+
+    val showsInterestRateError: Boolean
+        get() = isInterestRateError ||
+            interestRateInput.toBigDecimalOrNull()
+                ?.let { it > InstallmentCalculator.MAX_INTEREST_RATE } == true
+
+    /** 회차 금액의 합계. 하나라도 비었거나 0이면 null */
+    val roundAmountsTotal: Long?
+        get() = validRoundAmounts?.sum()
+
+    val validRoundAmounts: List<Long>?
+        get() = roundAmountInputs.map { it.toLongOrNull()?.takeIf { amount -> amount > 0 } }
+            .takeIf { it.isNotEmpty() && null !in it }
+            ?.filterNotNull()
+}
+
 /** 거래 입력·수정 화면에서 발생하는 사용자 의도 */
 sealed interface TransactionEditIntent {
     data class AmountChanged(val input: String) : TransactionEditIntent
@@ -103,6 +198,20 @@ sealed interface TransactionEditIntent {
     data class MemoChanged(val memo: String) : TransactionEditIntent
 
     data class PaymentMethodSelected(val paymentMethod: PaymentMethod) : TransactionEditIntent
+
+    /** 일시불·할부 선택 (#307) */
+    data class InstallmentSelected(val isInstallment: Boolean) : TransactionEditIntent
+
+    data class InstallmentMonthsChanged(val input: String) : TransactionEditIntent
+
+    /** 무이자·유이자 선택 */
+    data class InstallmentInterestSelected(val hasInterest: Boolean) : TransactionEditIntent
+
+    data class InstallmentRateChanged(val input: String) : TransactionEditIntent
+
+    /** [index]번째(0부터) 회차 금액을 직접 고침 */
+    data class InstallmentRoundAmountChanged(val index: Int, val input: String) :
+        TransactionEditIntent
 
     data object SaveClicked : TransactionEditIntent
 

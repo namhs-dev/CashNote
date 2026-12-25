@@ -5,6 +5,7 @@ import com.namhs.cashnote.domain.model.BudgetStatus
 import com.namhs.cashnote.domain.model.CardCancelNotice
 import com.namhs.cashnote.domain.model.MonthlySummary
 import com.namhs.cashnote.domain.model.PendingPaymentCard
+import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionWithCategory
 import java.time.LocalDate
 import java.time.YearMonth
@@ -29,12 +30,22 @@ data class HomeUiState(
     /** 위쪽의 "카드 결제 N건 기록 대기" 카드 (#130). 표시 중인 월과 상관없다 */
     val cardPaymentCard: PendingPaymentCard = PendingPaymentCard(),
     /** 맨 위의 카드 결제 취소 안내 한 줄 (#130). 가장 최근 1건이고, 없으면 null */
-    val cancelNotice: CardCancelNotice? = null
+    val cancelNotice: CardCancelNotice? = null,
+    /** 삭제 확인 창에 띄운 할부. 창이 없으면 null (#307) */
+    val installmentToDelete: InstallmentToDelete? = null
 ) {
     /** 불러오기가 끝났는데 거래가 하나도 없다 */
     val isEmpty: Boolean
         get() = !isLoading && dailyGroups.isEmpty()
 }
+
+/**
+ * 삭제 확인을 기다리는 할부 (#307)
+ *
+ * @property transaction 사용자가 민 회차
+ * @property hasPastRounds 이번 달보다 앞선 달의 회차도 함께 지워지는지
+ */
+data class InstallmentToDelete(val transaction: Transaction, val hasPastRounds: Boolean)
 
 /** 같은 날짜의 거래 묶음 */
 data class DailyTransactions(val date: LocalDate, val items: List<TransactionWithCategory>)
@@ -78,10 +89,16 @@ sealed interface HomeIntent {
     /** 상단 바의 다음 달 버튼 */
     data object NextMonthClicked : HomeIntent
 
-    /** 항목을 밀어 삭제 */
+    /** 항목을 밀어 삭제. 할부 회차면 먼저 확인 창을 띄운다 */
     data class DeleteRequested(val transactionId: Long) : HomeIntent
 
-    /** 스낵바의 실행 취소. 마지막으로 삭제한 거래를 되돌린다 */
+    /** 할부 삭제 확인. 모든 회차를 지운다 (#307) */
+    data object InstallmentDeleteConfirmed : HomeIntent
+
+    /** 할부 삭제 취소 */
+    data object InstallmentDeleteDismissed : HomeIntent
+
+    /** 스낵바의 실행 취소. 마지막으로 삭제한 거래나 할부 전체를 되돌린다 */
     data object UndoDeleteClicked : HomeIntent
 
     /** 요약 카드의 예산 영역. 예산 입력 다이얼로그를 연다 */
@@ -130,7 +147,7 @@ sealed interface HomeSideEffect {
     data class ScrollToDate(val date: LocalDate) : HomeSideEffect
 
     /** 삭제 완료. 실행 취소 스낵바를 띄운다 */
-    data object ShowDeleteUndo : HomeSideEffect
+    data class ShowDeleteUndo(@StringRes val messageRes: Int) : HomeSideEffect
 
     /**
      * 실행 취소로 되살린 거래가 화면 위에 가려져 있으면 그 날짜 묶음까지 스크롤한다 (#245).

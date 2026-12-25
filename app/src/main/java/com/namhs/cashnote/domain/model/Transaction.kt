@@ -27,5 +27,7 @@ data class Transaction(
      * 결제수단. 기본값은 결제수단을 기록하기 전에 저장한 거래와 같은 [PaymentMethod.OTHER]다.
      * 새 거래 입력 화면은 카드로 시작한다
      */
-    val paymentMethod: PaymentMethod = PaymentMethod.OTHER
+    val paymentMethod: PaymentMethod = PaymentMethod.OTHER,
+    /** 할부의 몇 번째 회차인지. 할부가 아니면 null (#307) */
+    val installment: InstallmentRound? = null
 )

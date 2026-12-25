@@ -5,14 +5,21 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.model.ForeignAmount
+import com.namhs.cashnote.domain.model.Installment
+import com.namhs.cashnote.domain.model.InstallmentCalculator
 import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
+import com.namhs.cashnote.domain.model.withRounds
+import com.namhs.cashnote.domain.usecase.AddInstallmentUseCase
 import com.namhs.cashnote.domain.usecase.AddTransactionUseCase
 import com.namhs.cashnote.domain.usecase.CheckBudgetAlertUseCase
+import com.namhs.cashnote.domain.usecase.ConvertInstallmentToTransactionUseCase
+import com.namhs.cashnote.domain.usecase.ConvertTransactionToInstallmentUseCase
 import com.namhs.cashnote.domain.usecase.GetCategoriesUseCase
 import com.namhs.cashnote.domain.usecase.GetDefaultCurrencyUseCase
 import com.namhs.cashnote.domain.usecase.GetExchangeRatesUseCase
+import com.namhs.cashnote.domain.usecase.GetInstallmentUseCase
 import com.namhs.cashnote.domain.usecase.GetPendingCardPaymentUseCase
 import com.namhs.cashnote.domain.usecase.GetRecurringTransactionUseCase
 import com.namhs.cashnote.domain.usecase.GetTransactionUseCase
@@ -20,6 +27,7 @@ import com.namhs.cashnote.domain.usecase.ObserveNetworkStatusUseCase
 import com.namhs.cashnote.domain.usecase.RecordCardPaymentUseCase
 import com.namhs.cashnote.domain.usecase.RecordRecurringPaymentUseCase
 import com.namhs.cashnote.domain.usecase.RefreshExchangeRatesUseCase
+import com.namhs.cashnote.domain.usecase.UpdateInstallmentUseCase
 import com.namhs.cashnote.domain.usecase.UpdateTransactionUseCase
 import com.namhs.cashnote.presentation.base.MviViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -51,7 +59,12 @@ class TransactionEditViewModel @Inject constructor(
     private val getRecurringTransaction: GetRecurringTransactionUseCase,
     private val recordRecurringPayment: RecordRecurringPaymentUseCase,
     private val getPendingCardPayment: GetPendingCardPaymentUseCase,
-    private val recordCardPayment: RecordCardPaymentUseCase
+    private val recordCardPayment: RecordCardPaymentUseCase,
+    private val addInstallment: AddInstallmentUseCase,
+    private val convertToInstallment: ConvertTransactionToInstallmentUseCase,
+    private val getInstallment: GetInstallmentUseCase,
+    private val updateInstallment: UpdateInstallmentUseCase,
+    private val convertToTransaction: ConvertInstallmentToTransactionUseCase
 ) : MviViewModel<TransactionEditUiState, TransactionEditIntent, TransactionEditSideEffect>(
     TransactionEditUiState(date = LocalDate.now())
 ) {
@@ -68,13 +81,23 @@ class TransactionEditViewModel @Inject constructor(
     // 수정 모드에서 불러온 원본. 저장 시 id와 createdAt, 같은 통화의 적용 환율을 유지하는 데 쓴다
     private var original: Transaction? = null
 
+    // 할부 회차를 열었을 때의 할부. 이때 original은 null이다 (#307)
+    private var originalInstallment: Installment? = null
+
     // 사용자가 통화를 직접 골랐으면 늦게 읽힌 기본 통화로 덮어쓰지 않는다
     private var isCurrencySelectedByUser = false
+
+    // 다시 계산하면서 직접 고친 회차 금액을 지웠지만 아직 알리지 않았다 (#307)
+    private var hasUnnotifiedRecalculation = false
 
     init {
         observeCategories()
         observeExchangeRates()
         observeNetwork()
+        // 반복 거래와 카드 결제 대기는 전액으로 저장한다. 저장한 뒤 수정 화면에서 할부로 바꿀 수 있다 (#307)
+        if (recurringId != 0L || cardPaymentId != 0L) {
+            setState { copy(installment = installment.copy(isSupported = false)) }
+        }
         when {
             transactionId != 0L -> loadTransaction(transactionId)
 
@@ -94,13 +117,19 @@ class TransactionEditViewModel @Inject constructor(
             is TransactionEditIntent.AmountChanged -> {
                 val isForeign = currentState.currencyCode != null
                 val amount = sanitizeAmount(intent.input, isForeign)
-                setState { copy(amountInput = amount, isAmountError = false) }
+                changeInstallmentBasis {
+                    copy(
+                        amountInput = amount,
+                        isAmountError = false,
+                        installment = installment.copy(isTotalTooSmall = false)
+                    )
+                }
             }
 
             is TransactionEditIntent.CurrencySelected -> {
                 isCurrencySelectedByUser = true
                 if (intent.currencyCode == currentState.currencyCode) return
-                setState {
+                changeInstallmentBasis {
                     copy(
                         currencyCode = intent.currencyCode,
                         // 외화 → 원화로 바꾸면 소수 부분은 버린다
@@ -128,11 +157,100 @@ class TransactionEditViewModel @Inject constructor(
             is TransactionEditIntent.PaymentMethodSelected ->
                 setState { copy(paymentMethod = intent.paymentMethod) }
 
+            is TransactionEditIntent.InstallmentSelected ->
+                changeInstallment { copy(isSelected = intent.isInstallment) }
+
+            is TransactionEditIntent.InstallmentMonthsChanged -> changeInstallmentBasis {
+                val months = intent.input.filter { it.isDigit() }.take(MAX_MONTHS_DIGITS)
+                copy(
+                    installment = installment.copy(
+                        monthsInput = months,
+                        isMonthsError = false,
+                        isTotalTooSmall = false
+                    )
+                )
+            }
+
+            is TransactionEditIntent.InstallmentInterestSelected ->
+                changeInstallment { copy(hasInterest = intent.hasInterest) }
+
+            is TransactionEditIntent.InstallmentRateChanged -> changeInstallmentBasis {
+                val rate = sanitizeDecimal(
+                    intent.input,
+                    MAX_RATE_INTEGER_DIGITS,
+                    MAX_RATE_FRACTION_DIGITS
+                )
+                copy(
+                    installment = installment.copy(
+                        interestRateInput = rate,
+                        isInterestRateError = false
+                    )
+                )
+            }
+
+            is TransactionEditIntent.InstallmentRoundAmountChanged ->
+                changeRoundAmount(intent.index, intent.input)
+
             TransactionEditIntent.SaveClicked -> save()
 
             TransactionEditIntent.BackClicked ->
                 postSideEffect(TransactionEditSideEffect.NavigateBack)
         }
+        notifyRecalculationIfVisible()
+    }
+
+    private fun changeInstallment(reduce: InstallmentInput.() -> InstallmentInput) {
+        setState { copy(installment = installment.reduce()) }
+    }
+
+    /**
+     * 회차 금액 계산에 쓰는 값(총 금액·개월 수·이자율)을 바꾼다 (#307).
+     * 계산 결과가 달라지면 회차 금액을 새로 채우고 직접 고친 금액은 지운다. "15"와 "15."처럼 결과가 같으면 그대로 둔다
+     */
+    private fun changeInstallmentBasis(
+        reduce: TransactionEditUiState.() -> TransactionEditUiState
+    ) {
+        val wasEdited = currentState.installment.isRoundAmountEdited
+        setState {
+            val next = reduce()
+            val amounts = next.estimatedAmounts
+            if (amounts == estimatedAmounts) {
+                next
+            } else {
+                next.copy(
+                    installment = next.installment.copy(
+                        roundAmountInputs = amounts.orEmpty().map { it.toString() },
+                        isRoundAmountEdited = false,
+                        roundAmountErrors = emptySet()
+                    )
+                )
+            }
+        }
+        if (wasEdited && !currentState.installment.isRoundAmountEdited) {
+            hasUnnotifiedRecalculation = true
+        }
+    }
+
+    private fun changeRoundAmount(index: Int, input: String) {
+        if (index !in currentState.installment.roundAmountInputs.indices) return
+        val amount = sanitizeAmount(input, isForeign = false)
+        changeInstallment {
+            copy(
+                roundAmountInputs = roundAmountInputs.mapIndexed { i, old ->
+                    if (i == index) amount else old
+                },
+                isRoundAmountEdited = true,
+                roundAmountErrors = roundAmountErrors - index
+            )
+        }
+    }
+
+    // 직접 고친 금액이 새 계산으로 바뀌었으면 알린다. 개월 수를 지우고 다시 쓰는 동안처럼
+    // 목록이 비어 있거나 숨겨져 있으면 새 금액이 보일 때까지 미룬다
+    private fun notifyRecalculationIfVisible() {
+        if (!hasUnnotifiedRecalculation || !currentState.showsRoundAmounts) return
+        hasUnnotifiedRecalculation = false
+        showMessage(R.string.installment_recalculated)
     }
 
     // 유형이 바뀔 때마다 해당 유형의 카테고리를 다시 구독한다
@@ -213,6 +331,10 @@ class TransactionEditViewModel @Inject constructor(
                 postSideEffect(TransactionEditSideEffect.NavigateBack)
                 return@launch
             }
+            transaction.installment?.let { round ->
+                loadInstallment(round.installmentId)
+                return@launch
+            }
             original = transaction
             val foreign = transaction.foreign
             setState {
@@ -227,6 +349,47 @@ class TransactionEditViewModel @Inject constructor(
                     paymentMethod = transaction.paymentMethod
                 ).withResolvedRate()
             }
+        }
+    }
+
+    /** 어느 회차를 열어도 할부 전체를 채운다. 유이자 회차 금액은 저장된 값을 그대로 보여 준다 (#307) */
+    private suspend fun loadInstallment(id: Long) {
+        val saved = getInstallment(id)
+        val firstRound = saved?.rounds?.firstOrNull()
+        if (saved == null || firstRound == null) {
+            showMessage(R.string.transaction_not_found)
+            postSideEffect(TransactionEditSideEffect.NavigateBack)
+            return
+        }
+        originalInstallment = saved.installment
+        val amounts = saved.rounds.map { it.amount }
+        val rate = saved.installment.interestRate
+        setState {
+            val loaded = copy(
+                isLoading = false,
+                isInstallmentEdit = true,
+                amountInput = saved.installment.totalAmount.toString(),
+                currencyCode = null,
+                type = firstRound.type,
+                selectedCategoryId = firstRound.categoryId,
+                date = saved.installment.firstDate,
+                memo = firstRound.memo,
+                paymentMethod = firstRound.paymentMethod,
+                installment = InstallmentInput(
+                    isSelected = true,
+                    monthsInput = saved.installment.months.toString(),
+                    hasInterest = rate != null,
+                    interestRateInput = rate?.stripTrailingZeros()?.toPlainString().orEmpty(),
+                    roundAmountInputs = if (rate == null) {
+                        emptyList()
+                    } else {
+                        amounts.map { it.toString() }
+                    }
+                )
+            )
+            // 저장할 때 고쳐 둔 금액이면, 다시 계산해 지워질 때 알리도록 표시한다
+            val isEdited = rate != null && amounts != loaded.estimatedAmounts
+            loaded.copy(installment = loaded.installment.copy(isRoundAmountEdited = isEdited))
         }
     }
 
@@ -311,9 +474,15 @@ class TransactionEditViewModel @Inject constructor(
         val amount = if (code == null) state.amountInput.toLongOrNull() else foreign?.toKrw()
         val validAmount = amount?.takeIf { it > 0 }
         val categoryId = state.selectedCategoryId
-        if (validAmount == null || categoryId == null) {
+        val checkedInstallment = state.checkedInstallment(validAmount)
+        val hasInstallmentError = state.usesInstallment && checkedInstallment.hasError
+        if (validAmount == null || categoryId == null || hasInstallmentError) {
             setState {
-                copy(isAmountError = validAmount == null, isCategoryError = categoryId == null)
+                copy(
+                    isAmountError = validAmount == null,
+                    isCategoryError = categoryId == null,
+                    installment = checkedInstallment
+                )
             }
             return
         }
@@ -322,7 +491,29 @@ class TransactionEditViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val base = original
-                if (base == null) {
+                val savedInstallment = originalInstallment
+                if (state.usesInstallment) {
+                    if (!saveInstallment(state, validAmount, categoryId)) {
+                        notifyNotFound()
+                        return@launch
+                    }
+                } else if (savedInstallment != null) {
+                    // 할부가 아니게 바꿨으면 회차를 모두 지우고 산 날의 거래 하나로 남긴다 (#307)
+                    val transaction = Transaction(
+                        amount = validAmount,
+                        type = state.type,
+                        categoryId = categoryId,
+                        memo = state.memo,
+                        date = state.date,
+                        createdAt = savedInstallment.createdAt,
+                        foreign = foreign,
+                        paymentMethod = state.paymentMethod
+                    )
+                    if (convertToTransaction(savedInstallment.id, transaction) == null) {
+                        notifyNotFound()
+                        return@launch
+                    }
+                } else if (base == null) {
                     val transaction = Transaction(
                         amount = validAmount,
                         type = state.type,
@@ -370,6 +561,64 @@ class TransactionEditViewModel @Inject constructor(
         }
     }
 
+    // 그사이 고치던 내역이 지워져 저장하지 못했다
+    private fun notifyNotFound() {
+        setState { copy(isSaving = false) }
+        showMessage(R.string.transaction_not_found)
+    }
+
+    /**
+     * 할부 입력을 검사해 오류를 표시한 값을 돌려준다. 할부로 저장하지 않거나 오류가 없으면 그대로다 (#307).
+     * 총 금액이 비었으면 금액 칸에서 따로 알리므로 여기서는 보지 않는다
+     */
+    private fun TransactionEditUiState.checkedInstallment(totalAmount: Long?): InstallmentInput {
+        if (!usesInstallment) return installment
+        val months = installment.months
+        val isMonthsValid = installment.isMonthsValid
+        return installment.copy(
+            isMonthsError = !isMonthsValid,
+            isInterestRateError = installment.hasInterest && installment.validInterestRate == null,
+            isTotalTooSmall = isMonthsValid && months != null && totalAmount != null &&
+                !InstallmentCalculator.canSplit(totalAmount, months),
+            roundAmountErrors = if (installment.hasInterest) {
+                installment.roundAmountInputs.indices.filterTo(mutableSetOf()) { index ->
+                    (installment.roundAmountInputs[index].toLongOrNull() ?: 0) <= 0
+                }
+            } else {
+                emptySet()
+            }
+        )
+    }
+
+    /**
+     * 할부로 저장한다. 할부를 열었으면 모든 회차를 바꾸고, 저장된 일반 거래를 열었으면 그 거래를 지우고 할부를 넣는 일을 한 번에 한다 (#307).
+     * 그사이 원래 내역이 지워졌으면 아무것도 저장하지 않고 false를 반환한다
+     */
+    private suspend fun saveInstallment(
+        state: TransactionEditUiState,
+        totalAmount: Long,
+        categoryId: Long
+    ): Boolean {
+        val input = state.installment
+        val amounts = if (input.hasInterest) input.validRoundAmounts else state.interestFreeAmounts
+        val base = original
+        val saved = originalInstallment
+        val installment = Installment(
+            id = saved?.id ?: 0,
+            totalAmount = totalAmount,
+            months = checkNotNull(input.months),
+            interestRate = input.validInterestRate?.takeIf { input.hasInterest },
+            firstDate = state.date,
+            createdAt = saved?.createdAt ?: base?.createdAt ?: Instant.now()
+        ).withRounds(checkNotNull(amounts), categoryId, state.memo)
+        if (saved != null) return updateInstallment(installment)
+        if (base == null) {
+            addInstallment(installment)
+            return true
+        }
+        return convertToInstallment(base.id, installment) != null
+    }
+
     // 저장은 이미 끝났으므로 알림 확인이 실패해도 저장 실패로 알리지 않는다
     private suspend fun checkBudgetAlertQuietly(month: YearMonth) {
         try {
@@ -405,6 +654,10 @@ class TransactionEditViewModel @Inject constructor(
         private const val MAX_FOREIGN_INTEGER_DIGITS = 10
         private const val MAX_FOREIGN_FRACTION_DIGITS = 2
 
+        private const val MAX_MONTHS_DIGITS = 2
+        private const val MAX_RATE_INTEGER_DIGITS = 2
+        private const val MAX_RATE_FRACTION_DIGITS = 2
+
         /**
          * 금액 입력값을 정리한다.
          * 원화는 숫자만 남겨 Long 범위를 넘지 않게 자르고, 외화는 소수점 하나와 소수 둘째 자리까지 허용한다.
@@ -413,11 +666,22 @@ class TransactionEditViewModel @Inject constructor(
             if (!isForeign) {
                 return input.substringBefore('.').filter { it.isDigit() }.take(MAX_AMOUNT_DIGITS)
             }
-            val integer = input.substringBefore('.').filter { it.isDigit() }
-                .take(MAX_FOREIGN_INTEGER_DIGITS)
+            return sanitizeDecimal(
+                input,
+                MAX_FOREIGN_INTEGER_DIGITS,
+                MAX_FOREIGN_FRACTION_DIGITS
+            )
+        }
+
+        /** 숫자와 소수점 하나만 남기고, 정수·소수 자릿수를 넘는 부분은 자른다 */
+        private fun sanitizeDecimal(
+            input: String,
+            integerDigits: Int,
+            fractionDigits: Int
+        ): String {
+            val integer = input.substringBefore('.').filter { it.isDigit() }.take(integerDigits)
             if ('.' !in input) return integer
-            val fraction = input.substringAfter('.').filter { it.isDigit() }
-                .take(MAX_FOREIGN_FRACTION_DIGITS)
+            val fraction = input.substringAfter('.').filter { it.isDigit() }.take(fractionDigits)
             return "$integer.$fraction"
         }
     }

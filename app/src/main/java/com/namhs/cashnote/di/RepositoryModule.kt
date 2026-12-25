@@ -11,6 +11,7 @@ import com.namhs.cashnote.data.repository.BudgetRepositoryImpl
 import com.namhs.cashnote.data.repository.CardPaymentRepositoryImpl
 import com.namhs.cashnote.data.repository.CategoryRepositoryImpl
 import com.namhs.cashnote.data.repository.ExchangeRateRepositoryImpl
+import com.namhs.cashnote.data.repository.InstallmentRepositoryImpl
 import com.namhs.cashnote.data.repository.RecurringTransactionRepositoryImpl
 import com.namhs.cashnote.data.repository.SettingsRepositoryImpl
 import com.namhs.cashnote.data.repository.TransactionRepositoryImpl
@@ -24,6 +25,7 @@ import com.namhs.cashnote.domain.repository.CardPaymentRepository
 import com.namhs.cashnote.domain.repository.CategoryRepository
 import com.namhs.cashnote.domain.repository.ExchangeRateRepository
 import com.namhs.cashnote.domain.repository.ExportFileRepository
+import com.namhs.cashnote.domain.repository.InstallmentRepository
 import com.namhs.cashnote.domain.repository.NetworkMonitor
 import com.namhs.cashnote.domain.repository.Notifier
 import com.namhs.cashnote.domain.repository.RecurringTransactionRepository
@@ -45,6 +47,9 @@ import dagger.hilt.components.SingletonComponent
 abstract class RepositoryModule {
     @Binds
     abstract fun bindTransactionRepository(impl: TransactionRepositoryImpl): TransactionRepository
+
+    @Binds
+    abstract fun bindInstallmentRepository(impl: InstallmentRepositoryImpl): InstallmentRepository
 
     @Binds
     abstract fun bindCategoryRepository(impl: CategoryRepositoryImpl): CategoryRepository

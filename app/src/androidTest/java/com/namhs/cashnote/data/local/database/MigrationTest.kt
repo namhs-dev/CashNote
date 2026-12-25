@@ -358,6 +358,56 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate10To11_keepsTransactionsAndAddsEmptyInstallments() {
+        // v10: 원화 거래와 외화 거래. transactions를 새로 만들어 옮기므로 모든 칸이 그대로인지 본다
+        helper.createDatabase(TEST_DB, 10).use { db ->
+            db.execSQL(
+                "INSERT INTO categories (id, name, type, icon, color, sort_order) " +
+                    "VALUES (1, '식비', 'EXPENSE', 'food', 4293227379, 1)"
+            )
+            db.execSQL(
+                "INSERT INTO transactions " +
+                    "(id, amount, type, category_id, memo, date, created_at, payment_method) " +
+                    "VALUES (3, 12000, 'EXPENSE', 1, '점심', 20437, 1765769640000, 'CASH')"
+            )
+            db.execSQL(
+                "INSERT INTO transactions " +
+                    "(id, amount, type, category_id, memo, date, created_at, currency_code, " +
+                    "foreign_amount, applied_rate, payment_method) " +
+                    "VALUES (7, 18131, 'EXPENSE', 1, '커피', 20438, 1765856040000, 'USD', " +
+                    "'12.50', '1450.5', 'CARD')"
+            )
+        }
+
+        helper.runMigrationsAndValidate(TEST_DB, 11, true).use { db ->
+            db.query(
+                "SELECT id, amount, type, category_id, memo, date, created_at, currency_code, " +
+                    "foreign_amount, applied_rate, payment_method, installment_id, " +
+                    "installment_round FROM transactions ORDER BY id"
+            ).use { cursor ->
+                val rows = buildList {
+                    while (cursor.moveToNext()) {
+                        add((0 until cursor.columnCount).map { cursor.getString(it) })
+                    }
+                }
+                assertEquals(
+                    listOf(
+                        listOf("3", "12000", "EXPENSE", "1", "점심", "20437", "1765769640000") +
+                            listOf(null, null, null, "CASH", null, null),
+                        listOf("7", "18131", "EXPENSE", "1", "커피", "20438", "1765856040000") +
+                            listOf("USD", "12.50", "1450.5", "CARD", null, null)
+                    ),
+                    rows
+                )
+            }
+            db.query("SELECT COUNT(*) FROM installments").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
+
+    @Test
     fun migrate1ToLatest_allMigrationsInOrder() {
         // v1(첫 출시 스키마)에서 최신 버전까지 한 번에 올리는 실제 업데이트 경로
         helper.createDatabase(TEST_DB, 1).use { db ->
@@ -456,6 +506,6 @@ class MigrationTest {
         const val TEST_DB = "migration-test"
 
         /** CashNoteDatabase의 version. 올리면 같이 올린다 */
-        const val LATEST_VERSION = 10
+        const val LATEST_VERSION = 11
     }
 }

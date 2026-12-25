@@ -2,6 +2,7 @@ package com.namhs.cashnote.domain.usecase
 
 import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.ForeignAmount
+import com.namhs.cashnote.domain.model.InstallmentRound
 import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
@@ -23,7 +24,7 @@ class ExportMonthlyCsvUseCaseTest {
     private val salary = Category(8, "급여", TransactionType.INCOME, "salary", 0xFF81C784)
 
     private val bom = Char(0xFEFF).toString()
-    private val header = "날짜,유형,카테고리,결제수단,금액(원),통화,외화 금액,적용 환율,메모\r\n"
+    private val header = "날짜,유형,카테고리,결제수단,금액(원),통화,외화 금액,적용 환율,메모,할부\r\n"
 
     private fun transaction(
         id: Long,
@@ -33,7 +34,8 @@ class ExportMonthlyCsvUseCaseTest {
         memo: String = "",
         foreign: ForeignAmount? = null,
         createdAt: Instant = Instant.parse("2026-11-01T00:00:00Z"),
-        paymentMethod: PaymentMethod = PaymentMethod.OTHER
+        paymentMethod: PaymentMethod = PaymentMethod.OTHER,
+        installment: InstallmentRound? = null
     ) = Transaction(
         id = id,
         amount = amount,
@@ -43,7 +45,8 @@ class ExportMonthlyCsvUseCaseTest {
         date = date,
         createdAt = createdAt,
         foreign = foreign,
-        paymentMethod = paymentMethod
+        paymentMethod = paymentMethod,
+        installment = installment
     )
 
     /** BOM을 뗀 CSV 줄들. 마지막 빈 줄은 뺀다 */
@@ -84,9 +87,9 @@ class ExportMonthlyCsvUseCaseTest {
         assertEquals(
             bom + header +
                 // 외화 지출: 결제수단 뒤로 금액·통화·외화 금액·환율·메모가 한 칸씩 밀린다
-                "2026-11-03,지출,식비,카드,18131,USD,12.50,1450.5,점심\r\n" +
+                "2026-11-03,지출,식비,카드,18131,USD,12.50,1450.5,점심,\r\n" +
                 // 수입도 같은 결제수단 열에 입금 방법을 그대로 쓴다
-                "2026-11-05,수입,급여,계좌이체,3000000,KRW,,,\r\n",
+                "2026-11-05,수입,급여,계좌이체,3000000,KRW,,,,\r\n",
             csv.content
         )
     }
@@ -105,7 +108,8 @@ class ExportMonthlyCsvUseCaseTest {
                 "통화",
                 "외화 금액",
                 "적용 환율",
-                "메모"
+                "메모",
+                "할부"
             ),
             lines(csv.content).first().split(",")
         )
@@ -160,8 +164,8 @@ class ExportMonthlyCsvUseCaseTest {
         )(YearMonth.of(2026, 11))
 
         val lines = csv.content.removePrefix(bom).split("\r\n")
-        assertTrue(lines[1].endsWith("아침"))
-        assertTrue(lines[2].endsWith("저녁"))
+        assertTrue(lines[1].endsWith("아침,"))
+        assertTrue(lines[2].endsWith("저녁,"))
     }
 
     @Test
@@ -178,7 +182,7 @@ class ExportMonthlyCsvUseCaseTest {
             transaction(1, LocalDate.of(2026, 11, 3), 10_000, food, "점심, \"맛집\"\n동료와")
         )(YearMonth.of(2026, 11))
 
-        assertTrue(csv.content.endsWith(",\"점심, \"\"맛집\"\"\n동료와\"\r\n"))
+        assertTrue(csv.content.endsWith(",\"점심, \"\"맛집\"\"\n동료와\",\r\n"))
     }
 
     @Test
@@ -202,6 +206,27 @@ class ExportMonthlyCsvUseCaseTest {
             transaction(1, LocalDate.of(2026, 11, 3), 10_000, food, "=HYPERLINK(\"x\")")
         )(YearMonth.of(2026, 11))
 
-        assertTrue(csv.content.endsWith(",\"'=HYPERLINK(\"\"x\"\")\"\r\n"))
+        assertTrue(csv.content.endsWith(",\"'=HYPERLINK(\"\"x\"\")\",\r\n"))
+    }
+
+    @Test
+    fun export_installmentRound_isWrittenInLastColumn() = runTest {
+        val csv = useCase(
+            transaction(
+                1,
+                LocalDate.of(2026, 11, 3),
+                333_333,
+                food,
+                "노트북",
+                paymentMethod = PaymentMethod.CARD,
+                installment = InstallmentRound(installmentId = 1, round = 2, months = 3)
+            )
+        )(YearMonth.of(2026, 11))
+
+        // "2/3"만 쓰면 엑셀이 날짜로 바꾸므로 "회"를 붙인다 (#307)
+        assertEquals(
+            "2026-11-03,지출,식비,카드,333333,KRW,,,노트북,2/3회",
+            lines(csv.content).last()
+        )
     }
 }

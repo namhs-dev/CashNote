@@ -7,6 +7,7 @@ import com.namhs.cashnote.data.local.dao.BudgetDao
 import com.namhs.cashnote.data.local.dao.CardNotificationDao
 import com.namhs.cashnote.data.local.dao.CategoryDao
 import com.namhs.cashnote.data.local.dao.ExchangeRateDao
+import com.namhs.cashnote.data.local.dao.InstallmentDao
 import com.namhs.cashnote.data.local.dao.RecurringTransactionDao
 import com.namhs.cashnote.data.local.dao.TransactionDao
 import com.namhs.cashnote.data.local.database.CashNoteDatabase
@@ -58,4 +59,8 @@ object DatabaseModule {
     @Provides
     fun provideCardNotificationDao(database: CashNoteDatabase): CardNotificationDao =
         database.cardNotificationDao()
+
+    @Provides
+    fun provideInstallmentDao(database: CashNoteDatabase): InstallmentDao =
+        database.installmentDao()
 }

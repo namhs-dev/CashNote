@@ -2,8 +2,6 @@ package com.namhs.cashnote.presentation.home
 
 import android.content.Context
 import android.content.res.Configuration
-import android.os.Build
-import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -47,23 +46,29 @@ import androidx.compose.material3.SwipeToDismissBoxDefaults
 import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -91,6 +96,8 @@ import com.namhs.cashnote.presentation.component.RollingAmountText
 import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.component.formatForeignAmount
 import com.namhs.cashnote.presentation.component.labelRes
+import com.namhs.cashnote.presentation.component.thresholdActivateHaptic
+import com.namhs.cashnote.presentation.component.thresholdDeactivateHaptic
 import com.namhs.cashnote.presentation.component.withNoLineBreaks
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.math.BigDecimal
@@ -130,11 +137,11 @@ fun HomeRoute(
                 HomeSideEffect.NavigateToCardPaymentList -> onNavigateToCardPaymentList()
 
                 // 스낵바가 닫힐 때까지 다음 이벤트 처리가 막히지 않도록 따로 띄운다
-                HomeSideEffect.ShowDeleteUndo -> launch {
+                is HomeSideEffect.ShowDeleteUndo -> launch {
                     // 연속 삭제 시 이전 스낵바를 닫는다. 실행 취소는 마지막 삭제에만 적용된다
                     snackbarHostState.currentSnackbarData?.dismiss()
                     val result = snackbarHostState.showSnackbar(
-                        message = resources.getString(R.string.home_deleted_message),
+                        message = resources.getString(effect.messageRes),
                         actionLabel = resources.getString(R.string.action_undo),
                         duration = SnackbarDuration.Short
                     )
@@ -366,6 +373,13 @@ fun HomeScreen(
                 onDismiss = { onIntent(HomeIntent.BudgetDialogDismissed) }
             )
         }
+        state.installmentToDelete?.let { target ->
+            InstallmentDeleteDialog(
+                target = target,
+                onConfirm = { onIntent(HomeIntent.InstallmentDeleteConfirmed) },
+                onDismiss = { onIntent(HomeIntent.InstallmentDeleteDismissed) }
+            )
+        }
     }
 }
 
@@ -556,7 +570,11 @@ private fun TransactionList(
             }
             items(items = group.items, key = { it.transaction.id }) { item ->
                 val onDelete = { onItemDelete(item.transaction.id) }
-                SwipeToDeleteBox(onDelete = onDelete, modifier = Modifier.animateItem()) {
+                SwipeToDeleteBox(
+                    onDelete = onDelete,
+                    needsConfirm = item.transaction.installment != null,
+                    modifier = Modifier.animateItem()
+                ) {
                     TransactionRow(
                         item = item,
                         onClick = { onItemClick(item.transaction.id) },
@@ -568,29 +586,51 @@ private fun TransactionList(
     }
 }
 
-/**
- * 밀어서 삭제의 확정 지점을 넘을 때([crossed])·되돌아올 때의 진동 종류 (#280).
- * Android 14부터는 그 용도의 진동을 쓴다. 그 아래에서 Compose·androidx가 대신 쓰는 CONTEXT_CLICK은
- * 갤럭시 S8(Android 9)에서 울리지 않아, 저장 진동과 같은 VIRTUAL_KEY와 더 가벼운 CLOCK_TICK으로 대신한다
- */
-private fun swipeThresholdHaptic(crossed: Boolean): Int = when {
-    Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
-        if (crossed) {
-            HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE
-        } else {
-            HapticFeedbackConstants.GESTURE_THRESHOLD_DEACTIVATE
+/** 할부의 모든 회차를 지우는지 확인하는 창. 다른 달의 회차도 지워지지만 목록에는 보이지 않아 먼저 알린다 (#307) */
+@Composable
+private fun InstallmentDeleteDialog(
+    target: InstallmentToDelete,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.home_installment_delete_confirm_title)) },
+        text = {
+            Text(
+                stringResource(
+                    if (target.hasPastRounds) {
+                        R.string.home_installment_delete_confirm_message_with_past
+                    } else {
+                        R.string.home_installment_delete_confirm_message
+                    },
+                    target.transaction.installment?.months ?: 0
+                )
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(
+                    text = stringResource(R.string.action_delete),
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         }
-
-    crossed -> HapticFeedbackConstants.VIRTUAL_KEY
-
-    else -> HapticFeedbackConstants.CLOCK_TICK
+    )
 }
 
-/** 오른쪽에서 왼쪽으로 끝까지 밀면 [onDelete]를 호출한다 */
+/**
+ * 오른쪽에서 왼쪽으로 끝까지 밀면 [onDelete]를 호출한다.
+ * [needsConfirm]이면 확인 창에서 취소할 수 있으므로 밀린 줄을 바로 제자리로 돌린다 (#307)
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SwipeToDeleteBox(
     onDelete: () -> Unit,
+    needsConfirm: Boolean,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
@@ -603,12 +643,20 @@ private fun SwipeToDeleteBox(
     // 미는 중에 삭제가 확정되는 지점을 넘을 때와 다시 돌아올 때 짧게 울려,
     // 지금 놓으면 삭제되는지 손으로 알게 한다 (#280). 시스템 "터치 시 진동"이 꺼져 있으면 울리지 않는다
     val view = LocalView.current
+    val scope = rememberCoroutineScope()
+    var isReturning by remember { mutableStateOf(false) }
     LaunchedEffect(state) {
         snapshotFlow { state.targetValue }
             .drop(1)
             .collect { target ->
+                // 확인 창을 띄우며 스스로 돌아갈 때는 손으로 되돌린 것이 아니므로 울리지 않는다
+                if (isReturning) return@collect
                 view.performHapticFeedback(
-                    swipeThresholdHaptic(crossed = target == SwipeToDismissBoxValue.EndToStart)
+                    if (target == SwipeToDismissBoxValue.EndToStart) {
+                        thresholdActivateHaptic()
+                    } else {
+                        thresholdDeactivateHaptic()
+                    }
                 )
             }
     }
@@ -631,7 +679,19 @@ private fun SwipeToDeleteBox(
             }
         },
         enableDismissFromStartToEnd = false,
-        onDismiss = { onDelete() }
+        onDismiss = {
+            onDelete()
+            if (needsConfirm) {
+                scope.launch {
+                    isReturning = true
+                    try {
+                        state.reset()
+                    } finally {
+                        isReturning = false
+                    }
+                }
+            }
+        }
     ) {
         content()
     }
@@ -672,19 +732,25 @@ private fun TransactionRow(
             Text(text = item.category.name, style = MaterialTheme.typography.bodyLarge)
             // 결제수단은 늘 보이고, 메모가 있으면 뒤에 붙인다. 길면 메모 쪽이 잘린다
             val paymentLabel = stringResource(transaction.paymentMethod.labelRes())
+            val installment = transaction.installment
+            val roundLabel = installment?.let {
+                stringResource(R.string.home_installment_round, it.round, it.months)
+            }
+            val roundDescription = installment?.let {
+                stringResource(R.string.home_installment_round_description, it.round, it.months)
+            }
             Text(
-                text = if (transaction.memo.isEmpty()) {
-                    paymentLabel
+                text = detailText(paymentLabel, roundLabel?.withNoLineBreaks(), transaction.memo),
+                modifier = if (roundDescription == null) {
+                    Modifier
                 } else {
-                    stringResource(
-                        R.string.home_payment_method_with_memo,
-                        paymentLabel,
-                        transaction.memo
-                    )
+                    val description = detailText(paymentLabel, roundDescription, transaction.memo)
+                    Modifier.semantics { contentDescription = description }
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                // 큰 글꼴에서는 한 줄에 회차까지 들어가지 않으므로 할부만 두 줄까지 쓴다 (#307)
+                maxLines = if (installment != null && LocalDensity.current.fontScale > 1f) 2 else 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -692,6 +758,13 @@ private fun TransactionRow(
         AmountColumn(transaction)
     }
 }
+
+/** "카드 · 할부 2/3회 · 노트북"처럼 있는 것만 가운뎃점으로 잇는다 */
+@Composable
+private fun detailText(payment: String, round: String?, memo: String): String =
+    listOfNotNull(round, memo.ifEmpty { null }).fold(payment) { text, part ->
+        stringResource(R.string.home_payment_method_with_memo, text, part)
+    }
 
 /** 원화 금액, 외화 거래면 그 아래에 외화 원금액("USD 12.50"). 오른쪽 정렬 */
 @Composable

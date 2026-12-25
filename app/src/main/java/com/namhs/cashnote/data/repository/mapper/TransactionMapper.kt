@@ -1,17 +1,23 @@
 package com.namhs.cashnote.data.repository.mapper
 
 import com.namhs.cashnote.data.local.dao.CategoryTotal
+import com.namhs.cashnote.data.local.dao.TransactionWithInstallmentMonths
 import com.namhs.cashnote.data.local.dao.TypeTotal
 import com.namhs.cashnote.data.local.entity.TransactionEntity
 import com.namhs.cashnote.domain.model.CategoryAmount
 import com.namhs.cashnote.domain.model.ForeignAmount
+import com.namhs.cashnote.domain.model.InstallmentRound
 import com.namhs.cashnote.domain.model.MonthlySummary
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
 
 // Entity ↔ Domain 변환. 거래는 저장·수정·삭제에 모두 쓰이므로 양방향으로 둔다.
 
-fun TransactionEntity.toDomain(): Transaction = Transaction(
+fun TransactionWithInstallmentMonths.toDomain(): Transaction =
+    transaction.toDomain(installmentMonths = installmentMonths)
+
+/** 할부 회차면 [installmentMonths]에 할부 개월 수를 넘긴다. 넘기지 않으면 할부 정보가 빠진다 (#307) */
+fun TransactionEntity.toDomain(installmentMonths: Int? = null): Transaction = Transaction(
     id = id,
     amount = amount,
     type = type,
@@ -20,7 +26,8 @@ fun TransactionEntity.toDomain(): Transaction = Transaction(
     date = date,
     createdAt = createdAt,
     foreign = toForeignAmount(),
-    paymentMethod = paymentMethod
+    paymentMethod = paymentMethod,
+    installment = toInstallmentRound(installmentMonths)
 )
 
 fun Transaction.toEntity(): TransactionEntity = TransactionEntity(
@@ -34,8 +41,17 @@ fun Transaction.toEntity(): TransactionEntity = TransactionEntity(
     currencyCode = foreign?.currencyCode,
     foreignAmount = foreign?.amount,
     appliedRate = foreign?.appliedRate,
-    paymentMethod = paymentMethod
+    paymentMethod = paymentMethod,
+    installmentId = installment?.installmentId,
+    installmentRound = installment?.round
 )
+
+// 할부 id·회차·개월 수가 모두 있어야 할부 회차로 본다
+private fun TransactionEntity.toInstallmentRound(months: Int?): InstallmentRound? {
+    val id = installmentId ?: return null
+    val round = installmentRound ?: return null
+    return months?.let { InstallmentRound(installmentId = id, round = round, months = it) }
+}
 
 // 외화 컬럼 셋이 모두 있어야 외화 거래로 본다. 하나라도 비면 원화 거래로 취급한다
 private fun TransactionEntity.toForeignAmount(): ForeignAmount? {

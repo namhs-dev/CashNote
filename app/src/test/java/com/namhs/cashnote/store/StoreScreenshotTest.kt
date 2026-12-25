@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.namhs.cashnote.presentation.cardpayment.CardPaymentListScreen
@@ -58,7 +59,7 @@ class StoreScreenshotTest {
 
     @Test
     fun home() = capture("01-home") {
-        HomeTab(StoreSampleData.homeLight)
+        HomeTab(StoreSampleData.homeLight, scrollOffset = HOME_SCROLL_OFFSET)
     }
 
     @Test
@@ -80,7 +81,7 @@ class StoreScreenshotTest {
 
     @Test
     fun homeDark() = capture("05-home-dark", darkTheme = true) {
-        HomeTab(StoreSampleData.homeDark)
+        HomeTab(StoreSampleData.homeDark, scrollOffset = HOME_DARK_SCROLL_OFFSET)
     }
 
     // 설정 > 반복 거래. 탭 화면이 아니라 하단 바 없이 그린다 (#104)
@@ -112,23 +113,29 @@ class StoreScreenshotTest {
 }
 
 /**
- * 내역(01·05)의 목록을 올리는 정도. 날짜 머리글은 고정되고 첫 거래의 위쪽 여백만 머리글 밑으로 들어간다.
+ * 내역(01)의 목록을 올리는 정도. 날짜 머리글은 고정되고 첫 거래의 위쪽 여백만 머리글 밑으로 들어간다.
  * 이보다 더 올리면 첫 거래의 제목이 머리글에 가려진다
  */
 private val HOME_SCROLL_OFFSET = 12.dp
 
 /**
- * 하단 바를 붙인 내역 화면. 대기 카드가 들어가 목록이 내려온 만큼 살짝 올려,
+ * 내역 다크(05)의 목록을 올리는 정도. 외화 거래가 한 건이라 날짜와 첫 거래 사이 간격을 거의 그대로 두고,
+ * 16일 금액의 끝 글자가 추가(+) 버튼의 둥근 모서리 밖으로 삐져나오지 않을 만큼만 올린다 (#304)
+ */
+private val HOME_DARK_SCROLL_OFFSET = 4.dp
+
+/**
+ * 하단 바를 붙인 내역 화면. 01은 대기 카드가 들어가 목록이 내려온 만큼 [scrollOffset]으로 살짝 올려,
  * 두 번째 외화 거래가 추가(+) 버튼에 닿지 않고 맨 아래 거래 제목도 반쯤 잘리지 않게 한다 (#248)
  */
 @Composable
-private fun HomeTab(state: HomeUiState) {
-    val scrollOffset = with(LocalDensity.current) { HOME_SCROLL_OFFSET.roundToPx() }
+private fun HomeTab(state: HomeUiState, scrollOffset: Dp) {
+    val scrollOffsetPx = with(LocalDensity.current) { scrollOffset.roundToPx() }
     TabFrame(TopLevelDestination.HOME) {
         HomeScreen(
             state = state,
             onIntent = {},
-            listState = rememberLazyListState(initialFirstVisibleItemScrollOffset = scrollOffset)
+            listState = rememberLazyListState(initialFirstVisibleItemScrollOffset = scrollOffsetPx)
         )
     }
 }
