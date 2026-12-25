@@ -58,7 +58,7 @@ class TransactionDaoTest {
 
         assertEquals(
             listOf(LocalDate.of(2026, 11, 30), LocalDate.of(2026, 11, 1)),
-            result.map { it.date }
+            result.map { it.transaction.date }
         )
     }
 
@@ -93,7 +93,7 @@ class TransactionDaoTest {
 
         assertEquals(
             listOf(sameTimeSecondId, sameTimeFirstId, earlierId, previousDayId),
-            result.map { it.id }
+            result.map { it.transaction.id }
         )
     }
 
@@ -240,7 +240,7 @@ class TransactionDaoTest {
     private suspend fun observeNovember(): List<TransactionEntity> = dao.observeByDateRange(
         start = LocalDate.of(2026, 11, 1),
         endExclusive = LocalDate.of(2026, 12, 1)
-    ).first()
+    ).first().map { it.transaction }
 
     private suspend fun observeNovemberTotals(): List<TypeTotal> = dao.observeTotalsByType(
         start = LocalDate.of(2026, 11, 1),

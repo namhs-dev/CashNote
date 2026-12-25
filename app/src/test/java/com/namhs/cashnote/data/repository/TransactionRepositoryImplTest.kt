@@ -2,6 +2,7 @@ package com.namhs.cashnote.data.repository
 
 import com.namhs.cashnote.data.local.dao.CategoryTotal
 import com.namhs.cashnote.data.local.dao.TransactionDao
+import com.namhs.cashnote.data.local.dao.TransactionWithInstallmentMonths
 import com.namhs.cashnote.data.local.dao.TypeTotal
 import com.namhs.cashnote.data.local.entity.TransactionEntity
 import com.namhs.cashnote.domain.model.CategoryAmount
@@ -210,9 +211,9 @@ private class FakeTransactionDao : TransactionDao {
     override fun observeByDateRange(
         start: LocalDate,
         endExclusive: LocalDate
-    ): Flow<List<TransactionEntity>> {
+    ): Flow<List<TransactionWithInstallmentMonths>> {
         lastRange = start to endExclusive
-        return flowOf(entities)
+        return flowOf(entities.map { it.withMonths() })
     }
 
     override fun observeTotalsByType(
@@ -233,7 +234,8 @@ private class FakeTransactionDao : TransactionDao {
         return flowOf(categoryTotals)
     }
 
-    override suspend fun getById(id: Long): TransactionEntity? = entities.find { it.id == id }
+    override suspend fun getById(id: Long): TransactionWithInstallmentMonths? =
+        entities.find { it.id == id }?.withMonths()
 
     override suspend fun insert(transaction: TransactionEntity): Long {
         inserted += transaction
@@ -252,4 +254,7 @@ private class FakeTransactionDao : TransactionDao {
         entities.count { it.categoryId == categoryId }
 
     override suspend fun hasAny(): Boolean = entities.isNotEmpty()
+
+    private fun TransactionEntity.withMonths() =
+        TransactionWithInstallmentMonths(transaction = this, installmentMonths = null)
 }

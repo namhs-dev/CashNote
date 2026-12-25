@@ -16,6 +16,7 @@ import java.time.LocalDate
  *
  * 외화 거래는 [currencyCode]·[foreignAmount]·[appliedRate]를 함께 채우고, 원화 거래는 셋 다 null이다.
  * 거래가 남아 있는 카테고리는 삭제할 수 없다(RESTRICT).
+ * 할부 회차는 [installmentId]·[installmentRound]를 함께 채우고, 할부를 지우면 회차도 지워진다(CASCADE).
  */
 @Entity(
     tableName = "transactions",
@@ -25,9 +26,15 @@ import java.time.LocalDate
             parentColumns = ["id"],
             childColumns = ["category_id"],
             onDelete = ForeignKey.RESTRICT
+        ),
+        ForeignKey(
+            entity = InstallmentEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["installment_id"],
+            onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("category_id")]
+    indices = [Index("category_id"), Index("installment_id")]
 )
 data class TransactionEntity(
     @PrimaryKey(autoGenerate = true)
@@ -57,5 +64,11 @@ data class TransactionEntity(
     val appliedRate: BigDecimal? = null,
     /** 결제수단 enum 이름. v5에서 추가했고, 그 전에 저장한 거래는 OTHER로 채운다 */
     @ColumnInfo(name = "payment_method", defaultValue = "OTHER")
-    val paymentMethod: PaymentMethod = PaymentMethod.OTHER
+    val paymentMethod: PaymentMethod = PaymentMethod.OTHER,
+    /** 할부 id. installments.id를 참조하는 외래 키. 할부가 아니면 null. v11에서 추가했다 (#307) */
+    @ColumnInfo(name = "installment_id")
+    val installmentId: Long? = null,
+    /** 할부 회차. 1부터. 할부가 아니면 null */
+    @ColumnInfo(name = "installment_round")
+    val installmentRound: Int? = null
 )
