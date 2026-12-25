@@ -9,10 +9,18 @@ import android.view.HapticFeedbackConstants
  * 울리지 않는다. 그래서 그 용도의 진동이 없는 버전에서는 S8에서도 울리는 VIRTUAL_KEY로 대신한다
  */
 
-/** 끌기 시작처럼 동작이 확정되는 지점을 넘을 때 */
+/** 끌기 시작, 밀어서 삭제처럼 동작이 확정되는 지점을 넘을 때 */
 fun thresholdActivateHaptic(): Int =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
         HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE
+    } else {
+        HapticFeedbackConstants.VIRTUAL_KEY
+    }
+
+/** 확정되는 지점을 넘었다가 되돌아올 때 */
+fun thresholdDeactivateHaptic(): Int =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        HapticFeedbackConstants.GESTURE_THRESHOLD_DEACTIVATE
     } else {
         HapticFeedbackConstants.VIRTUAL_KEY
     }

@@ -2,8 +2,6 @@ package com.namhs.cashnote.presentation.home
 
 import android.content.Context
 import android.content.res.Configuration
-import android.os.Build
-import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -91,6 +89,8 @@ import com.namhs.cashnote.presentation.component.RollingAmountText
 import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.component.formatForeignAmount
 import com.namhs.cashnote.presentation.component.labelRes
+import com.namhs.cashnote.presentation.component.thresholdActivateHaptic
+import com.namhs.cashnote.presentation.component.thresholdDeactivateHaptic
 import com.namhs.cashnote.presentation.component.withNoLineBreaks
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.math.BigDecimal
@@ -568,24 +568,6 @@ private fun TransactionList(
     }
 }
 
-/**
- * 밀어서 삭제의 확정 지점을 넘을 때([crossed])·되돌아올 때의 진동 종류 (#280).
- * Android 14부터는 그 용도의 진동을 쓴다. 그 아래에서 Compose·androidx가 대신 쓰는 CONTEXT_CLICK은
- * 갤럭시 S8(Android 9)에서 울리지 않아, 저장 진동과 같은 VIRTUAL_KEY와 더 가벼운 CLOCK_TICK으로 대신한다
- */
-private fun swipeThresholdHaptic(crossed: Boolean): Int = when {
-    Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
-        if (crossed) {
-            HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE
-        } else {
-            HapticFeedbackConstants.GESTURE_THRESHOLD_DEACTIVATE
-        }
-
-    crossed -> HapticFeedbackConstants.VIRTUAL_KEY
-
-    else -> HapticFeedbackConstants.CLOCK_TICK
-}
-
 /** 오른쪽에서 왼쪽으로 끝까지 밀면 [onDelete]를 호출한다 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -608,7 +590,11 @@ private fun SwipeToDeleteBox(
             .drop(1)
             .collect { target ->
                 view.performHapticFeedback(
-                    swipeThresholdHaptic(crossed = target == SwipeToDismissBoxValue.EndToStart)
+                    if (target == SwipeToDismissBoxValue.EndToStart) {
+                        thresholdActivateHaptic()
+                    } else {
+                        thresholdDeactivateHaptic()
+                    }
                 )
             }
     }
