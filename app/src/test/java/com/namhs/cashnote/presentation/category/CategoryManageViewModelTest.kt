@@ -277,6 +277,7 @@ class CategoryManageViewModelTest {
         assertTrue(editor!!.isNew)
         assertEquals("", editor.name)
         assertEquals(categoryColorPalette.first(), editor.color)
+        assertEquals(CategoryManageViewModel.ICON_DEFAULT, editor.icon)
     }
 
     @Test
@@ -297,6 +298,18 @@ class CategoryManageViewModelTest {
         assertEquals(CategoryManageViewModel.ICON_DEFAULT, added.icon)
         assertNull(viewModel.uiState.value.editor)
         assertEquals(listOf(salary, added), viewModel.uiState.value.categories)
+    }
+
+    @Test
+    fun save_newCategoryWithPickedIcon_savesIcon() {
+        val viewModel = viewModel()
+        viewModel.onIntent(CategoryManageIntent.AddClicked)
+        viewModel.onIntent(CategoryManageIntent.EditorNameChanged("반려동물"))
+        viewModel.onIntent(CategoryManageIntent.EditorIconSelected("pet"))
+
+        viewModel.onIntent(CategoryManageIntent.EditorSaveClicked)
+
+        assertEquals("pet", categoryRepository.categories.value.last().icon)
     }
 
     @Test
@@ -359,10 +372,11 @@ class CategoryManageViewModelTest {
         assertEquals(food.id, editor?.categoryId)
         assertEquals("식비", editor?.name)
         assertEquals(food.color, editor?.color)
+        assertEquals(food.icon, editor?.icon)
     }
 
     @Test
-    fun save_existingCategory_updatesNameAndColorOnly() {
+    fun save_existingCategoryWithoutPickingIcon_keepsIcon() {
         val viewModel = viewModel()
         viewModel.onIntent(CategoryManageIntent.CategoryClicked(food))
         viewModel.onIntent(CategoryManageIntent.EditorNameChanged("외식"))
@@ -373,6 +387,31 @@ class CategoryManageViewModelTest {
         val updated = categoryRepository.categories.value.first { it.id == food.id }
         assertEquals(food.copy(name = "외식", color = 0xFFF06292), updated)
         assertNull(viewModel.uiState.value.editor)
+    }
+
+    @Test
+    fun save_existingCategoryWithPickedIcon_updatesIconOnly() {
+        val viewModel = viewModel()
+        viewModel.onIntent(CategoryManageIntent.CategoryClicked(food))
+        viewModel.onIntent(CategoryManageIntent.EditorIconSelected("cafe"))
+
+        viewModel.onIntent(CategoryManageIntent.EditorSaveClicked)
+
+        val updated = categoryRepository.categories.value.first { it.id == food.id }
+        assertEquals(food.copy(icon = "cafe"), updated)
+    }
+
+    @Test
+    fun save_unknownIconWithoutPicking_keepsIcon() {
+        // 이 앱 버전이 모르는 아이콘이어도 이름만 고쳤을 때 값을 바꾸지 않는다
+        val unknown = food.copy(icon = "unknown")
+        val viewModel = viewModel()
+        viewModel.onIntent(CategoryManageIntent.CategoryClicked(unknown))
+        viewModel.onIntent(CategoryManageIntent.EditorNameChanged("외식"))
+
+        viewModel.onIntent(CategoryManageIntent.EditorSaveClicked)
+
+        assertEquals("unknown", categoryRepository.categories.value.first { it.id == food.id }.icon)
     }
 
     @Test

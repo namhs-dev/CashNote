@@ -9,9 +9,11 @@ import org.junit.Test
 
 class CategoryIconsTest {
     @Test
-    fun icons_are36DistinctDrawables() {
+    fun icons_are36WithDistinctDrawablesAndNames() {
         assertEquals(36, categoryIcons.size)
-        assertEquals(36, categoryIcons.values.toSet().size)
+        assertEquals(36, categoryIcons.values.map { it.drawableRes }.toSet().size)
+        // 스크린리더가 같은 이름을 두 번 읽으면 구분할 수 없다
+        assertEquals(36, categoryIcons.values.map { it.nameRes }.toSet().size)
     }
 
     @Test

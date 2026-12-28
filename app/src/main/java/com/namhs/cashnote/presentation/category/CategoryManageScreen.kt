@@ -490,6 +490,7 @@ private fun CategoryEditorDialogPreview() {
                 categoryId = 1,
                 name = "식비",
                 color = 0xFFFF8A65,
+                icon = "food",
                 nameError = CategoryNameError.DUPLICATE
             ),
             onIntent = {}

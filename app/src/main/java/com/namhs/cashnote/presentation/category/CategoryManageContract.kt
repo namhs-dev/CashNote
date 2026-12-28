@@ -25,6 +25,8 @@ data class CategoryEditorState(
     val name: String = "",
     /** 표시 색상. 0xAARRGGBB */
     val color: Long,
+    /** 아이콘 이름(Category.icon) */
+    val icon: String,
     val nameError: CategoryNameError? = null,
     /** 저장 또는 삭제 중. 이때는 버튼과 닫기를 막는다 */
     val isSaving: Boolean = false,
@@ -59,6 +61,8 @@ sealed interface CategoryManageIntent {
     data class EditorNameChanged(val name: String) : CategoryManageIntent
 
     data class EditorColorSelected(val color: Long) : CategoryManageIntent
+
+    data class EditorIconSelected(val icon: String) : CategoryManageIntent
 
     data object EditorSaveClicked : CategoryManageIntent
 
