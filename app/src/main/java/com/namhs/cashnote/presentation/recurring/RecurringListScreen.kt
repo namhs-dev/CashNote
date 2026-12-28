@@ -51,7 +51,8 @@ import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.RecurringTransactionWithCategory
 import com.namhs.cashnote.domain.model.TransactionType
-import com.namhs.cashnote.presentation.component.CategoryColorDot
+import com.namhs.cashnote.presentation.component.CategoryIcon
+import com.namhs.cashnote.presentation.component.CategoryIconSpacer
 import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.component.labelRes
 import com.namhs.cashnote.presentation.component.withNoLineBreaks
@@ -215,8 +216,12 @@ private fun RecurringRow(
             .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        CategoryColorDot(color = item.category.color, modifier = Modifier.alpha(contentAlpha))
-        Spacer(Modifier.width(16.dp))
+        CategoryIcon(
+            icon = item.category.icon,
+            color = item.category.color,
+            modifier = Modifier.alpha(contentAlpha)
+        )
+        CategoryIconSpacer()
         Column(modifier = Modifier.weight(1f).alpha(contentAlpha)) {
             Text(
                 text = recurring.name,
@@ -325,11 +330,11 @@ private fun EmptyContent(modifier: Modifier = Modifier) {
 // 반복 거래 id(Long)와 겹치지 않는 대기 줄의 LazyColumn 키
 private const val PENDING_ENTRY_KEY = "pending_entry"
 
-/** 꺼진 반복 거래의 글자·색 점 투명도. 스위치는 흐리게 하지 않는다 */
+/** 꺼진 반복 거래의 글자·아이콘 투명도. 스위치는 흐리게 하지 않는다 */
 private const val DISABLED_CONTENT_ALPHA = 0.6f
 
 private val previewFood = Category(1, "식비", TransactionType.EXPENSE, "food", 0xFFFF8A65)
-private val previewHome = Category(4, "주거·통신", TransactionType.EXPENSE, "home", 0xFF9575CD)
+private val previewHome = Category(4, "주거·통신", TransactionType.EXPENSE, "housing", 0xFF9575CD)
 private val previewSalary = Category(8, "급여", TransactionType.INCOME, "salary", 0xFF81C784)
 
 private fun previewRecurring(

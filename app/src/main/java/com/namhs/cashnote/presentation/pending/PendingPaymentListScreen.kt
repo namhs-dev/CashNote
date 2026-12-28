@@ -50,7 +50,8 @@ import com.namhs.cashnote.domain.model.PendingRecurringPayment
 import com.namhs.cashnote.domain.model.PendingRecurringPaymentWithCategory
 import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.TransactionType
-import com.namhs.cashnote.presentation.component.CategoryColorDot
+import com.namhs.cashnote.presentation.component.CategoryIcon
+import com.namhs.cashnote.presentation.component.CategoryIconSpacer
 import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.time.LocalDate
@@ -192,8 +193,8 @@ private fun PendingRow(
             .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        CategoryColorDot(color = item.category.color)
-        Spacer(Modifier.width(16.dp))
+        CategoryIcon(icon = item.category.icon, color = item.category.color)
+        CategoryIconSpacer()
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = recurring.name,
@@ -239,7 +240,7 @@ private fun EmptyContent(modifier: Modifier = Modifier) {
     }
 }
 
-private val previewHome = Category(4, "주거·통신", TransactionType.EXPENSE, "home", 0xFF9575CD)
+private val previewHome = Category(4, "주거·통신", TransactionType.EXPENSE, "housing", 0xFF9575CD)
 
 private fun previewPending(id: Long, name: String, expected: Long, dueDate: LocalDate) =
     PendingRecurringPaymentWithCategory(
