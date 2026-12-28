@@ -41,7 +41,8 @@ import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.CategoryExpense
 import com.namhs.cashnote.domain.model.StatisticsPeriod
 import com.namhs.cashnote.domain.model.TransactionType
-import com.namhs.cashnote.presentation.component.CategoryColorDot
+import com.namhs.cashnote.presentation.component.CategoryIcon
+import com.namhs.cashnote.presentation.component.CategoryIconSpacer
 import com.namhs.cashnote.presentation.component.RollingAmountText
 import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
@@ -153,7 +154,7 @@ private fun TotalExpense(total: Long) {
     }
 }
 
-// ● 식비  75%  30,000원. 스크린리더가 한 줄을 한 번에 읽도록 묶는다
+// (아이콘) 식비  75%  30,000원. 스크린리더가 한 줄을 한 번에 읽도록 묶는다
 @Composable
 private fun LegendRow(expense: CategoryExpense, modifier: Modifier = Modifier) {
     val formatted = remember(expense.amount) { formatAmount(expense.amount) }
@@ -161,11 +162,11 @@ private fun LegendRow(expense: CategoryExpense, modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {}
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        CategoryColorDot(color = expense.category.color)
-        Spacer(Modifier.width(16.dp))
+        CategoryIcon(icon = expense.category.icon, color = expense.category.color)
+        CategoryIconSpacer()
         Text(
             text = expense.category.name,
             style = MaterialTheme.typography.bodyLarge,
@@ -187,12 +188,13 @@ private fun LegendRow(expense: CategoryExpense, modifier: Modifier = Modifier) {
 private fun previewExpense(
     id: Long,
     name: String,
+    icon: String,
     color: Long,
     amount: Long,
     ratio: Float,
     percent: Int
 ) = CategoryExpense(
-    category = Category(id, name, TransactionType.EXPENSE, "icon", color),
+    category = Category(id, name, TransactionType.EXPENSE, icon, color),
     amount = amount,
     ratio = ratio,
     percent = percent
@@ -208,10 +210,10 @@ private fun StatisticsScreenPreview() {
                 today = LocalDate.of(2026, 12, 11),
                 isLoading = false,
                 expenses = listOf(
-                    previewExpense(1, "식비", 0xFFE57373, 300_000, 0.5f, 50),
-                    previewExpense(2, "교통", 0xFF64B5F6, 180_000, 0.3f, 30),
-                    previewExpense(3, "쇼핑", 0xFF81C784, 90_000, 0.15f, 15),
-                    previewExpense(4, "문화", 0xFFFFB74D, 30_000, 0.05f, 5)
+                    previewExpense(1, "식비", "food", 0xFFE57373, 300_000, 0.5f, 50),
+                    previewExpense(2, "교통", "transport", 0xFF64B5F6, 180_000, 0.3f, 30),
+                    previewExpense(3, "쇼핑", "shopping", 0xFF81C784, 90_000, 0.15f, 15),
+                    previewExpense(4, "문화", "leisure", 0xFFFFB74D, 30_000, 0.05f, 5)
                 )
             ),
             onIntent = {}

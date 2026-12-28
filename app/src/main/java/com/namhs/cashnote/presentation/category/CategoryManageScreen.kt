@@ -68,7 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.TransactionType
-import com.namhs.cashnote.presentation.component.CategoryColorDot
+import com.namhs.cashnote.presentation.component.CategoryIcon
 import com.namhs.cashnote.presentation.component.DialogAdjustResize
 import com.namhs.cashnote.presentation.component.gestureEndHaptic
 import com.namhs.cashnote.presentation.component.segmentFrequentTickHaptic
@@ -292,7 +292,7 @@ private fun CategoryRow(
     val moveDownLabel = stringResource(R.string.category_move_down)
     ListItem(
         headlineContent = { Text(category.name) },
-        leadingContent = { CategoryColorDot(color = category.color) },
+        leadingContent = { CategoryIcon(icon = category.icon, color = category.color) },
         trailingContent = dragHandle,
         modifier = Modifier
             .clickable(onClick = onClick)

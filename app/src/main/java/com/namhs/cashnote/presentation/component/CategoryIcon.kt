@@ -5,17 +5,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -27,6 +31,10 @@ private const val CONTAINER_ALPHA = 0.2f
 // 0.7이면 노랑·연두·귤색이 라이트 배경에서 3:1에 못 미친다
 private const val LIGHT_ICON_SHADE = 0.6f
 
+// 글꼴이 이 배율 이상이면 할부 회차 같은 글자가 잘리지 않도록 원과 간격을 줄인다.
+// 줄인 원 24dp + 간격 4dp는 색 점을 쓰던 때(12dp + 16dp)와 같아 글자 칸이 좁아지지 않는다 (#326)
+private const val COMPACT_FONT_SCALE = 1.5f
+
 /**
  * 카테고리 색을 옅게 깐 원 안에 같은 색 계열의 아이콘을 그린다.
  *
@@ -37,20 +45,31 @@ fun CategoryIcon(icon: String, color: Long, modifier: Modifier = Modifier) {
     // 시스템이 아니라 앱 설정의 라이트·다크를 따르도록 지금 그리는 테마의 배경 밝기로 판단한다
     val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val categoryColor = Color(color)
+    val isCompact = isCompactCategoryIcon()
     Box(
         modifier = modifier
-            .size(40.dp)
+            .size(if (isCompact) 24.dp else 40.dp)
             .background(categoryIconContainerColor(categoryColor), CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             painter = painterResource(categoryIconRes(icon)),
             contentDescription = null,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(if (isCompact) 14.dp else 20.dp),
             tint = categoryIconColor(categoryColor, isDarkTheme)
         )
     }
 }
+
+/** [CategoryIcon]과 오른쪽 글자 사이의 간격. 큰 글꼴에서는 원과 함께 줄어든다 */
+@Composable
+fun CategoryIconSpacer() {
+    Spacer(Modifier.width(if (isCompactCategoryIcon()) 4.dp else 12.dp))
+}
+
+@Composable
+@ReadOnlyComposable
+private fun isCompactCategoryIcon(): Boolean = LocalDensity.current.fontScale >= COMPACT_FONT_SCALE
 
 /** 아이콘 뒤 원의 색. 반투명이라 놓인 배경과 섞여 보인다 */
 internal fun categoryIconContainerColor(color: Color): Color = color.copy(alpha = CONTAINER_ALPHA)
