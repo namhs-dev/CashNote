@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -323,62 +324,43 @@ fun HomeScreen(
             }
             return@Scaffold
         }
-        // 요약 카드는 고정하고 아래 목록만 스크롤한다
-        Column(
+        BoxWithConstraints(
             Modifier
                 .padding(innerPadding)
                 .fillMaxSize()
         ) {
-            // 취소 안내는 가장 얇고 사용자가 기록을 고쳐야 할 수 있어 맨 위에 둔다 (#130)
-            state.cancelNotice?.let { notice ->
-                CancelNoticeLine(
-                    notice = notice,
-                    onClick = { onIntent(HomeIntent.CancelNoticeClicked) },
-                    onDismiss = { onIntent(HomeIntent.CancelNoticeDismissed) },
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
-                )
-            }
-            // 카드 결제 대기는 새로 생기는 일이 많아 반복 거래 입력 대기보다 위에 둔다 (#130)
-            if (state.cardPaymentCard.isVisible) {
-                PendingPaymentCard(
-                    title = stringResource(
-                        R.string.card_payment_card_title,
-                        state.cardPaymentCard.count
-                    ),
-                    description = stringResource(R.string.card_payment_card_description),
-                    onClick = { onIntent(HomeIntent.CardPaymentCardClicked) },
-                    onDismiss = { onIntent(HomeIntent.CardPaymentCardDismissed) },
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
-                )
-            }
-            if (state.pendingCard.isVisible) {
-                PendingPaymentCard(
-                    title = stringResource(R.string.pending_card_title, state.pendingCard.count),
-                    description = stringResource(R.string.pending_card_description),
-                    onClick = { onIntent(HomeIntent.PendingCardClicked) },
-                    onDismiss = { onIntent(HomeIntent.PendingCardDismissed) },
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
-                )
-            }
-            SummaryCard(
-                summary = state.summary,
-                budget = state.budget,
-                onBudgetClick = { onIntent(HomeIntent.BudgetClicked) },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-            )
-            val contentModifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-            if (state.isEmpty) {
-                EmptyContent(month = state.month, modifier = contentModifier)
+            // 휴대폰 가로 화면은 낮아서 카드만으로 높이가 찬다. 카드와 목록을 좌우로 나눈다 (#344)
+            if (maxWidth >= TWO_PANE_MIN_WIDTH && maxHeight < TWO_PANE_MAX_HEIGHT) {
+                Row(Modifier.fillMaxSize()) {
+                    HomeCards(
+                        state = state,
+                        onIntent = onIntent,
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState())
+                    )
+                    HomeContent(
+                        state = state,
+                        onIntent = onIntent,
+                        listState = listState,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                }
             } else {
-                TransactionList(
-                    groups = state.dailyGroups,
-                    onItemClick = { onIntent(HomeIntent.TransactionClicked(it)) },
-                    onItemDelete = { onIntent(HomeIntent.DeleteRequested(it)) },
-                    modifier = contentModifier,
-                    listState = listState
-                )
+                // 카드는 고정하고 아래 목록만 스크롤한다
+                Column(Modifier.fillMaxSize()) {
+                    HomeCards(state = state, onIntent = onIntent)
+                    HomeContent(
+                        state = state,
+                        onIntent = onIntent,
+                        listState = listState,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    )
+                }
             }
         }
         if (state.isBudgetDialogVisible) {
@@ -396,6 +378,80 @@ fun HomeScreen(
                 onDismiss = { onIntent(HomeIntent.InstallmentDeleteDismissed) }
             )
         }
+    }
+}
+
+// 카드와 목록을 좌우로 나누는 크기. 상단 바와 하단 탭을 뺀 자리로 잰다.
+// 휴대폰 가로 화면만 해당하고, 세로 화면과 태블릿은 위아래로 놓는다
+private val TWO_PANE_MIN_WIDTH = 600.dp
+private val TWO_PANE_MAX_HEIGHT = 480.dp
+
+/** 안내·대기 카드와 요약 카드 */
+@Composable
+private fun HomeCards(
+    state: HomeUiState,
+    onIntent: (HomeIntent) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier) {
+        // 취소 안내는 가장 얇고 사용자가 기록을 고쳐야 할 수 있어 맨 위에 둔다 (#130)
+        state.cancelNotice?.let { notice ->
+            CancelNoticeLine(
+                notice = notice,
+                onClick = { onIntent(HomeIntent.CancelNoticeClicked) },
+                onDismiss = { onIntent(HomeIntent.CancelNoticeDismissed) },
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+            )
+        }
+        // 카드 결제 대기는 새로 생기는 일이 많아 반복 거래 입력 대기보다 위에 둔다 (#130)
+        if (state.cardPaymentCard.isVisible) {
+            PendingPaymentCard(
+                title = stringResource(
+                    R.string.card_payment_card_title,
+                    state.cardPaymentCard.count
+                ),
+                description = stringResource(R.string.card_payment_card_description),
+                onClick = { onIntent(HomeIntent.CardPaymentCardClicked) },
+                onDismiss = { onIntent(HomeIntent.CardPaymentCardDismissed) },
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+            )
+        }
+        if (state.pendingCard.isVisible) {
+            PendingPaymentCard(
+                title = stringResource(R.string.pending_card_title, state.pendingCard.count),
+                description = stringResource(R.string.pending_card_description),
+                onClick = { onIntent(HomeIntent.PendingCardClicked) },
+                onDismiss = { onIntent(HomeIntent.PendingCardDismissed) },
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+            )
+        }
+        SummaryCard(
+            summary = state.summary,
+            budget = state.budget,
+            onBudgetClick = { onIntent(HomeIntent.BudgetClicked) },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
+    }
+}
+
+/** 표시 중인 월의 내역 목록. 내역이 없으면 안내를 보여 준다 */
+@Composable
+private fun HomeContent(
+    state: HomeUiState,
+    onIntent: (HomeIntent) -> Unit,
+    listState: LazyListState,
+    modifier: Modifier = Modifier
+) {
+    if (state.isEmpty) {
+        EmptyContent(month = state.month, modifier = modifier)
+    } else {
+        TransactionList(
+            groups = state.dailyGroups,
+            onItemClick = { onIntent(HomeIntent.TransactionClicked(it)) },
+            onItemDelete = { onIntent(HomeIntent.DeleteRequested(it)) },
+            modifier = modifier,
+            listState = listState
+        )
     }
 }
 
