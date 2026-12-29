@@ -80,19 +80,55 @@ internal val DarkColorScheme = darkColorScheme(
     surfaceContainerHighest = SurfaceContainerHighestDark
 )
 
+/** 홈 요약 카드의 색. 바탕이 라이트·다크 모두 진한 초록이라 화면의 다른 색과 따로 둔다 (#328) */
+@Immutable
+data class SummaryCardColors(
+    /** 그라데이션의 왼쪽 위. 바탕에서 가장 밝은 곳이다 */
+    val containerStart: Color,
+    /** 그라데이션의 오른쪽 아래 */
+    val containerEnd: Color,
+    val content: Color = SummaryCardContent,
+    /** 수입 금액, 예산 사용률과 막대, 예산 설정 버튼 */
+    val accent: Color = SummaryCardAccent,
+    /** 예산 80% 이상 */
+    val warning: Color = SummaryCardWarning,
+    /** 예산 100% 초과 */
+    val exceeded: Color = SummaryCardExceeded,
+    /** 예산 막대의 빈 부분 */
+    val track: Color = SummaryCardTrack
+)
+
 /** Material3 ColorScheme에 없는 CashNote 전용 색 */
 @Immutable
 data class CashNoteColors(
     val income: Color,
     val expense: Color,
     /** 예산 80% 이상 같은 주의 표시. 100% 초과는 colorScheme.error를 쓴다 */
-    val warning: Color
+    val warning: Color,
+    val summaryCard: SummaryCardColors
 )
 
 internal val LightCashNoteColors =
-    CashNoteColors(income = IncomeLight, expense = ExpenseLight, warning = WarningLight)
+    CashNoteColors(
+        income = IncomeLight,
+        expense = ExpenseLight,
+        warning = WarningLight,
+        summaryCard = SummaryCardColors(
+            containerStart = SummaryCardStartLight,
+            containerEnd = SummaryCardEndLight
+        )
+    )
+
 internal val DarkCashNoteColors =
-    CashNoteColors(income = IncomeDark, expense = ExpenseDark, warning = WarningDark)
+    CashNoteColors(
+        income = IncomeDark,
+        expense = ExpenseDark,
+        warning = WarningDark,
+        summaryCard = SummaryCardColors(
+            containerStart = SummaryCardStartDark,
+            containerEnd = SummaryCardEndDark
+        )
+    )
 
 private val LocalCashNoteColors = staticCompositionLocalOf { LightCashNoteColors }
 
