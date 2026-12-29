@@ -36,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -217,6 +218,11 @@ private fun ReorderableCategoryList(
         items = items.toMutableList().apply { add(to.index, removeAt(from.index)) }
         view.performHapticFeedback(segmentFrequentTickHaptic())
     }
+    // 한 번 끈 손잡이는 처음 받은 onDragStopped를 계속 쓴다. 순서가 저장되어 목록이 새로 와도
+    // 지금 순서를 보내도록 최신 함수를 읽는다
+    val sendOrder by rememberUpdatedState {
+        onIntent(CategoryManageIntent.OrderChanged(items.map { it.id }))
+    }
 
     // 마지막 행의 손잡이가 추가 버튼(FAB 56dp + 위아래 여백 16dp)에 가리지 않도록 아래에 여백을 둔다
     LazyColumn(
@@ -249,9 +255,7 @@ private fun ReorderableCategoryList(
                                     },
                                     onDragStopped = {
                                         view.performHapticFeedback(gestureEndHaptic())
-                                        onIntent(
-                                            CategoryManageIntent.OrderChanged(items.map { it.id })
-                                        )
+                                        sendOrder()
                                     }
                                 )
                             )
