@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -98,7 +99,10 @@ internal fun BudgetSection(
                 role = Role.Button,
                 onClick = onClick
             )
-            .padding(vertical = 4.dp)
+            // [예산 설정] 버튼은 터치 영역까지 48dp라, 예산을 정한 뒤에도 카드 높이가 그대로이게 맞춘다 (#353)
+            .heightIn(min = 48.dp)
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.Center
     ) {
         // 줄 사이는 6dp. 문구가 없을 때 빈 칸 몫의 간격이 생기지 않게 spacedBy 대신 직접 띄운다
         // 글꼴이 커서 한 줄에 안 들어가면 사용률이 통째로 다음 줄로 내려간다
