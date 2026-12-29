@@ -12,6 +12,7 @@ import com.namhs.cashnote.domain.usecase.DeleteCategoryUseCase
 import com.namhs.cashnote.domain.usecase.GetCategoriesUseCase
 import com.namhs.cashnote.domain.usecase.ReorderCategoriesUseCase
 import com.namhs.cashnote.domain.usecase.UpdateCategoryUseCase
+import com.namhs.cashnote.presentation.component.categoryIcons
 import com.namhs.cashnote.testing.FakeCategoryRepository
 import com.namhs.cashnote.testing.FakeRecurringTransactionRepository
 import com.namhs.cashnote.testing.FakeTransactionRepository
@@ -277,7 +278,7 @@ class CategoryManageViewModelTest {
         assertTrue(editor!!.isNew)
         assertEquals("", editor.name)
         assertEquals(categoryColorPalette.first(), editor.color)
-        assertEquals(CategoryManageViewModel.ICON_DEFAULT, editor.icon)
+        assertEquals(categoryIcons.keys.first(), editor.icon)
     }
 
     @Test
@@ -295,7 +296,7 @@ class CategoryManageViewModelTest {
         assertEquals("부수입", added.name)
         assertEquals(TransactionType.INCOME, added.type)
         assertEquals(0xFF4DB6AC, added.color)
-        assertEquals(CategoryManageViewModel.ICON_DEFAULT, added.icon)
+        assertEquals(categoryIcons.keys.first(), added.icon)
         assertNull(viewModel.uiState.value.editor)
         assertEquals(listOf(salary, added), viewModel.uiState.value.categories)
     }

@@ -10,6 +10,7 @@ import com.namhs.cashnote.domain.usecase.GetCategoriesUseCase
 import com.namhs.cashnote.domain.usecase.ReorderCategoriesUseCase
 import com.namhs.cashnote.domain.usecase.UpdateCategoryUseCase
 import com.namhs.cashnote.presentation.base.MviViewModel
+import com.namhs.cashnote.presentation.component.categoryIcons
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -46,7 +47,7 @@ class CategoryManageViewModel @Inject constructor(
                     copy(
                         editor = CategoryEditorState(
                             color = categoryColorPalette.first(),
-                            icon = ICON_DEFAULT
+                            icon = categoryIcons.keys.first()
                         )
                     )
                 }
@@ -227,9 +228,6 @@ class CategoryManageViewModel @Inject constructor(
     }
 
     companion object {
-        /** 새 카테고리에 처음 골라져 있는 아이콘. 기타(···) */
-        const val ICON_DEFAULT = "etc"
-
         /** 비었거나, 같은 유형에서 자기 자신이 아닌 카테고리와 이름이 같으면 오류 */
         internal fun validateName(
             name: String,

@@ -2,7 +2,6 @@ package com.namhs.cashnote.presentation.component
 
 import com.namhs.cashnote.R
 import com.namhs.cashnote.data.local.database.DefaultCategories
-import com.namhs.cashnote.presentation.category.CategoryManageViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,7 +21,6 @@ class CategoryIconsTest {
         DefaultCategories.all.forEach { category ->
             assertTrue("${category.name}: ${category.icon}", category.icon in categoryIcons)
         }
-        assertTrue(CategoryManageViewModel.ICON_DEFAULT in categoryIcons)
     }
 
     @Test

@@ -4,6 +4,7 @@ import com.namhs.cashnote.data.local.database.DefaultCategories
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CategoryColorsTest {
@@ -27,5 +28,11 @@ class CategoryColorsTest {
     @Test
     fun colorOutsidePalette_hasNoName() {
         assertNull(categoryColorNameRes(0xFF000000))
+    }
+
+    @Test
+    fun firstColor_isNotUsedByDefaultCategories() {
+        // 새 카테고리는 첫 색으로 시작한다. 기본 카테고리와 똑같아 보이지 않아야 한다
+        assertTrue(DefaultCategories.all.none { it.color == categoryColorPalette.first() })
     }
 }
