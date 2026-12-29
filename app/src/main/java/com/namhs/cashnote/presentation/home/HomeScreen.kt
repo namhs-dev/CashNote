@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -59,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -73,9 +75,12 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.app.ShareCompat
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -489,30 +494,40 @@ private fun SummaryCard(
     onBudgetClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(modifier = modifier.fillMaxWidth()) {
+    val colors = CashNoteTheme.colors.summaryCard
+    val brush = remember(colors) {
+        Brush.linearGradient(listOf(colors.containerStart, colors.containerEnd))
+    }
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = CardDefaults.shape,
+        color = Color.Transparent,
+        contentColor = colors.content
+    ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier
+                .background(brush)
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            SummaryRow(label = stringResource(R.string.home_summary_income)) {
-                SummaryAmountText(amount = summary.income, type = TransactionType.INCOME)
-            }
-            SummaryRow(label = stringResource(R.string.home_summary_expense)) {
-                SummaryAmountText(amount = summary.expense, type = TransactionType.EXPENSE)
-            }
-            HorizontalDivider()
+            // 라벨로 구분되므로 지출·수입에 부호를 붙이지 않는다. 합계는 적자일 때 -가 붙는다
+            SummaryRow(
+                label = stringResource(R.string.home_summary_expense),
+                amount = summary.expense,
+                amountStyle = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            SummaryRow(
+                label = stringResource(R.string.home_summary_income),
+                amount = summary.income,
+                amountColor = colors.accent
+            )
             SummaryRow(
                 label = stringResource(R.string.home_summary_balance),
-                labelStyle = MaterialTheme.typography.titleMedium
-            ) {
-                val formatted = remember(summary.balance) { formatAmount(summary.balance) }
-                RollingAmountText(
-                    text = stringResource(R.string.home_amount, formatted),
-                    amount = summary.balance,
-                    style = MaterialTheme.typography.titleMedium
-                )
-            }
-            HorizontalDivider()
+                amount = summary.balance
+            )
+            HorizontalDivider(color = colors.content.copy(alpha = 0.25f))
             BudgetSection(budget = budget, onClick = onBudgetClick)
         }
     }
@@ -522,20 +537,59 @@ private fun SummaryCard(
 @Composable
 private fun SummaryRow(
     label: String,
-    labelStyle: TextStyle = MaterialTheme.typography.bodyLarge,
-    amount: @Composable () -> Unit
+    amount: Long,
+    amountStyle: TextStyle = MaterialTheme.typography.bodyLarge.copy(
+        fontWeight = FontWeight.Medium
+    ),
+    amountColor: Color = Color.Unspecified
 ) {
+    val formatted = remember(amount) { formatAmount(amount) }
+    val text = stringResource(R.string.home_amount, formatted)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = label, style = labelStyle)
-        amount()
+        Text(text = label, style = MaterialTheme.typography.bodyLarge)
+        BoxWithConstraints(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            RollingAmountText(
+                text = text,
+                amount = amount,
+                style = fittingStyle(text, amountStyle, constraints.maxWidth),
+                color = amountColor
+            )
+        }
     }
 }
+
+/**
+ * [text]가 [maxWidth](px) 안에 한 줄로 들어가도록 글자를 줄인 스타일. 들어가면 [style] 그대로다.
+ * 금액이 길거나 글꼴이 클 때 숫자가 잘리지 않게 한다. RollingAmountText처럼 글자별 폭을 더해 잰다
+ */
+@Composable
+private fun fittingStyle(text: String, style: TextStyle, maxWidth: Int): TextStyle {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(text, style, maxWidth, measurer, density) {
+        generateSequence(style) { it.copy(fontSize = (it.fontSize.value - 1).sp) }
+            .takeWhile { it.fontSize.value >= MIN_AMOUNT_FONT_SIZE }
+            .firstOrNull { candidate ->
+                val widths = text.toSet().associateWith {
+                    measurer.measure(it.toString(), candidate, density = density).size.width
+                }
+                text.sumOf(widths::getValue) <= maxWidth
+            }
+            ?: style.copy(fontSize = MIN_AMOUNT_FONT_SIZE.sp)
+    }
+}
+
+// 요약 카드 금액을 줄일 수 있는 가장 작은 크기(sp)
+private const val MIN_AMOUNT_FONT_SIZE = 10
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -791,19 +845,6 @@ private fun AmountText(amount: Long, type: TransactionType) {
     val (formatRes, color) = amountFormatAndColor(type)
     Text(
         text = stringResource(formatRes, formatted),
-        style = MaterialTheme.typography.bodyLarge,
-        color = color
-    )
-}
-
-// 요약 카드의 수입·지출. 목록의 [AmountText]와 같은 모양이고, 금액이 바뀌면 숫자가 굴러간다 (#224)
-@Composable
-private fun SummaryAmountText(amount: Long, type: TransactionType) {
-    val formatted = remember(amount) { formatAmount(amount) }
-    val (formatRes, color) = amountFormatAndColor(type)
-    RollingAmountText(
-        text = stringResource(formatRes, formatted),
-        amount = amount,
         style = MaterialTheme.typography.bodyLarge,
         color = color
     )

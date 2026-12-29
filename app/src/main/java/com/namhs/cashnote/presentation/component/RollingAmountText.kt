@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.paddingFromBaseline
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,10 +20,13 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 
 /**
@@ -52,6 +56,15 @@ fun RollingAmountText(
     val slotCount = maxOf(text.length, record.maxLength)
     val hasAppeared = record.hasAppeared
     val previousAmount = record.previousAmount
+    // 숫자와 한글은 글꼴이 달라 따로 그리면 기준선이 어긋난다. 가장 낮은 기준선에 모두 맞춘다 (#328)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val baseline = remember(text, style, measurer, density) {
+        val lowest = text.toSet().maxOfOrNull {
+            measurer.measure(it.toString(), style, density = density).firstBaseline
+        }
+        with(density) { (lowest ?: 0f).toDp() }
+    }
 
     Row(modifier = modifier.clearAndSetSemantics { this.text = AnnotatedString(text) }) {
         for (position in slotCount downTo 1) {
@@ -63,6 +76,7 @@ fun RollingAmountText(
                     previousAmount = previousAmount,
                     // 처음 그린 뒤에 새로 생긴 자리는 빈칸에서 굴러 들어온다
                     startsEmpty = hasAppeared,
+                    baseline = baseline,
                     style = style,
                     color = color
                 )
@@ -84,6 +98,7 @@ private fun RollingSlot(
     amount: Long,
     previousAmount: Long,
     startsEmpty: Boolean,
+    baseline: Dp,
     style: TextStyle,
     color: Color
 ) {
@@ -96,7 +111,12 @@ private fun RollingSlot(
         transitionSpec = { rollTransform(rollsUp = targetState.amount >= initialState.amount) },
         contentKey = { it.char }
     ) { slot ->
-        Text(text = slot.char?.toString().orEmpty(), style = style, color = color)
+        Text(
+            text = slot.char?.toString().orEmpty(),
+            modifier = Modifier.paddingFromBaseline(top = baseline),
+            style = style,
+            color = color
+        )
     }
 }
 

@@ -13,7 +13,7 @@ import org.junit.Test
 /**
  * 글자색이 그 위에 놓일 수 있는 모든 표면에서 WCAG AA 일반 글자 기준(4.5:1)을 넘는지 검사한다.
  *
- * 카테고리 아이콘은 그래픽 기준(3:1)으로 검사한다.
+ * 카테고리 아이콘과 예산 막대는 그래픽 기준(3:1)으로 검사한다.
  * 색을 바꿨을 때 대비가 떨어지면 여기서 잡힌다.
  */
 class ColorContrastTest {
@@ -42,6 +42,43 @@ class ColorContrastTest {
     @Test
     fun darkTheme_categoryIconsMeetGraphicContrast() {
         assertCategoryIconsVisible("다크", DarkColorScheme, isDarkTheme = true)
+    }
+
+    @Test
+    fun lightTheme_summaryCardColorsMeetContrast() {
+        assertSummaryCardReadable("라이트", LightCashNoteColors.summaryCard)
+    }
+
+    @Test
+    fun darkTheme_summaryCardColorsMeetContrast() {
+        assertSummaryCardReadable("다크", DarkCashNoteColors.summaryCard)
+    }
+
+    /** 요약 카드의 글자가 그라데이션 양 끝에서 읽히고, 예산 막대가 빈 부분과 구분되는지 검사한다 */
+    private fun assertSummaryCardReadable(theme: String, colors: SummaryCardColors) {
+        val barColors = mapOf(
+            "accent" to colors.accent,
+            "warning" to colors.warning,
+            "exceeded" to colors.exceeded
+        )
+        val containers = mapOf("start" to colors.containerStart, "end" to colors.containerEnd)
+        val failures = containers.flatMap { (containerName, container) ->
+            val track = colors.track.compositeOver(container)
+            val texts = (barColors + ("content" to colors.content)).mapNotNull { (name, color) ->
+                lowContrast("$name on $containerName", color, container, MIN_TEXT_CONTRAST)
+            }
+            val bars = barColors.mapNotNull { (name, color) ->
+                lowContrast("$name bar on $containerName", color, track, MIN_GRAPHIC_CONTRAST)
+            }
+            texts + bars
+        }
+        assertTrue("$theme 테마 요약 카드 대비 부족: $failures", failures.isEmpty())
+    }
+
+    /** 대비가 [min]보다 낮으면 알아볼 수 있는 설명을, 충분하면 null을 준다 */
+    private fun lowContrast(name: String, color: Color, background: Color, min: Double): String? {
+        val ratio = contrastRatio(color, background)
+        return if (ratio < min) "$name = ${"%.2f".format(ratio)}" else null
     }
 
     /** 고를 수 있는 모든 색에서 아이콘이 화면 배경 위의 옅은 원과 구분되는지 검사한다 */
