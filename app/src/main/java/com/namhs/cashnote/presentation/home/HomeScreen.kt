@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -25,7 +27,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -66,6 +70,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -74,9 +79,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -361,7 +370,7 @@ fun HomeScreen(
                 .weight(1f)
                 .fillMaxWidth()
             if (state.isEmpty) {
-                EmptyContent(contentModifier)
+                EmptyContent(month = state.month, modifier = contentModifier)
             } else {
                 TransactionList(
                     groups = state.dailyGroups,
@@ -858,25 +867,111 @@ private fun amountFormatAndColor(type: TransactionType): Pair<Int, Color> = when
     TransactionType.EXPENSE -> R.string.home_amount_expense to CashNoteTheme.colors.expense
 }
 
+/**
+ * 내역이 없는 달의 안내 (#330). 아래에 떠 있는 내역 추가 버튼과 겹치지 않게 그만큼 자리를 비운다.
+ * 가로 화면이나 큰 글씨처럼 자리가 좁으면 그림을 빼고, 글자도 넘치면 스크롤한다
+ */
 @Composable
-private fun EmptyContent(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.padding(16.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = stringResource(R.string.home_empty_title),
-            style = MaterialTheme.typography.titleMedium
-        )
-        Spacer(Modifier.size(8.dp))
-        Text(
-            text = stringResource(R.string.home_empty_description),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+private fun EmptyContent(month: YearMonth, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier) {
+        val textHeight = with(LocalDensity.current) { EMPTY_TEXT_HEIGHT.toDp() }
+        val hasRoomForIllustration =
+            maxHeight >= EMPTY_ILLUSTRATION_HEIGHT + textHeight + ADD_BUTTON_SPACE
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight)
+                .padding(start = 16.dp, end = 16.dp, bottom = ADD_BUTTON_SPACE),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (hasRoomForIllustration) {
+                EmptyIllustration()
+                Spacer(Modifier.height(20.dp))
+            }
+            Text(
+                text = stringResource(R.string.home_empty_title, month.monthValue),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = emptyDescription(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
+
+/** 안내 문구. 눌러야 할 버튼 이름만 강조한다 */
+@Composable
+private fun emptyDescription(): AnnotatedString {
+    val buttonName = stringResource(R.string.action_add_transaction)
+    val description = stringResource(R.string.home_empty_description, buttonName)
+    val start = description.indexOf(buttonName)
+    val emphasis = SpanStyle(
+        color = MaterialTheme.colorScheme.primary,
+        fontWeight = FontWeight.Bold
+    )
+    return buildAnnotatedString {
+        append(description)
+        addStyle(emphasis, start, start + buttonName.length)
+    }
+}
+
+/** 영수증에 + 배지가 붙은 그림. 꾸밈이라 스크린리더가 읽지 않는다 */
+@Composable
+private fun EmptyIllustration() {
+    Box(Modifier.testTag(EMPTY_ILLUSTRATION_TAG)) {
+        Box(
+            modifier = Modifier
+                .size(112.dp)
+                .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_receipt_long),
+                contentDescription = null,
+                modifier = Modifier.size(56.dp),
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
+        // 화면 배경색 테두리로 큰 원과 떨어져 보이게 한다
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .size(38.dp)
+                .background(MaterialTheme.colorScheme.background, CircleShape)
+                .padding(3.dp)
+                .background(MaterialTheme.colorScheme.primary, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_add),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onPrimary
+            )
+        }
+    }
+}
+
+internal const val EMPTY_ILLUSTRATION_TAG = "homeEmptyIllustration"
+
+// 그림 112dp + 아래 간격 20dp + 제목과 설명 사이 8dp
+private val EMPTY_ILLUSTRATION_HEIGHT = 140.dp
+
+// 제목 한 줄과 설명 두 줄의 줄 높이
+private val EMPTY_TEXT_HEIGHT = 64.sp
+
+// 내역 추가 버튼 56dp + 위아래 여백 16dp
+private val ADD_BUTTON_SPACE = 88.dp
 
 private val previewFood = Category(1, "식비", TransactionType.EXPENSE, "food", 0xFFE57373)
 private val previewSalary = Category(2, "급여", TransactionType.INCOME, "salary", 0xFF64B5F6)
