@@ -7,6 +7,7 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -123,6 +124,7 @@ import com.namhs.cashnote.presentation.component.withNoLineBreaks
 import com.namhs.cashnote.presentation.navigation.slideIn
 import com.namhs.cashnote.presentation.navigation.slideOut
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
+import com.namhs.cashnote.presentation.transaction.SavedRecord
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -141,6 +143,8 @@ fun HomeRoute(
     onNavigateToEdit: (transactionId: Long) -> Unit,
     onNavigateToPendingList: () -> Unit,
     onNavigateToCardPaymentList: () -> Unit,
+    savedRecord: SavedRecord?,
+    onSavedRecordHandled: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -151,6 +155,15 @@ fun HomeRoute(
     val listState = rememberMonthListState(state.contentMonth)
     // 달을 옮기면 목록 위치도 새로 생기므로, 아래에서 스크롤할 때마다 지금 것을 읽는다 (#331)
     val currentList by rememberUpdatedState(MonthList(state.contentMonth, listState))
+    val highlight = remember { SavedHighlight() }
+
+    // 받자마자 지워, 화면을 돌리거나 탭을 오가도 다시 강조하지 않는다 (#332)
+    LaunchedEffect(savedRecord) {
+        if (savedRecord != null) {
+            viewModel.onIntent(HomeIntent.RecordSaved(savedRecord))
+            onSavedRecordHandled()
+        }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.sideEffect.collect { effect ->
@@ -188,6 +201,17 @@ fun HomeRoute(
                         ?.animateScrollToItem(index)
                 }
 
+                is HomeSideEffect.HighlightSaved -> launch {
+                    val month = YearMonth.from(effect.date)
+                    val savedList = awaitMonthList(month, index = 0) { currentList }
+                    savedList?.revealSaved(
+                        groups = { viewModel.uiState.value.dailyGroups },
+                        transactionId = effect.transactionId,
+                        date = effect.date
+                    )
+                    highlight.show(effect.transactionId)
+                }
+
                 is HomeSideEffect.RevealRestored -> launch {
                     currentList.listState.revealRestored(
                         groups = { viewModel.uiState.value.dailyGroups },
@@ -203,7 +227,8 @@ fun HomeRoute(
         state = state,
         onIntent = viewModel::onIntent,
         snackbarHostState = snackbarHostState,
-        listState = listState
+        listState = listState,
+        highlight = highlight
     )
 }
 
@@ -281,6 +306,32 @@ internal suspend fun LazyListState.revealRestored(
     if (isHidden) animateScrollToItem(headerIndex)
 }
 
+/**
+ * 방금 저장한 거래가 화면에 다 보이게 한다 (#332).
+ * 그날 내역이 많아 날짜 묶음까지 옮겨도 보이지 않거나 아래쪽에 걸쳐 있으면 그 줄까지 더 옮긴다
+ */
+internal suspend fun LazyListState.revealSaved(
+    groups: () -> List<DailyTransactions>,
+    transactionId: Long,
+    date: LocalDate
+) {
+    revealRestored(groups, transactionId, date)
+    val index = groups().itemIndexOf(transactionId)
+    if (index < 0) return
+    if (layoutInfo.visibleItemsInfo.none { it.index == index }) animateScrollToItem(index)
+    val visibleItems = layoutInfo.visibleItemsInfo
+    val row = visibleItems.firstOrNull { it.index == index } ?: return
+    // 위에 붙어 있는 날짜 머리글에 가리면 그만큼 내리고, 추가 버튼 자리에 걸치면 올린다
+    val header = visibleItems.firstOrNull { it.index == groups().headerIndexOf(date) }
+    val top = header?.let { it.offset + it.size } ?: 0
+    val bottom = layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding
+    if (row.offset < top) {
+        animateScrollBy((row.offset - top).toFloat())
+    } else if (row.offset + row.size > bottom) {
+        animateScrollBy((row.offset + row.size - bottom).toFloat())
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -288,7 +339,8 @@ fun HomeScreen(
     onIntent: (HomeIntent) -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
-    listState: LazyListState = rememberMonthListState(state.contentMonth)
+    listState: LazyListState = rememberMonthListState(state.contentMonth),
+    highlight: SavedHighlight = remember { SavedHighlight() }
 ) {
     Scaffold(
         modifier = modifier,
@@ -374,6 +426,7 @@ fun HomeScreen(
                         state = state,
                         onIntent = onIntent,
                         listState = listState,
+                        highlight = highlight,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -387,6 +440,7 @@ fun HomeScreen(
                         state = state,
                         onIntent = onIntent,
                         listState = listState,
+                        highlight = highlight,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
@@ -477,6 +531,7 @@ private fun HomeContent(
     state: HomeUiState,
     onIntent: (HomeIntent) -> Unit,
     listState: LazyListState,
+    highlight: SavedHighlight,
     modifier: Modifier = Modifier
 ) {
     AnimatedContent(
@@ -502,7 +557,8 @@ private fun HomeContent(
                 onItemClick = { onIntent(HomeIntent.TransactionClicked(it)) },
                 onItemDelete = { onIntent(HomeIntent.DeleteRequested(it)) },
                 modifier = Modifier.fillMaxSize(),
-                listState = content.listState
+                listState = content.listState,
+                highlight = highlight
             )
         }
     }
@@ -724,7 +780,8 @@ private fun TransactionList(
     onItemClick: (Long) -> Unit,
     onItemDelete: (Long) -> Unit,
     modifier: Modifier = Modifier,
-    listState: LazyListState = rememberLazyListState()
+    listState: LazyListState = rememberLazyListState(),
+    highlight: SavedHighlight = remember { SavedHighlight() }
 ) {
     val headerPattern = stringResource(R.string.home_date_header_pattern)
     val headerFormatter = remember(headerPattern) { DateTimeFormatter.ofPattern(headerPattern) }
@@ -758,6 +815,7 @@ private fun TransactionList(
                 ) {
                     TransactionRow(
                         item = item,
+                        highlight = highlight,
                         onClick = { onItemClick(item.transaction.id) },
                         onDelete = onDelete
                     )
@@ -881,16 +939,19 @@ private fun SwipeToDeleteBox(
 @Composable
 private fun TransactionRow(
     item: TransactionWithCategory,
+    highlight: SavedHighlight,
     onClick: () -> Unit,
     onDelete: () -> Unit
 ) {
     val transaction = item.transaction
     val deleteLabel = stringResource(R.string.action_delete)
+    val highlightColor = MaterialTheme.colorScheme.secondaryContainer
     Row(
         // 밀 때 뒤의 삭제 배경이 비치지 않도록 앞면에 배경을 깐다
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
+            .then(with(highlight) { Modifier.savedHighlight(transaction.id, highlightColor) })
             .clickable(
                 onClickLabel = stringResource(R.string.home_edit_transaction),
                 onClick = onClick

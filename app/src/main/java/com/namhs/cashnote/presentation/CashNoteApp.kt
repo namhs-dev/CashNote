@@ -59,6 +59,7 @@ import com.namhs.cashnote.presentation.recurring.RecurringEditRoute
 import com.namhs.cashnote.presentation.recurring.RecurringListRoute
 import com.namhs.cashnote.presentation.settings.SettingsRoute
 import com.namhs.cashnote.presentation.statistics.StatisticsRoute
+import com.namhs.cashnote.presentation.transaction.SavedRecord
 import com.namhs.cashnote.presentation.transaction.TransactionEditRoute
 import com.namhs.cashnote.presentation.update.AppUpdateRoute
 import com.namhs.cashnote.presentation.update.AppUpdateViewModel
@@ -195,6 +196,10 @@ private fun CashNoteNavHost(navController: NavHostController, tabBarHeight: Dp) 
     ) {
         // 화면 이동은 모두 ifCurrent로 감싸 연타해도 한 번만 열리고 닫히게 한다 (#274)
         composable<CashNoteDestination.Home> { entry ->
+            // 입력 화면이 돌려준 방금 저장한 내역. 홈이 받으면 바로 지운다 (#332)
+            val savedRecord by entry.savedStateHandle
+                .getStateFlow<SavedRecord?>(KEY_SAVED_RECORD, null)
+                .collectAsStateWithLifecycle()
             Box(tabModifier) {
                 HomeRoute(
                     onNavigateToEdit = { transactionId ->
@@ -211,6 +216,10 @@ private fun CashNoteNavHost(navController: NavHostController, tabBarHeight: Dp) 
                         navController.ifCurrent(entry) {
                             navigate(CashNoteDestination.CardPaymentList)
                         }
+                    },
+                    savedRecord = savedRecord,
+                    onSavedRecordHandled = {
+                        entry.savedStateHandle[KEY_SAVED_RECORD] = null
                     }
                 )
             }
