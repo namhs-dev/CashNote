@@ -17,6 +17,11 @@ data class HomeUiState(
     val isLoading: Boolean = true,
     /** 날짜별로 묶은 거래. 날짜 최신순 */
     val dailyGroups: List<DailyTransactions> = emptyList(),
+    /**
+     * [dailyGroups]가 어느 달의 내역인지. 달을 옮기면 [month]가 먼저 바뀌고, 이 값은 그 달 내역이
+     * 도착할 때 함께 바뀐다 (#331)
+     */
+    val contentMonth: YearMonth = month,
     /** 표시 중인 월의 수입·지출 합계 */
     val summary: MonthlySummary = MonthlySummary(),
     /** 표시 중인 월의 예산 대비 지출. 예산이 없으면 null */

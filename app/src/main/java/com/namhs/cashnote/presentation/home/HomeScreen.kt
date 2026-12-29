@@ -2,6 +2,8 @@ package com.namhs.cashnote.presentation.home
 
 import android.content.Context
 import android.content.res.Configuration
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -61,10 +63,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -115,6 +120,8 @@ import com.namhs.cashnote.presentation.component.labelRes
 import com.namhs.cashnote.presentation.component.thresholdActivateHaptic
 import com.namhs.cashnote.presentation.component.thresholdDeactivateHaptic
 import com.namhs.cashnote.presentation.component.withNoLineBreaks
+import com.namhs.cashnote.presentation.navigation.slideIn
+import com.namhs.cashnote.presentation.navigation.slideOut
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.math.BigDecimal
 import java.time.Instant
@@ -141,7 +148,9 @@ fun HomeRoute(
     val resources = LocalResources.current
     val context = LocalContext.current
     // 취소 안내를 눌렀을 때 그 날짜 묶음까지 스크롤하려고 목록 위치를 Route가 가진다 (#130)
-    val listState = rememberLazyListState()
+    val listState = rememberMonthListState(state.contentMonth)
+    // 달을 옮기면 목록 위치도 새로 생기므로, 아래에서 스크롤할 때마다 지금 것을 읽는다 (#331)
+    val currentList by rememberUpdatedState(MonthList(state.contentMonth, listState))
 
     LaunchedEffect(viewModel) {
         viewModel.sideEffect.collect { effect ->
@@ -175,14 +184,12 @@ fun HomeRoute(
                 // 그 달 목록이 화면에 그려질 때까지 잠깐 기다린 뒤 옮긴다. 내역이 없어 목록이 없으면 그대로 둔다
                 is HomeSideEffect.ScrollToDate -> launch {
                     val index = viewModel.uiState.value.dailyGroups.headerIndexOf(effect.date)
-                    val ready = withTimeoutOrNull(SCROLL_WAIT_MILLIS) {
-                        snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > index }
-                    }
-                    if (ready != null) listState.animateScrollToItem(index)
+                    awaitMonthList(YearMonth.from(effect.date), index) { currentList }
+                        ?.animateScrollToItem(index)
                 }
 
                 is HomeSideEffect.RevealRestored -> launch {
-                    listState.revealRestored(
+                    currentList.listState.revealRestored(
                         groups = { viewModel.uiState.value.dailyGroups },
                         transactionId = effect.transactionId,
                         date = effect.date
@@ -213,6 +220,30 @@ private fun shareCsv(context: Context, uri: String) {
 }
 
 private const val CSV_MIME_TYPE = "text/csv"
+
+/** 한 달치 목록의 스크롤 위치 */
+internal data class MonthList(val month: YearMonth, val listState: LazyListState)
+
+/**
+ * 달마다 따로 갖는 목록 위치. 달을 옮기는 동안 두 달의 목록이 함께 보이므로 하나를 나눠 쓰지 않는다 (#331).
+ * 새 달은 맨 위에서 시작한다
+ */
+@Composable
+internal fun rememberMonthListState(month: YearMonth): LazyListState =
+    rememberSaveable(month, saver = LazyListState.Saver) { LazyListState() }
+
+/** [month]의 목록이 [index]번째 줄까지 그려지면 그 위치를 준다. 시간 안에 그려지지 않으면 null */
+internal suspend fun awaitMonthList(
+    month: YearMonth,
+    index: Int,
+    current: () -> MonthList
+): LazyListState? = withTimeoutOrNull(SCROLL_WAIT_MILLIS) {
+    snapshotFlow {
+        current().takeIf { it.month == month }
+            ?.listState
+            ?.takeIf { it.layoutInfo.totalItemsCount > index }
+    }.filterNotNull().first()
+}
 
 // 달을 옮긴 뒤 목록이 그려지기를 기다리는 최대 시간
 private const val SCROLL_WAIT_MILLIS = 1_000L
@@ -257,7 +288,7 @@ fun HomeScreen(
     onIntent: (HomeIntent) -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
-    listState: LazyListState = rememberLazyListState()
+    listState: LazyListState = rememberMonthListState(state.contentMonth)
 ) {
     Scaffold(
         modifier = modifier,
@@ -434,7 +465,13 @@ private fun HomeCards(
     }
 }
 
-/** 표시 중인 월의 내역 목록. 내역이 없으면 안내를 보여 준다 */
+/**
+ * 표시 중인 월의 내역 목록. 내역이 없으면 안내를 보여 준다.
+ *
+ * 달을 옮기면 다음 달은 왼쪽으로, 이전 달은 오른쪽으로 밀린다 (#331). 이전 달 내역이 새 달 자리에
+ * 보이지 않도록 달 이름이 아니라 내역이 도착한 달([HomeUiState.contentMonth])을 기준으로 민다.
+ * 기기에서 애니메이션을 끄면 바로 바뀐다
+ */
 @Composable
 private fun HomeContent(
     state: HomeUiState,
@@ -442,18 +479,41 @@ private fun HomeContent(
     listState: LazyListState,
     modifier: Modifier = Modifier
 ) {
-    if (state.isEmpty) {
-        EmptyContent(month = state.month, modifier = modifier)
-    } else {
-        TransactionList(
-            groups = state.dailyGroups,
-            onItemClick = { onIntent(HomeIntent.TransactionClicked(it)) },
-            onItemDelete = { onIntent(HomeIntent.DeleteRequested(it)) },
-            modifier = modifier,
-            listState = listState
-        )
+    AnimatedContent(
+        targetState = MonthContent(state.contentMonth, state.dailyGroups, listState),
+        // 가로 화면에서 밀리는 목록이 옆의 카드 위로 나오지 않게 한다
+        modifier = modifier.clipToBounds(),
+        transitionSpec = {
+            val isNext = targetState.month > initialState.month
+            ContentTransform(
+                targetContentEnter = slideIn(fromStart = !isNext),
+                initialContentExit = slideOut(toStart = isNext),
+                sizeTransform = null
+            )
+        },
+        contentKey = { it.month },
+        label = "homeMonth"
+    ) { content ->
+        if (content.groups.isEmpty()) {
+            EmptyContent(month = content.month, modifier = Modifier.fillMaxSize())
+        } else {
+            TransactionList(
+                groups = content.groups,
+                onItemClick = { onIntent(HomeIntent.TransactionClicked(it)) },
+                onItemDelete = { onIntent(HomeIntent.DeleteRequested(it)) },
+                modifier = Modifier.fillMaxSize(),
+                listState = content.listState
+            )
+        }
     }
 }
+
+// 밀려 나가는 달도 자기 내역과 스크롤 위치를 그대로 갖고 있게 한 묶음
+private data class MonthContent(
+    val month: YearMonth,
+    val groups: List<DailyTransactions>,
+    val listState: LazyListState
+)
 
 /**
  * 맨 위의 카드 결제 취소 안내 한 줄 (#130): "12월 15일 12,000원 결제 취소 알림이 있었습니다. …".
