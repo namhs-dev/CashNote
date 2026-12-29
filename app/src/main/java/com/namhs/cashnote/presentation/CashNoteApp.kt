@@ -352,7 +352,19 @@ private fun CashNoteNavHost(navController: NavHostController, tabBarHeight: Dp) 
             OssLicensesRoute(onBack = { navController.ifCurrent(entry) { navigateUp() } })
         }
         composable<CashNoteDestination.TransactionEdit> { entry ->
-            TransactionEditRoute(onBack = { navController.ifCurrent(entry) { navigateUp() } })
+            TransactionEditRoute(
+                onBack = { navController.ifCurrent(entry) { navigateUp() } },
+                onSaved = { saved ->
+                    navController.ifCurrent(entry) {
+                        // 홈으로 돌아갈 때만 넘긴다. 대기 목록에서 열었으면 저장한 줄이 빠져 결과가 보인다
+                        previousBackStackEntry
+                            ?.takeIf { it.destination.hasRoute<CashNoteDestination.Home>() }
+                            ?.savedStateHandle
+                            ?.set(KEY_SAVED_RECORD, saved)
+                        navigateUp()
+                    }
+                }
+            )
         }
     }
 }
@@ -419,3 +431,6 @@ private fun NavHostController.navigateToTab(tab: TopLevelDestination) {
 
 /** PIN 입력 화면이 설정 화면에 켜기·변경·끄기 결과(AppLockPinResult 이름)를 남기는 키 (#150) */
 private const val KEY_APP_LOCK_PIN_RESULT = "app_lock_pin_result"
+
+/** 입력 화면이 홈에 방금 저장한 내역(SavedRecord)을 남기는 키 (#332) */
+private const val KEY_SAVED_RECORD = "saved_record"

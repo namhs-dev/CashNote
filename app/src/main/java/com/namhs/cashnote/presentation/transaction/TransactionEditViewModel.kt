@@ -492,11 +492,9 @@ class TransactionEditViewModel @Inject constructor(
             try {
                 val base = original
                 val savedInstallment = originalInstallment
-                if (state.usesInstallment) {
-                    if (!saveInstallment(state, validAmount, categoryId)) {
-                        notifyNotFound()
-                        return@launch
-                    }
+                // 저장한 거래의 id. 할부로 저장했으면 할부 id. 그사이 지워져 저장하지 못했으면 null
+                val savedId: Long? = if (state.usesInstallment) {
+                    saveInstallment(state, validAmount, categoryId)
                 } else if (savedInstallment != null) {
                     // 할부가 아니게 바꿨으면 회차를 모두 지우고 산 날의 거래 하나로 남긴다 (#307)
                     val transaction = Transaction(
@@ -509,10 +507,7 @@ class TransactionEditViewModel @Inject constructor(
                         foreign = foreign,
                         paymentMethod = state.paymentMethod
                     )
-                    if (convertToTransaction(savedInstallment.id, transaction) == null) {
-                        notifyNotFound()
-                        return@launch
-                    }
+                    convertToTransaction(savedInstallment.id, transaction)
                 } else if (base == null) {
                     val transaction = Transaction(
                         amount = validAmount,
@@ -549,9 +544,18 @@ class TransactionEditViewModel @Inject constructor(
                             paymentMethod = state.paymentMethod
                         )
                     )
+                    base.id
+                }
+                if (savedId == null) {
+                    notifyNotFound()
+                    return@launch
                 }
                 checkBudgetAlertQuietly(YearMonth.from(state.date))
-                postSideEffect(TransactionEditSideEffect.SaveCompleted)
+                postSideEffect(
+                    TransactionEditSideEffect.SaveCompleted(
+                        SavedRecord(savedId, state.date, isInstallment = state.usesInstallment)
+                    )
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -592,13 +596,13 @@ class TransactionEditViewModel @Inject constructor(
 
     /**
      * 할부로 저장한다. 할부를 열었으면 모든 회차를 바꾸고, 저장된 일반 거래를 열었으면 그 거래를 지우고 할부를 넣는 일을 한 번에 한다 (#307).
-     * 그사이 원래 내역이 지워졌으면 아무것도 저장하지 않고 false를 반환한다
+     * 할부 id를 반환한다. 그사이 원래 내역이 지워졌으면 아무것도 저장하지 않고 null을 반환한다
      */
     private suspend fun saveInstallment(
         state: TransactionEditUiState,
         totalAmount: Long,
         categoryId: Long
-    ): Boolean {
+    ): Long? {
         val input = state.installment
         val amounts = if (input.hasInterest) input.validRoundAmounts else state.interestFreeAmounts
         val base = original
@@ -611,12 +615,9 @@ class TransactionEditViewModel @Inject constructor(
             firstDate = state.date,
             createdAt = saved?.createdAt ?: base?.createdAt ?: Instant.now()
         ).withRounds(checkNotNull(amounts), categoryId, state.memo)
-        if (saved != null) return updateInstallment(installment)
-        if (base == null) {
-            addInstallment(installment)
-            return true
-        }
-        return convertToInstallment(base.id, installment) != null
+        if (saved != null) return saved.id.takeIf { updateInstallment(installment) }
+        if (base == null) return addInstallment(installment)
+        return convertToInstallment(base.id, installment)
     }
 
     // 저장은 이미 끝났으므로 알림 확인이 실패해도 저장 실패로 알리지 않는다

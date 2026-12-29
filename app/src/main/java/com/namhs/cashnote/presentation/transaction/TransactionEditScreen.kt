@@ -76,10 +76,16 @@ import java.time.format.FormatStyle
 import java.util.Locale
 import kotlinx.coroutines.launch
 
-/** ViewModel과 [TransactionEditScreen]을 연결한다 */
+/**
+ * ViewModel과 [TransactionEditScreen]을 연결한다
+ *
+ * @param onBack 저장하지 않고 닫을 때
+ * @param onSaved 저장을 마치고 닫을 때
+ */
 @Composable
 fun TransactionEditRoute(
     onBack: () -> Unit,
+    onSaved: (SavedRecord) -> Unit,
     viewModel: TransactionEditViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -90,10 +96,10 @@ fun TransactionEditRoute(
     LaunchedEffect(viewModel) {
         viewModel.sideEffect.collect { effect ->
             when (effect) {
-                TransactionEditSideEffect.SaveCompleted -> {
+                is TransactionEditSideEffect.SaveCompleted -> {
                     // 시스템 "터치 시 진동"이 꺼져 있으면 울리지 않는다
                     haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                    onBack()
+                    onSaved(effect.saved)
                 }
 
                 TransactionEditSideEffect.NavigateBack -> onBack()
