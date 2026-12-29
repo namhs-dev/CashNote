@@ -133,7 +133,10 @@ fun CategoryManageScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { onIntent(CategoryManageIntent.AddClicked) }) {
+            FloatingActionButton(
+                onClick = { onIntent(CategoryManageIntent.AddClicked) },
+                containerColor = MaterialTheme.colorScheme.primary
+            ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_add),
                     contentDescription = stringResource(R.string.category_add)

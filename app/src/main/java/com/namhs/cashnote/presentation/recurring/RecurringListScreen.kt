@@ -120,7 +120,10 @@ fun RecurringListScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { onIntent(RecurringListIntent.AddClicked) }) {
+            FloatingActionButton(
+                onClick = { onIntent(RecurringListIntent.AddClicked) },
+                containerColor = MaterialTheme.colorScheme.primary
+            ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_add),
                     contentDescription = stringResource(R.string.recurring_add)

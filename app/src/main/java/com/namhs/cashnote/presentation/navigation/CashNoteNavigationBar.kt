@@ -1,8 +1,10 @@
 package com.namhs.cashnote.presentation.navigation
 
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -31,7 +33,12 @@ fun CashNoteNavigationBar(
                         contentDescription = null
                     )
                 },
-                label = { Text(stringResource(tab.labelRes)) }
+                label = { Text(stringResource(tab.labelRes)) },
+                // 선택된 탭의 아이콘과 글자를 진한 초록으로. 뒤의 연한 배경은 기본값을 쓴다
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                    selectedTextColor = MaterialTheme.colorScheme.primary
+                )
             )
         }
     }
