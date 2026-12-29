@@ -22,8 +22,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -57,6 +55,7 @@ import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.presentation.component.CategoryIcon
+import com.namhs.cashnote.presentation.component.ChoiceSegment
 import com.namhs.cashnote.presentation.component.gestureEndHaptic
 import com.namhs.cashnote.presentation.component.segmentFrequentTickHaptic
 import com.namhs.cashnote.presentation.component.thresholdActivateHaptic
@@ -191,13 +190,13 @@ private fun TypeTabs(
     )
     SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
         options.forEachIndexed { index, (type, labelRes) ->
-            SegmentedButton(
+            ChoiceSegment(
+                text = stringResource(labelRes),
                 selected = type == selected,
                 onClick = { onSelect(type) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size)
-            ) {
-                Text(stringResource(labelRes))
-            }
+                index = index,
+                count = options.size
+            )
         }
     }
 }

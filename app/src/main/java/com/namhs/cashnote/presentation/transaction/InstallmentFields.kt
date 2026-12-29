@@ -13,8 +13,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,6 +39,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.model.InstallmentCalculator
+import com.namhs.cashnote.presentation.component.ChoiceSegment
 import com.namhs.cashnote.presentation.component.InfoTooltipButton
 import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.component.withLineBreaksOnlyAtSpaces
@@ -123,13 +122,13 @@ private fun TwoChoiceRow(
             .semantics { contentDescription = label }
     ) {
         listOf(false to firstRes, true to secondRes).forEachIndexed { index, (value, textRes) ->
-            SegmentedButton(
+            ChoiceSegment(
+                text = stringResource(textRes),
                 selected = value == isSecondSelected,
                 onClick = { onSelect(value) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = 2)
-            ) {
-                Text(stringResource(textRes))
-            }
+                index = index,
+                count = 2
+            )
         }
     }
 }

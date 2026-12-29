@@ -15,8 +15,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
@@ -40,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.model.StatisticsPeriod
+import com.namhs.cashnote.presentation.component.ChoiceSegment
 import com.namhs.cashnote.presentation.component.withNoBreakSpaces
 import java.time.Instant
 import java.time.LocalDate
@@ -221,13 +220,13 @@ internal fun UnitSelector(
             .semantics { contentDescription = description }
     ) {
         UNIT_OPTIONS.forEachIndexed { index, (unit, labelRes) ->
-            SegmentedButton(
+            ChoiceSegment(
+                text = stringResource(labelRes),
                 selected = unit == selected,
                 onClick = { onSelect(unit) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = UNIT_OPTIONS.size)
-            ) {
-                Text(stringResource(labelRes))
-            }
+                index = index,
+                count = UNIT_OPTIONS.size
+            )
         }
     }
 }

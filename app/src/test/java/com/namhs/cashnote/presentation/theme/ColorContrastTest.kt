@@ -65,6 +65,15 @@ class ColorContrastTest {
         assertEquals(LightCashNoteColors.mainButton, DarkCashNoteColors.mainButton)
     }
 
+    @Test
+    fun selectedChoice_labelMeetsAa() {
+        // 선택 버튼·칩의 고른 칸은 secondaryContainer 위에 primary 글자를 쓴다 (#342)
+        for (scheme in listOf(LightColorScheme, DarkColorScheme)) {
+            val ratio = contrastRatio(scheme.primary, scheme.secondaryContainer)
+            assertTrue("선택 글자 대비 부족: $ratio", ratio >= MIN_TEXT_CONTRAST)
+        }
+    }
+
     /** 요약 카드의 글자가 그라데이션 양 끝에서 읽히고, 예산 막대가 빈 부분과 구분되는지 검사한다 */
     private fun assertSummaryCardReadable(theme: String, colors: SummaryCardColors) {
         val barColors = mapOf(
