@@ -13,8 +13,9 @@
     <string name="home_summary_income">수입</string>
     <string name="home_summary_expense">지출</string>
     <string name="home_summary_balance">합계</string>
-    <string name="home_empty_title">이 달의 내역이 없습니다</string>
-    <string name="home_empty_description">+ 버튼으로 내역을 추가해 보세요</string>
+    <string name="home_empty_title">%1$d월 첫 기록을 남겨 보세요</string>
+    <!-- %1$s에는 action_add_transaction("내역 추가")이 강조되어 들어간다 -->
+    <string name="home_empty_description">아래 %1$s를 누르고\n금액과 카테고리만 넣으면 끝나요</string>
     <string name="home_deleted_message">내역을 삭제했습니다</string>
     <string name="home_delete_failed">삭제하지 못했습니다</string>
     <!-- 스크린리더: "두 번 탭하여 내역 수정" -->
