@@ -376,7 +376,8 @@ fun HomeScreen(
             ExtendedFloatingActionButton(
                 onClick = { onIntent(HomeIntent.AddClicked) },
                 expanded = state.isEmpty || isAtTop,
-                containerColor = MaterialTheme.colorScheme.primary,
+                containerColor = CashNoteTheme.colors.mainButton,
+                contentColor = CashNoteTheme.colors.onMainButton,
                 icon = {
                     Icon(
                         painter = painterResource(R.drawable.ic_add),
@@ -1126,14 +1127,14 @@ private fun EmptyIllustration() {
                 .size(38.dp)
                 .background(MaterialTheme.colorScheme.background, CircleShape)
                 .padding(3.dp)
-                .background(MaterialTheme.colorScheme.primary, CircleShape),
+                .background(CashNoteTheme.colors.mainButton, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_add),
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.onPrimary
+                tint = CashNoteTheme.colors.onMainButton
             )
         }
     }

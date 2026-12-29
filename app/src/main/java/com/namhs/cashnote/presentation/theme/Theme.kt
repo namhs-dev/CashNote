@@ -105,7 +105,10 @@ data class CashNoteColors(
     val expense: Color,
     /** 예산 80% 이상 같은 주의 표시. 100% 초과는 colorScheme.error를 쓴다 */
     val warning: Color,
-    val summaryCard: SummaryCardColors
+    val summaryCard: SummaryCardColors,
+    /** 화면에서 가장 중요한 버튼의 배경. 어두운 배경 위 글자색으로는 쓰지 않는다 */
+    val mainButton: Color = MainButton,
+    val onMainButton: Color = OnMainButton
 )
 
 internal val LightCashNoteColors =

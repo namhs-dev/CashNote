@@ -61,6 +61,7 @@ import com.namhs.cashnote.presentation.component.CategorySelector
 import com.namhs.cashnote.presentation.component.DateField
 import com.namhs.cashnote.presentation.component.PaymentMethodSelector
 import com.namhs.cashnote.presentation.component.TypeSelector
+import com.namhs.cashnote.presentation.component.mainButtonColors
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.time.LocalDate
 import kotlinx.coroutines.launch
@@ -280,7 +281,8 @@ private fun RecurringEditForm(
             modifier = Modifier
                 .fillMaxWidth()
                 // 화면의 주 버튼이라 위의 입력 칸(56dp)과 같은 높이로 키운다 (#223)
-                .heightIn(min = 56.dp)
+                .heightIn(min = 56.dp),
+            colors = mainButtonColors()
         ) {
             Text(stringResource(R.string.action_save))
         }

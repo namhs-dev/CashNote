@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.luminance
 import com.namhs.cashnote.presentation.category.categoryColorPalette
 import com.namhs.cashnote.presentation.component.categoryIconColor
 import com.namhs.cashnote.presentation.component.categoryIconContainerColor
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -52,6 +53,16 @@ class ColorContrastTest {
     @Test
     fun darkTheme_summaryCardColorsMeetContrast() {
         assertSummaryCardReadable("다크", DarkCashNoteColors.summaryCard)
+    }
+
+    @Test
+    fun mainButton_labelMeetsAaInBothThemes() {
+        // 라이트·다크가 같은 진한 초록과 흰 글자를 쓴다 (#342)
+        for (colors in listOf(LightCashNoteColors, DarkCashNoteColors)) {
+            val ratio = contrastRatio(colors.onMainButton, colors.mainButton)
+            assertTrue("주요 버튼 글자 대비 부족: $ratio", ratio >= MIN_TEXT_CONTRAST)
+        }
+        assertEquals(LightCashNoteColors.mainButton, DarkCashNoteColors.mainButton)
     }
 
     /** 요약 카드의 글자가 그라데이션 양 끝에서 읽히고, 예산 막대가 빈 부분과 구분되는지 검사한다 */

@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
 import com.namhs.cashnote.R
+import com.namhs.cashnote.presentation.component.mainButtonColors
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import kotlin.math.abs
 import kotlinx.coroutines.launch
@@ -174,7 +175,8 @@ fun OnboardingScreen(
                                 )
                             }
                         }
-                    }
+                    },
+                    colors = mainButtonColors()
                 ) {
                     Text(
                         stringResource(
@@ -215,13 +217,13 @@ private fun OnboardingPageContent(page: OnboardingPage, closeness: () -> Float) 
                         alpha = c
                     }
                     .clip(CircleShape),
-                color = MaterialTheme.colorScheme.primaryContainer
+                color = CashNoteTheme.colors.mainButton
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         painter = painterResource(page.iconRes),
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        tint = CashNoteTheme.colors.onMainButton,
                         modifier = Modifier.size(ICON_SIZE)
                     )
                 }
