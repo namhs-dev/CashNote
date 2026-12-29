@@ -70,6 +70,7 @@ import com.namhs.cashnote.presentation.component.CategoryIcon
 import com.namhs.cashnote.presentation.component.CategoryIconSpacer
 import com.namhs.cashnote.presentation.component.CategoryIconSpec
 import com.namhs.cashnote.presentation.component.categoryIcons
+import com.namhs.cashnote.presentation.component.mainButtonColors
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import kotlinx.coroutines.launch
 
@@ -403,7 +404,8 @@ private fun EditorButtons(editor: CategoryEditorState, onIntent: (CategoryManage
         }
         Button(
             onClick = { onIntent(CategoryManageIntent.EditorSaveClicked) },
-            enabled = !editor.isSaving
+            enabled = !editor.isSaving,
+            colors = mainButtonColors()
         ) {
             Text(stringResource(R.string.action_save))
         }

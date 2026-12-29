@@ -14,6 +14,11 @@ val GreenOnPrimaryDark = Color(0xFF00382D)
 val GreenPrimaryContainerDark = Color(0xFF005142)
 val GreenOnPrimaryContainerDark = Color(0xFFA6F2DC)
 
+// 화면에서 가장 중요한 버튼 (내역 추가, 저장 등). 라이트·다크가 같은 값을 쓴다 (#342).
+// 다크 테마의 primary는 어두운 배경 위 글자용 밝은 민트라 버튼에 쓰면 연하게 보인다
+val MainButton = Color(0xFF1B6B5A)
+val OnMainButton = Color(0xFFFFFFFF)
+
 // 보조 색
 val SecondaryLight = Color(0xFF4B635B)
 val SecondaryDark = Color(0xFFB2CCC2)

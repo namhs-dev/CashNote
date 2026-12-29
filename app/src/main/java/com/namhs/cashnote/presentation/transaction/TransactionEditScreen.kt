@@ -64,6 +64,7 @@ import com.namhs.cashnote.presentation.component.PaymentMethodSelector
 import com.namhs.cashnote.presentation.component.TypeSelector
 import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.component.labelRes
+import com.namhs.cashnote.presentation.component.mainButtonColors
 import com.namhs.cashnote.presentation.component.withNoBreakSpaces
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.math.BigDecimal
@@ -275,7 +276,8 @@ private fun TransactionEditForm(
             modifier = Modifier
                 .fillMaxWidth()
                 // 화면의 주 버튼이라 위의 입력 칸(56dp)과 같은 높이로 키운다 (#223)
-                .heightIn(min = 56.dp)
+                .heightIn(min = 56.dp),
+            colors = mainButtonColors()
         ) {
             Text(stringResource(R.string.action_save))
         }
