@@ -623,7 +623,8 @@ private fun CancelNoticeLine(
 /**
  * 홈 위쪽의 대기 카드. "금액 입력이 필요한 결제 N건"(#187)과 "카드 결제 N건 기록 대기"(#130)가 함께 쓴다.
  * 누르면 대기 목록으로 가고, X로 닫는다.
- * 요약 카드와 구분되도록 강조 색(tertiaryContainer)을 쓴다.
+ * 초록 요약 카드, 결제 취소 안내 줄(secondaryContainer)과 구분되도록 바탕은 중립색으로 두고
+ * 제목만 초록으로 강조한다 (#347)
  */
 @Composable
 private fun PendingPaymentCard(
@@ -637,8 +638,8 @@ private fun PendingPaymentCard(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
         )
     ) {
         Row(
@@ -652,6 +653,7 @@ private fun PendingPaymentCard(
             ) {
                 Text(
                     text = title,
+                    color = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.titleSmall
                 )
                 Text(
