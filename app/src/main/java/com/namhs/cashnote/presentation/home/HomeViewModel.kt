@@ -23,6 +23,7 @@ import com.namhs.cashnote.domain.usecase.ObservePendingPaymentCardUseCase
 import com.namhs.cashnote.domain.usecase.SetMonthlyBudgetUseCase
 import com.namhs.cashnote.domain.usecase.ShareMonthlyCsvUseCase
 import com.namhs.cashnote.presentation.base.MviViewModel
+import com.namhs.cashnote.presentation.transaction.SavedRecord
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import java.time.YearMonth
@@ -69,6 +70,9 @@ class HomeViewModel @Inject constructor(
 
     // 취소 안내를 눌러 옮겨 간 달의 목록이 불러와지면 스크롤할 날짜 (#130)
     private var pendingScrollDate: LocalDate? = null
+
+    // 저장하고 돌아온 거래. 목록에 들어오면 강조한다 (#332)
+    private var pendingHighlight: HomeSideEffect.HighlightSaved? = null
 
     init {
         observeMonth()
@@ -127,6 +131,8 @@ class HomeViewModel @Inject constructor(
                 val id = currentState.cancelNotice?.id ?: return
                 dismissCard { dismissCancelNotice(id) }
             }
+
+            is HomeIntent.RecordSaved -> showSaved(intent.saved)
         }
     }
 
@@ -194,6 +200,7 @@ class HomeViewModel @Inject constructor(
                         )
                     }
                     scrollIfPending(loadedMonth = month)
+                    highlightIfPending()
                 }
         }
     }
@@ -215,6 +222,8 @@ class HomeViewModel @Inject constructor(
     }
 
     private fun moveMonth(offset: Long) {
+        // 저장한 거래를 기다리는 사이 직접 달을 옮겼으면 따라가지 않는다
+        pendingHighlight = null
         showMonth(currentState.month.plusMonths(offset))
     }
 
@@ -244,6 +253,48 @@ class HomeViewModel @Inject constructor(
         if (YearMonth.from(date) != loadedMonth) return
         pendingScrollDate = null
         postSideEffect(HomeSideEffect.ScrollToDate(date))
+    }
+
+    /**
+     * 저장한 거래가 있는 달로 옮기고, 목록에 들어오면 강조한다 (#332).
+     * 할부는 보던 달의 회차를, 없으면 첫 회차를 고른다
+     */
+    private fun showSaved(saved: SavedRecord) {
+        if (!saved.isInstallment) {
+            highlightWhenLoaded(saved.id, saved.date)
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val rounds = getInstallment(saved.id)?.rounds.orEmpty()
+                val round = rounds.firstOrNull { YearMonth.from(it.date) == currentState.month }
+                    ?: rounds.firstOrNull()
+                    ?: return@launch
+                highlightWhenLoaded(round.id, round.date)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // 저장은 이미 끝났다. 강조하지 못할 뿐이라 따로 알리지 않는다
+            }
+        }
+    }
+
+    private fun highlightWhenLoaded(transactionId: Long, date: LocalDate) {
+        pendingHighlight = HomeSideEffect.HighlightSaved(transactionId, date)
+        val month = YearMonth.from(date)
+        if (month == currentState.month) highlightIfPending() else showMonth(month)
+    }
+
+    // 수정하기 전 목록이 남아 있을 수 있어 날짜까지 같은 거래가 들어왔을 때만 보낸다
+    private fun highlightIfPending() {
+        val pending = pendingHighlight ?: return
+        val isLoaded = currentState.dailyGroups.any { group ->
+            group.date == pending.date &&
+                group.items.any { it.transaction.id == pending.transactionId }
+        }
+        if (!isLoaded) return
+        pendingHighlight = null
+        postSideEffect(pending)
     }
 
     private fun delete(transactionId: Long) {
