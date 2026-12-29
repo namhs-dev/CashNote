@@ -314,7 +314,7 @@ private fun DragHandle(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .size(48.dp)
-            // 손잡이를 탭만 하면 아무 일도 없게 한다. 그러지 않으면 탭이 행으로 넘어가 수정 다이얼로그가 열린다.
+            // 손잡이를 탭만 하면 아무 일도 없게 한다. 그러지 않으면 탭이 행으로 넘어가 수정 시트가 열린다.
             // 끌기는 바깥의 draggableHandle이 먼저 받으므로 영향이 없다
             .pointerInput(Unit) { detectTapGestures {} }
             .clearAndSetSemantics {},

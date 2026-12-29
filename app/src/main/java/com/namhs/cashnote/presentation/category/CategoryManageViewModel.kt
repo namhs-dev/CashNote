@@ -150,7 +150,7 @@ class CategoryManageViewModel @Inject constructor(
                 when (val result = deleteCategory(category)) {
                     CategoryDeleteResult.Deleted -> setState { copy(editor = null) }
 
-                    // 수정 다이얼로그는 그대로 두어 이름·아이콘·색상만 바꾸는 쪽으로 이어갈 수 있게 한다
+                    // 수정 시트는 그대로 두어 이름·아이콘·색상만 바꾸는 쪽으로 이어갈 수 있게 한다
                     is CategoryDeleteResult.InUse -> {
                         updateEditor { copy(isSaving = false) }
                         postSideEffect(

@@ -10,12 +10,12 @@ data class CategoryManageUiState(
     val type: TransactionType = TransactionType.EXPENSE,
     /** [type]에 해당하는 카테고리 목록 */
     val categories: List<Category> = emptyList(),
-    /** 추가·수정 다이얼로그. null이면 닫혀 있다 */
+    /** 추가·수정 시트. null이면 닫혀 있다 */
     val editor: CategoryEditorState? = null
 )
 
 /**
- * 카테고리 추가·수정 다이얼로그 상태.
+ * 카테고리 추가·수정 시트 상태.
  *
  * 저장 시 검증하므로 입력 내용과 함께 ViewModel이 들고 있는다.
  */
@@ -68,7 +68,7 @@ sealed interface CategoryManageIntent {
 
     data object EditorDismissed : CategoryManageIntent
 
-    /** 수정 다이얼로그의 삭제 버튼. 확인 다이얼로그를 띄운다 */
+    /** 수정 시트의 삭제 버튼. 확인 다이얼로그를 띄운다 */
     data object EditorDeleteClicked : CategoryManageIntent
 
     data object DeleteConfirmed : CategoryManageIntent
