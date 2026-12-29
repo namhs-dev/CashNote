@@ -188,6 +188,7 @@ class HomeViewModel @Inject constructor(
                         copy(
                             isLoading = false,
                             dailyGroups = items.groupByDate(),
+                            contentMonth = month,
                             summary = summary,
                             budget = budget
                         )

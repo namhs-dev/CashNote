@@ -51,8 +51,13 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -125,6 +130,29 @@ class HomeViewModelTest {
             listOf(nextMonthTransaction),
             state.dailyGroups.flatMap { group -> group.items.map { it.transaction } }
         )
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun nextMonthClicked_contentMonthChangesTogetherWithTransactions() = runTest {
+        // 내역이 늦게 도착하는 것을 보려고 직접 진행시키는 디스패처를 쓴다
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.onIntent(HomeIntent.NextMonthClicked)
+
+        // 달 이름은 바로 바뀌지만 목록은 아직 이전 달 것이다
+        val waiting = viewModel.uiState.value
+        assertEquals(nextMonth, waiting.month)
+        assertEquals(thisMonth, waiting.contentMonth)
+        assertEquals(listOf(day2, day1), waiting.dailyGroups.map { it.date })
+
+        advanceUntilIdle()
+
+        val loaded = viewModel.uiState.value
+        assertEquals(nextMonth, loaded.contentMonth)
+        assertEquals(listOf(nextMonthTransaction.date), loaded.dailyGroups.map { it.date })
     }
 
     @Test
