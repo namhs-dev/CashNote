@@ -124,65 +124,73 @@ fun OnboardingScreen(
             entrance.value
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
+    // 첫 실행 때는 Scaffold 밖에 그려지므로 배경과 글자색을 여기서 함께 정한다 (#352)
+    Surface(
+        modifier = modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
     ) {
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-        ) { index ->
-            OnboardingPageContent(OnboardingPage.entries[index], closeness = { closeness(index) })
-        }
+        Column(modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) { index ->
+                OnboardingPageContent(
+                    page = OnboardingPage.entries[index],
+                    closeness = { closeness(index) }
+                )
+            }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                // 마지막 장에서는 [시작하기]와 같은 일이라 숨긴다
-                if (!isLastPage) {
-                    // 닫히는 동안 버튼이 회색으로 바뀌지 않게 비활성으로 만들지 않는다.
-                    // 두 번 누르는 것은 ViewModel이 isSaving으로 막는다
-                    TextButton(onClick = { onIntent(OnboardingIntent.SkipClicked) }) {
-                        Text(stringResource(R.string.onboarding_skip))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    // 마지막 장에서는 [시작하기]와 같은 일이라 숨긴다
+                    if (!isLastPage) {
+                        // 닫히는 동안 버튼이 회색으로 바뀌지 않게 비활성으로 만들지 않는다.
+                        // 두 번 누르는 것은 ViewModel이 isSaving으로 막는다
+                        TextButton(onClick = { onIntent(OnboardingIntent.SkipClicked) }) {
+                            Text(stringResource(R.string.onboarding_skip))
+                        }
                     }
                 }
-            }
-            PageIndicator(
-                current = pagerState.currentPage,
-                count = OnboardingPage.entries.size,
-                closeness = closeness
-            )
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                // 스와이프가 어려운 스크린리더 사용자도 넘길 수 있게 [다음] 버튼을 둔다
-                Button(
-                    onClick = {
-                        if (isLastPage) {
-                            onIntent(OnboardingIntent.StartClicked)
-                        } else if (!state.isSaving) {
-                            // [건너뛰기]를 누른 뒤 닫히는 동안에는 장을 넘기지 않는다
-                            scope.launch {
-                                pagerState.animateScrollToPage(
-                                    pagerState.currentPage + 1,
-                                    animationSpec = PAGE_TURN_SPEC
-                                )
+                PageIndicator(
+                    current = pagerState.currentPage,
+                    count = OnboardingPage.entries.size,
+                    closeness = closeness
+                )
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    // 스와이프가 어려운 스크린리더 사용자도 넘길 수 있게 [다음] 버튼을 둔다
+                    Button(
+                        onClick = {
+                            if (isLastPage) {
+                                onIntent(OnboardingIntent.StartClicked)
+                            } else if (!state.isSaving) {
+                                // [건너뛰기]를 누른 뒤 닫히는 동안에는 장을 넘기지 않는다
+                                scope.launch {
+                                    pagerState.animateScrollToPage(
+                                        pagerState.currentPage + 1,
+                                        animationSpec = PAGE_TURN_SPEC
+                                    )
+                                }
                             }
-                        }
-                    },
-                    colors = mainButtonColors()
-                ) {
-                    Text(
-                        stringResource(
-                            if (isLastPage) R.string.onboarding_start else R.string.onboarding_next
+                        },
+                        colors = mainButtonColors()
+                    ) {
+                        Text(
+                            stringResource(
+                                if (isLastPage) {
+                                    R.string.onboarding_start
+                                } else {
+                                    R.string.onboarding_next
+                                }
+                            )
                         )
-                    )
+                    }
                 }
             }
         }
