@@ -283,6 +283,7 @@ fun HomeScreen(
             ExtendedFloatingActionButton(
                 onClick = { onIntent(HomeIntent.AddClicked) },
                 expanded = state.isEmpty || isAtTop,
+                containerColor = MaterialTheme.colorScheme.primary,
                 icon = {
                     Icon(
                         painter = painterResource(R.drawable.ic_add),
