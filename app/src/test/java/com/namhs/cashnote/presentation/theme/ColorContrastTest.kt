@@ -74,6 +74,21 @@ class ColorContrastTest {
         }
     }
 
+    @Test
+    fun categoryChipIcons_meetGraphicContrast() {
+        // 입력 화면의 고르지 않은 칩은 원 없이 화면 배경에 바로 아이콘을 그린다 (#346).
+        // 고른 칩의 아이콘은 글자와 같은 색이라 selectedChoice_labelMeetsAa가 검사한다
+        val failures = listOf(LightColorScheme to false, DarkColorScheme to true)
+            .flatMap { (scheme, isDarkTheme) ->
+                categoryColorPalette.mapNotNull { value ->
+                    val name = "dark=$isDarkTheme ${value.toString(16)}"
+                    val icon = categoryIconColor(Color(value), isDarkTheme)
+                    lowContrast(name, icon, scheme.surface, MIN_GRAPHIC_CONTRAST)
+                }
+            }
+        assertTrue("칩 아이콘 대비 부족: $failures", failures.isEmpty())
+    }
+
     /** 요약 카드의 글자가 그라데이션 양 끝에서 읽히고, 예산 막대가 빈 부분과 구분되는지 검사한다 */
     private fun assertSummaryCardReadable(theme: String, colors: SummaryCardColors) {
         val barColors = mapOf(
