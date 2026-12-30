@@ -218,25 +218,33 @@ private fun TransactionEditForm(
             onSelect = { onIntent(TransactionEditIntent.PaymentMethodSelected(it)) }
         )
 
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CurrencySelector(
-                    selectedCode = state.currencyCode,
-                    options = state.foreignCurrencyOptions,
-                    exchangeRates = state.exchangeRates,
-                    onSelect = { onIntent(TransactionEditIntent.CurrencySelected(it)) },
-                    modifier = Modifier.width(CURRENCY_FIELD_WIDTH)
-                )
-                AmountField(
+        // 할부 칸이 접혔을 때 빈 간격이 남지 않도록 금액 칸과 한 묶음으로 둔다 (#361)
+        Column {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CurrencySelector(
+                        selectedCode = state.currencyCode,
+                        options = state.foreignCurrencyOptions,
+                        exchangeRates = state.exchangeRates,
+                        onSelect = { onIntent(TransactionEditIntent.CurrencySelected(it)) },
+                        modifier = Modifier.width(CURRENCY_FIELD_WIDTH)
+                    )
+                    AmountField(
+                        state = state,
+                        onAmountChange = { onIntent(TransactionEditIntent.AmountChanged(it)) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                AmountSupportingText(state = state)
+            }
+            ExpandingSection(visible = state.isInstallmentAvailable) {
+                InstallmentFields(
                     state = state,
-                    onAmountChange = { onIntent(TransactionEditIntent.AmountChanged(it)) },
-                    modifier = Modifier.weight(1f)
+                    onIntent = onIntent,
+                    modifier = Modifier.padding(top = FIELD_SPACING)
                 )
             }
-            AmountSupportingText(state = state)
         }
-
-        if (state.isInstallmentAvailable) InstallmentFields(state = state, onIntent = onIntent)
 
         CategorySelector(
             categories = state.categories,
