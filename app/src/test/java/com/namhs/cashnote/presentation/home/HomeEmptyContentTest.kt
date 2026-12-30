@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
+import com.namhs.cashnote.presentation.component.EMPTY_ILLUSTRATION_TAG
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.time.YearMonth
 import org.junit.Assert.assertTrue
