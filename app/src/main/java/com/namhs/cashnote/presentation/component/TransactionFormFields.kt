@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -121,6 +122,14 @@ internal fun CategorySelector(
                     selected = category.id == selectedId,
                     onClick = { onSelect(category.id) },
                     label = { Text(category.name) },
+                    leadingIcon = {
+                        CategoryGlyph(
+                            icon = category.icon,
+                            color = category.color,
+                            selected = category.id == selectedId,
+                            modifier = Modifier.size(FilterChipDefaults.IconSize)
+                        )
+                    },
                     // 굵게 하면 칩 폭이 바뀌어 고를 때마다 옆 칩이 밀리므로 색만 맞춘다 (#342)
                     colors = FilterChipDefaults.filterChipColors(
                         selectedLabelColor = MaterialTheme.colorScheme.primary

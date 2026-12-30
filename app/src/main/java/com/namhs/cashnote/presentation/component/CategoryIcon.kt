@@ -61,6 +61,27 @@ fun CategoryIcon(icon: String, color: Long, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * 원 없이 아이콘만 카테고리 색으로 그린다. 입력 화면의 카테고리 칩처럼 좁은 곳에 쓴다 (#346).
+ * 고른 칩의 바탕(secondaryContainer)에서는 잘 안 보이는 색이 있어 [selected]면 글자와 같은 초록을 쓴다.
+ *
+ * [CategoryIcon]처럼 설명을 붙이지 않으므로 늘 카테고리 이름과 함께 쓴다.
+ */
+@Composable
+fun CategoryGlyph(icon: String, color: Long, selected: Boolean, modifier: Modifier = Modifier) {
+    val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    Icon(
+        painter = painterResource(categoryIconRes(icon)),
+        contentDescription = null,
+        modifier = modifier,
+        tint = if (selected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            categoryIconColor(Color(color), isDarkTheme)
+        }
+    )
+}
+
 /** [CategoryIcon]과 오른쪽 글자 사이의 간격. 큰 글꼴에서는 원과 함께 줄어든다 */
 @Composable
 fun CategoryIconSpacer() {
