@@ -2,7 +2,6 @@ package com.namhs.cashnote.presentation.pending
 
 import android.content.res.Configuration
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,7 +36,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -52,6 +51,7 @@ import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.presentation.component.CategoryIcon
 import com.namhs.cashnote.presentation.component.CategoryIconSpacer
+import com.namhs.cashnote.presentation.component.EmptyGuide
 import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.time.LocalDate
@@ -221,23 +221,12 @@ private fun PendingRow(
 
 @Composable
 private fun EmptyContent(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.padding(32.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = stringResource(R.string.pending_empty_title),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center
-        )
-        Text(
-            text = stringResource(R.string.pending_empty_description),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-    }
+    EmptyGuide(
+        iconRes = R.drawable.ic_notifications,
+        title = stringResource(R.string.pending_empty_title),
+        description = AnnotatedString(stringResource(R.string.pending_empty_description)),
+        modifier = modifier.padding(horizontal = 16.dp)
+    )
 }
 
 private val previewHome = Category(4, "주거·통신", TransactionType.EXPENSE, "housing", 0xFF9575CD)

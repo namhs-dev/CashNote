@@ -29,8 +29,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,20 +43,38 @@ import com.namhs.cashnote.presentation.theme.CashNoteTheme
  * 보여 줄 내용이 없는 화면의 그림 안내 (#330, #348).
  * 가로 화면이나 큰 글씨처럼 자리가 좁으면 그림을 빼고, 글자도 넘치면 스크롤한다.
  *
- * @param showAddBadge 그림에 + 배지를 붙일지. 그 화면에서 바로 추가할 수 있을 때만 쓴다
+ * @param description 제목 아래 설명. 제목만으로 충분하면 null
+ * @param showAddBadge 그림에 + 배지를 붙일지. 배지가 버튼처럼 보일 수 있어 홈처럼 추가를 권하는 화면에만 쓴다
  * @param bottomSpace 아래에 떠 있는 버튼과 겹치지 않게 비워 둘 높이
  */
 @Composable
 fun EmptyGuide(
     @DrawableRes iconRes: Int,
     title: String,
-    description: AnnotatedString,
+    description: AnnotatedString?,
     modifier: Modifier = Modifier,
     showAddBadge: Boolean = false,
     bottomSpace: Dp = 0.dp
 ) {
+    val titleStyle = MaterialTheme.typography.titleMedium.copy(
+        fontSize = 18.sp,
+        fontWeight = FontWeight.SemiBold,
+        textAlign = TextAlign.Center
+    )
+    val descriptionStyle = MaterialTheme.typography.bodyMedium.copy(textAlign = TextAlign.Center)
+    val textMeasurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {
-        val textHeight = with(LocalDensity.current) { EMPTY_TEXT_HEIGHT.toDp() }
+        // 설명 길이가 화면마다 달라, 글자가 실제로 차지할 높이를 재서 그림까지 들어가는지 본다
+        val textWidth = Constraints(
+            maxWidth = with(LocalDensity.current) { (maxWidth - SIDE_PADDING * 2).roundToPx() }
+        )
+        val titleHeight = textMeasurer
+            .measure(title, titleStyle, constraints = textWidth)
+            .size.height
+        val descriptionHeight = description?.let {
+            textMeasurer.measure(it, descriptionStyle, constraints = textWidth).size.height
+        } ?: 0
+        val textHeight = with(LocalDensity.current) { (titleHeight + descriptionHeight).toDp() }
         val hasRoomForIllustration =
             maxHeight >= EMPTY_ILLUSTRATION_HEIGHT + textHeight + bottomSpace
         Column(
@@ -62,7 +82,7 @@ fun EmptyGuide(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .heightIn(min = maxHeight)
-                .padding(start = 16.dp, end = 16.dp, bottom = bottomSpace),
+                .padding(start = SIDE_PADDING, end = SIDE_PADDING, bottom = bottomSpace),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -70,21 +90,15 @@ fun EmptyGuide(
                 EmptyIllustration(iconRes, showAddBadge)
                 Spacer(Modifier.height(20.dp))
             }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold
-                ),
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
+            Text(text = title, style = titleStyle)
+            if (description != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = description,
+                    style = descriptionStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
@@ -137,8 +151,7 @@ internal const val EMPTY_ILLUSTRATION_TAG = "emptyIllustration"
 // 그림 112dp + 아래 간격 20dp + 제목과 설명 사이 8dp
 private val EMPTY_ILLUSTRATION_HEIGHT = 140.dp
 
-// 제목 한 줄과 설명 두 줄의 줄 높이
-private val EMPTY_TEXT_HEIGHT = 64.sp
+private val SIDE_PADDING = 16.dp
 
 @Preview(name = "라이트", widthDp = 360, heightDp = 400, uiMode = Configuration.UI_MODE_NIGHT_NO)
 @Preview(name = "다크", widthDp = 360, heightDp = 400, uiMode = Configuration.UI_MODE_NIGHT_YES)
