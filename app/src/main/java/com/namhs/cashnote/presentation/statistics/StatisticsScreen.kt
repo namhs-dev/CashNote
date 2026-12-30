@@ -43,6 +43,7 @@ import com.namhs.cashnote.domain.model.StatisticsPeriod
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.presentation.component.CategoryIcon
 import com.namhs.cashnote.presentation.component.CategoryIconSpacer
+import com.namhs.cashnote.presentation.component.EmptyGuide
 import com.namhs.cashnote.presentation.component.RollingAmountText
 import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
@@ -90,12 +91,12 @@ fun StatisticsScreen(
                     CircularProgressIndicator()
                 }
 
-                state.isEmpty -> Box(contentModifier, contentAlignment = Alignment.Center) {
-                    Text(
-                        text = stringResource(R.string.statistics_empty),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                }
+                state.isEmpty -> EmptyGuide(
+                    iconRes = R.drawable.ic_bar_chart,
+                    title = stringResource(R.string.statistics_empty),
+                    description = null,
+                    modifier = contentModifier
+                )
 
                 else -> ExpenseContent(state, contentModifier)
             }
