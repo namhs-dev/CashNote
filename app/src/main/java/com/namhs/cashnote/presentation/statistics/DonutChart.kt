@@ -14,6 +14,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +38,8 @@ data class DonutSlice(val color: Color, val ratio: Float)
  * 비율대로 조각을 그리는 도넛 차트. 12시 방향에서 시작해 시계 방향으로 [slices] 순서대로 그린다.
  * 차트 자체는 [contentDescription] 하나로 읽히므로, 실제 값은 범례 등 텍스트로 따로 보여 준다.
  * 처음 그릴 때와 [slices]가 바뀔 때 12시부터 시계 방향으로 조각이 차례로 이어지며 채워진다 (#226).
+ *
+ * @param progress 채워진 정도 0~1. 다른 그림과 함께 차오르게 하려면 [rememberFillProgress]를 나눠 쓴다
  */
 @Composable
 internal fun DonutChart(
@@ -44,14 +47,9 @@ internal fun DonutChart(
     contentDescription: String,
     modifier: Modifier = Modifier,
     strokeWidth: Dp = 32.dp,
+    progress: State<Float> = rememberFillProgress(slices),
     centerContent: @Composable () -> Unit = {}
 ) {
-    // 채워진 정도 0~1. 그릴 때만 읽어서 애니메이션 중에 다시 컴포지션하지 않는다
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(slices) {
-        progress.snapTo(0f)
-        progress.animateTo(1f, tween(FILL_DURATION_MILLIS))
-    }
     Box(modifier = modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
         Canvas(
             modifier = Modifier
@@ -85,6 +83,20 @@ internal fun DonutChart(
         }
         centerContent()
     }
+}
+
+/**
+ * 처음 그릴 때와 [key]가 바뀔 때 0에서 1로 차오르는 값 (#226).
+ * 그릴 때만 읽어야 애니메이션 중에 다시 컴포지션하지 않는다
+ */
+@Composable
+internal fun rememberFillProgress(key: Any): State<Float> {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(key) {
+        progress.snapTo(0f)
+        progress.animateTo(1f, tween(FILL_DURATION_MILLIS))
+    }
+    return progress.asState()
 }
 
 // 반복해서 볼 때 답답하지 않을 만큼만 (#226)
