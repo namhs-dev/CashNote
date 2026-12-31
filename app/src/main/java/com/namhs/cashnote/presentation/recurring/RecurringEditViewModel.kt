@@ -159,6 +159,7 @@ class RecurringEditViewModel @Inject constructor(
                     isNameError = name.isEmpty()
                 )
             }
+            postSideEffect(RecurringEditSideEffect.InputRejected)
             return
         }
 
