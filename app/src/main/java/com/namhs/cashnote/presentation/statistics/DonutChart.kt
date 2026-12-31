@@ -81,7 +81,13 @@ internal fun DonutChart(
                 startAngle += sweepAngle
             }
         }
-        centerContent()
+        // 가운데 내용이 고리에 닿지 않게 고리 안쪽 폭까지만 쓰게 한다 (#365)
+        Box(
+            modifier = Modifier.padding(strokeWidth + CENTER_PADDING),
+            contentAlignment = Alignment.Center
+        ) {
+            centerContent()
+        }
     }
 }
 
@@ -101,6 +107,9 @@ internal fun rememberFillProgress(key: Any): State<Float> {
 
 // 반복해서 볼 때 답답하지 않을 만큼만 (#226)
 private const val FILL_DURATION_MILLIS = 600
+
+// 가운데 글자는 위아래 두 줄이라 원의 가장 넓은 곳보다 좁은 자리에 놓인다. 그만큼 더 띄운다
+private val CENTER_PADDING = 12.dp
 
 @Preview
 @Composable
