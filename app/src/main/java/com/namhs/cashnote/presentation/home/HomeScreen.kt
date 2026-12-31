@@ -87,11 +87,9 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.app.ShareCompat
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -111,11 +109,13 @@ import com.namhs.cashnote.presentation.component.CategoryIconSpacer
 import com.namhs.cashnote.presentation.component.EmptyGuide
 import com.namhs.cashnote.presentation.component.MonthSelector
 import com.namhs.cashnote.presentation.component.RollingAmountText
+import com.namhs.cashnote.presentation.component.fittingStyle
 import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.component.formatForeignAmount
 import com.namhs.cashnote.presentation.component.labelRes
 import com.namhs.cashnote.presentation.component.thresholdActivateHaptic
 import com.namhs.cashnote.presentation.component.thresholdDeactivateHaptic
+import com.namhs.cashnote.presentation.component.usesTwoPane
 import com.namhs.cashnote.presentation.component.withNoLineBreaks
 import com.namhs.cashnote.presentation.navigation.slideIn
 import com.namhs.cashnote.presentation.navigation.slideOut
@@ -410,7 +410,7 @@ fun HomeScreen(
                 .fillMaxSize()
         ) {
             // 휴대폰 가로 화면은 낮아서 카드만으로 높이가 찬다. 카드와 목록을 좌우로 나눈다 (#344)
-            if (maxWidth >= TWO_PANE_MIN_WIDTH && maxHeight < TWO_PANE_MAX_HEIGHT) {
+            if (usesTwoPane(maxWidth, maxHeight)) {
                 Row(Modifier.fillMaxSize()) {
                     HomeCards(
                         state = state,
@@ -462,11 +462,6 @@ fun HomeScreen(
         }
     }
 }
-
-// 카드와 목록을 좌우로 나누는 크기. 상단 바와 하단 탭을 뺀 자리로 잰다.
-// 휴대폰 가로 화면만 해당하고, 세로 화면과 태블릿은 위아래로 놓는다
-private val TWO_PANE_MIN_WIDTH = 600.dp
-private val TWO_PANE_MAX_HEIGHT = 480.dp
 
 /** 안내·대기 카드와 요약 카드 */
 @Composable
@@ -747,30 +742,6 @@ private fun SummaryRow(
         }
     }
 }
-
-/**
- * [text]가 [maxWidth](px) 안에 한 줄로 들어가도록 글자를 줄인 스타일. 들어가면 [style] 그대로다.
- * 금액이 길거나 글꼴이 클 때 숫자가 잘리지 않게 한다. RollingAmountText처럼 글자별 폭을 더해 잰다
- */
-@Composable
-private fun fittingStyle(text: String, style: TextStyle, maxWidth: Int): TextStyle {
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    return remember(text, style, maxWidth, measurer, density) {
-        generateSequence(style) { it.copy(fontSize = (it.fontSize.value - 1).sp) }
-            .takeWhile { it.fontSize.value >= MIN_AMOUNT_FONT_SIZE }
-            .firstOrNull { candidate ->
-                val widths = text.toSet().associateWith {
-                    measurer.measure(it.toString(), candidate, density = density).size.width
-                }
-                text.sumOf(widths::getValue) <= maxWidth
-            }
-            ?: style.copy(fontSize = MIN_AMOUNT_FONT_SIZE.sp)
-    }
-}
-
-// 요약 카드 금액을 줄일 수 있는 가장 작은 크기(sp)
-private const val MIN_AMOUNT_FONT_SIZE = 10
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
