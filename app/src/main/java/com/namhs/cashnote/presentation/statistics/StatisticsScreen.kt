@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -115,7 +116,8 @@ private fun ExpenseContent(state: StatisticsUiState, modifier: Modifier = Modifi
     val slices = state.expenses.map { DonutSlice(Color(it.category.color), it.ratio) }
     // 도넛과 목록의 막대가 함께 차오르게 값 하나를 나눠 쓴다. 목록 밖에 두어 스크롤해도 다시 차오르지 않는다
     val fillProgress = rememberFillProgress(slices)
-    LazyColumn(modifier = modifier) {
+    // 끝까지 내렸을 때 마지막 막대가 하단 탭 바에 붙지 않게 한다
+    LazyColumn(modifier = modifier, contentPadding = PaddingValues(bottom = 16.dp)) {
         item {
             Box(
                 modifier = Modifier
@@ -172,7 +174,7 @@ private fun LegendRow(
         modifier = modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {}
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         CategoryIcon(icon = expense.category.icon, color = expense.category.color)
