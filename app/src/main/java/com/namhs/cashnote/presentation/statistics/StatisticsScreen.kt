@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -25,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -111,7 +113,11 @@ fun StatisticsScreen(
 // 위에 도넛 차트, 아래에 카테고리별 범례
 @Composable
 private fun ExpenseContent(state: StatisticsUiState, modifier: Modifier = Modifier) {
-    LazyColumn(modifier = modifier) {
+    val slices = state.expenses.map { DonutSlice(Color(it.category.color), it.ratio) }
+    // 도넛과 목록의 막대가 함께 차오르게 값 하나를 나눠 쓴다. 목록 밖에 두어 스크롤해도 다시 차오르지 않는다
+    val fillProgress = rememberFillProgress(slices)
+    // 끝까지 내렸을 때 마지막 막대가 하단 탭 바에 붙지 않게 한다
+    LazyColumn(modifier = modifier, contentPadding = PaddingValues(bottom = 16.dp)) {
         item {
             Box(
                 modifier = Modifier
@@ -120,16 +126,17 @@ private fun ExpenseContent(state: StatisticsUiState, modifier: Modifier = Modifi
                 contentAlignment = Alignment.Center
             ) {
                 DonutChart(
-                    slices = state.expenses.map { DonutSlice(Color(it.category.color), it.ratio) },
+                    slices = slices,
                     contentDescription = stringResource(R.string.statistics_chart_description),
-                    modifier = Modifier.fillMaxWidth(0.6f)
+                    modifier = Modifier.fillMaxWidth(0.6f),
+                    progress = fillProgress
                 ) {
                     TotalExpense(state.totalExpense)
                 }
             }
         }
         items(state.expenses, key = { it.category.id }) { expense ->
-            LegendRow(expense, modifier = Modifier.animateItem())
+            LegendRow(expense, fillProgress, modifier = Modifier.animateItem())
         }
     }
 }
@@ -155,34 +162,50 @@ private fun TotalExpense(total: Long) {
     }
 }
 
-// (아이콘) 식비  75%  30,000원. 스크린리더가 한 줄을 한 번에 읽도록 묶는다
+// (아이콘) 식비  75%  30,000원, 그 아래 비율 막대. 스크린리더가 한 줄을 한 번에 읽도록 묶는다
 @Composable
-private fun LegendRow(expense: CategoryExpense, modifier: Modifier = Modifier) {
+private fun LegendRow(
+    expense: CategoryExpense,
+    fillProgress: State<Float>,
+    modifier: Modifier = Modifier
+) {
     val formatted = remember(expense.amount) { formatAmount(expense.amount) }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {}
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         CategoryIcon(icon = expense.category.icon, color = expense.category.color)
         CategoryIconSpacer()
-        Text(
-            text = expense.category.name,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f)
-        )
-        Text(
-            text = stringResource(R.string.statistics_percent, expense.percent),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.width(16.dp))
-        Text(
-            text = stringResource(R.string.home_amount, formatted),
-            style = MaterialTheme.typography.bodyLarge
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = expense.category.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = stringResource(R.string.statistics_percent, expense.percent),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.width(16.dp))
+                Text(
+                    text = stringResource(R.string.home_amount, formatted),
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            }
+            ExpenseRatioBar(
+                ratio = expense.ratio,
+                color = Color(expense.category.color),
+                progress = fillProgress,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
+            )
+        }
     }
 }
 
