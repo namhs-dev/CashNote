@@ -1,5 +1,9 @@
 package com.namhs.cashnote.presentation.category
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -11,6 +15,8 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
@@ -22,7 +28,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * 카테고리 관리 목록의 접근성(TalkBack) 동작을 semantics로 확인한다 (#147).
+ * 카테고리 관리 목록의 접근성(TalkBack) 동작을 semantics로 확인하고 (#147),
+ * 이어서 끌어도 마지막 순서를 보내는지 확인한다 (#338).
  *
  * TalkBack은 행의 동작 메뉴로 순서를 바꾸고, 끌기 손잡이에는 머물지 않아야 한다.
  */
@@ -38,16 +45,42 @@ class CategoryManageScreenTest {
 
     private val intents = mutableListOf<CategoryManageIntent>()
 
+    private var categories by mutableStateOf(listOf(food, transport, etc))
+
     private fun setScreen() {
         composeRule.setContent {
             CashNoteTheme {
                 CategoryManageScreen(
-                    state = CategoryManageUiState(categories = listOf(food, transport, etc)),
-                    onIntent = { intents += it }
+                    state = CategoryManageUiState(categories = categories),
+                    onIntent = {
+                        intents += it
+                        // 실제 앱처럼 보낸 순서가 저장되어 새 목록으로 돌아온다
+                        if (it is CategoryManageIntent.OrderChanged) {
+                            val byId = categories.associateBy { category -> category.id }
+                            categories = it.orderedIds.map(byId::getValue)
+                        }
+                    }
                 )
             }
         }
     }
+
+    /** [name] 행의 손잡이를 [rows]칸만큼 끌어 놓는다. 음수면 위로 끈다 */
+    private fun dragRow(name: String, rows: Int) {
+        composeRule.onNodeWithText(name).performTouchInput {
+            // 손잡이에는 찾을 수 있는 semantics가 없어 행 오른쪽 끝의 좌표를 누른다
+            down(Offset(right - 40.dp.toPx(), centerY))
+            repeat(DRAG_STEPS) {
+                moveBy(Offset(0f, height * rows * 1.1f / DRAG_STEPS), delayMillis = 50)
+            }
+            advanceEventTime(300)
+            up()
+        }
+        composeRule.waitForIdle()
+    }
+
+    private fun sentOrders() =
+        intents.filterIsInstance<CategoryManageIntent.OrderChanged>().map { it.orderedIds }
 
     /** TalkBack이 초점을 두는 행(텍스트를 합친 노드)의 동작 메뉴 이름 */
     private fun SemanticsNodeInteraction.customActions() =
@@ -122,8 +155,38 @@ class CategoryManageScreenTest {
         assertEquals(0, focusableInsideRow.size)
     }
 
+    @Test
+    fun draggingSameRowTwice_sendsLastOrder() {
+        setScreen()
+
+        dragRow("식비", 1)
+        dragRow("식비", -1)
+
+        assertEquals(
+            listOf(listOf(transport.id, food.id, etc.id), listOf(food.id, transport.id, etc.id)),
+            sentOrders()
+        )
+    }
+
+    @Test
+    fun draggingAnotherRowNext_sendsLastOrder() {
+        setScreen()
+
+        dragRow("식비", 1)
+        dragRow("기타 지출", -1)
+
+        assertEquals(
+            listOf(listOf(transport.id, food.id, etc.id), listOf(transport.id, etc.id, food.id)),
+            sentOrders()
+        )
+    }
+
     /** 설명 텍스트(contentDescription)가 하나라도 있는 노드 */
     private fun hasContentDescriptionAny() = SemanticsMatcher("has contentDescription") {
         it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().isNotEmpty()
+    }
+
+    private companion object {
+        const val DRAG_STEPS = 10
     }
 }

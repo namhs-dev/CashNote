@@ -17,6 +17,10 @@
   <a href="https://namhs-dev.github.io/CashNote/privacy-policy">개인정보처리방침</a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/namhs-dev/CashNote/actions/workflows/ci.yml?query=branch%3Adev"><img src="https://raw.githubusercontent.com/namhs-dev/CashNote/badges/coverage.svg" alt="단위 테스트 커버리지" /></a>
+</p>
+
 ## 스크린샷
 
 | 월별 내역 | 외화 입력 | 통계 | 반복 거래 |
@@ -40,7 +44,7 @@
 - **빠른 기록**: 위젯·빠른 설정 타일·앱 아이콘 바로가기·알림에서 입력 화면 바로 열기
 
 **확인**
-- **통계**: 카테고리별 지출 도넛 차트, 주·월·년·원하는 기간 선택
+- **통계**: 카테고리별 지출 도넛 차트와 비율 막대, 주·월·년·원하는 기간 선택
 - **예산과 알림**: 월 예산 80%·초과 알림, 매일 기록 리마인더
 - **홈 화면 위젯·알림창 지출 요약**: 앱을 열지 않고 이번 달 지출과 남은 예산 확인
 
@@ -50,61 +54,56 @@
 - **회원가입·광고 없음**: 가계부 데이터는 앱 자체 서버로 보내지 않음 ([Android 자동 백업 범위](docs/tech-notes.md))
 
 **사용성**
-- **화면**: 라이트·다크 테마, 카테고리 끌어서 순서 변경, 화면 전환 애니메이션과 진동(시스템 설정을 따름)
+- **화면**: 라이트·다크 테마, 카테고리 아이콘·색 고르기와 끌어서 순서 변경, 화면 전환 애니메이션과 진동(시스템 설정을 따름)
 - **안내**: 첫 실행 온보딩, 자주 묻는 질문, Play 인앱 업데이트
 
 ## 기술 스택
 
 | 분야 | 사용 기술 |
 |---|---|
-| 언어·UI | Kotlin, Jetpack Compose (Material 3), Navigation Compose (type-safe) |
-| 아키텍처 | MVI + Clean Architecture (presentation / domain / data), 단일 `:app` 모듈 |
-| DI | Hilt |
+| 언어·UI | Kotlin, Jetpack Compose (Material 3), Navigation Compose (type-safe), Glance (위젯) |
+| 아키텍처 | MVI + Clean Architecture, 단일 `:app` 모듈, Hilt |
 | 로컬 저장소 | Room (Single Source of Truth), DataStore |
 | 네트워크 | Retrofit, OkHttp, kotlinx.serialization |
-| 비동기 | Coroutines, Flow |
-| 백그라운드 | WorkManager |
-| 모니터링 | Firebase Crashlytics |
-| 앱 업데이트 | Play In-App Updates (app-update-ktx) |
-| UI 보조 | Reorderable (`sh.calvin.reorderable`, 끌어서 순서 변경), AndroidX Browser (Custom Tabs) |
-| 홈 화면 위젯 | Jetpack Glance |
+| 비동기·백그라운드 | Coroutines, Flow, WorkManager |
 | 보안 | AndroidX Biometric (앱 잠금 지문·얼굴 인식) |
-| 라이선스 고지 | AboutLibraries |
-| 테스트 | JUnit, kotlinx-coroutines-test, Turbine, Room 계측 테스트, Robolectric, Roborazzi |
-| 품질·CI | ktlint, GitHub Actions (ktlint·빌드·단위 테스트, PR 제목 규칙 검사, 환율 JSON·문서 GitHub Pages 배포) |
+| 배포·모니터링 | Play In-App Updates, Firebase Crashlytics |
+| UI 보조 | Reorderable (끌어서 순서 변경), AndroidX Browser (Custom Tabs), AboutLibraries (라이선스 고지) |
+| 테스트 | JUnit, kotlinx-coroutines-test, Turbine, Robolectric, Roborazzi, Room 계측 테스트 |
+| 품질·CI | ktlint, GitHub Actions |
 
 minSdk 26 · targetSdk 37
 
 ## 아키텍처
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph presentation
         Screen -- Intent --> ViewModel
-        ViewModel -- "UiState (StateFlow)" --> Screen
-        ViewModel -- "SideEffect (Channel)" --> Screen
+        ViewModel == "UiState · SideEffect" ==> Screen
     end
     subgraph domain
-        UseCase
-        RepoIF["Repository 인터페이스"]
+        UseCase --> RepoIF["Repository 인터페이스"]
     end
     subgraph data
-        RepoImpl["Repository 구현"]
-        Room[(Room)]
-        API["환율 JSON (GitHub Pages)"]
-        Worker["WorkManager"]
+        RepoImpl["Repository 구현"] -- 저장 --> Room[(Room)]
+        Room == Flow ==> RepoImpl
+        Worker["WorkManager 작업"]
     end
-    ViewModel --> UseCase --> RepoIF
-    Worker -- 하루 한 번 --> UseCase
+    Pages["환율 JSON (GitHub Pages)"]
+    ViewModel -- 호출 --> UseCase
+    UseCase == Flow ==> ViewModel
+    RepoImpl == Flow ==> UseCase
     RepoImpl -. 구현 .-> RepoIF
-    RepoImpl --> API
-    RepoImpl -- 저장 --> Room
-    Room -- Flow --> RepoImpl
+    Worker -- 하루 한 번 --> UseCase
+    Pages -- 내려받기 --> RepoImpl
 ```
 
-- **UI는 Room Flow만 구독합니다.** 네트워크 응답은 먼저 Room에 저장되고, 화면은 DB 변경을 따라 갱신됩니다. 그래서 오프라인에서도 같은 화면이 그대로 동작합니다.
-- **MVI**: 화면마다 `UiState`(불변) / `Intent` / `SideEffect` Contract를 두고, 공통 `MviViewModel`이 `StateFlow`와 `Channel`을 관리합니다. Composable은 ViewModel을 연결하는 Route와 상태만 받는 Screen으로 나눠 Preview와 테스트를 쉽게 했습니다.
-- **domain은 순수 Kotlin**입니다. Android·Room·Retrofit에 의존하지 않고, 변환은 data 계층의 mapper에서만 합니다.
+가는 선은 입력이 저장되는 길, 굵은 선은 바뀐 데이터가 화면으로 올라오는 길입니다.
+
+- **presentation**: 화면마다 `UiState`(불변)·`Intent`·`SideEffect` Contract를 두고, 상태만 받는 Screen을 ViewModel과 분리해 Preview와 테스트를 쉽게 했습니다.
+- **domain**: Android·Room·Retrofit에 의존하지 않는 순수 Kotlin입니다.
+- **data**: Entity·DTO와 도메인 모델의 변환은 이 계층의 mapper에서만 합니다.
 
 ```
 com.namhs.cashnote
@@ -114,31 +113,36 @@ com.namhs.cashnote
 └─ di/            # Hilt 모듈
 ```
 
-## 기술적 고민
+## 설계 결정과 이유
 
-핵심 6개만 요약했습니다. 나머지 결정과 자세한 내용은 [기술적 고민 전체 기록](docs/tech-notes.md)에 있습니다.
+핵심 6개의 요약입니다. 나머지와 자세한 내용은 [기술적 고민 전체 기록](docs/tech-notes.md)에 있습니다.
 
-**환율 API 키를 APK에서 빼기**
-앱이 API를 직접 호출하면 인증키가 APK에 들어갑니다. 서버를 두는 대신 GitHub Actions가 환율을 받아 GitHub Pages에 JSON으로 올리고 앱은 그 파일만 읽어, API 호출 수가 사용자 수와 무관합니다. GitHub 예약 실행이 며칠씩 돌지 않는 문제는 외부 예약 서비스의 호출로 보완했고, 받기에 실패하면 이전 환율이 남습니다.
+**1. 화면은 Room만 본다**
+- **이유**: 네트워크 응답도 Room에 저장하고 화면은 DB의 Flow만 구독하면, 오프라인에서도 똑같이 동작합니다.
+- **감수한 것**: 바로 쓸 값도 저장과 변환을 거칩니다.
 
-**반복 거래를 두 번 기록하지 않기**
-결제일 처리는 매일 도는 작업과 앱 시작 때 겹쳐 실행될 수 있습니다. 마지막 처리일을 조건부 `UPDATE`로 갱신하고, 성공한 쪽만 같은 트랜잭션에서 거래를 넣어 DB 수준에서 중복을 막았습니다.
+**2. 서버 없이 환율 받기**
+- **이유**: 앱이 API를 직접 호출하면 인증키가 APK에 들어갑니다. GitHub Actions가 환율을 받아 GitHub Pages에 JSON으로 올리고 앱은 그 파일만 읽어, 키가 앱에 없고 API 호출 수도 사용자 수와 무관합니다.
+- **감수한 것**: 환율은 하루 두 번만 바뀝니다. GitHub 예약 실행이 빠지는 문제는 외부 예약 서비스로 보완했고, 실패하면 이전 환율이 남습니다.
 
-**카드 결제 알림은 금액만 읽기**
-카드사마다 문구가 달라 가맹점·할부 해석은 포기하고 금액만 찾아, 저장 전에 사용자가 확인하게 했습니다. 알림 원문은 저장하거나 로그에 남기지 않습니다. 재부팅 뒤 다시 올라온 알림은 게시 시각이 아닌 메시지 자체의 시각으로 걸러 냅니다.
+**3. 할부는 회차마다 거래 한 줄**
+- **이유**: 한 줄로 저장하고 조회할 때 나누면 월 합계·통계·예산·위젯·CSV의 계산을 모두 고쳐야 합니다. 저장할 때 나누면 기존 계산이 그 달 회차만 지출로 잡습니다.
+- **감수한 것**: 회차 하나만 고칠 수 없습니다. 수정과 삭제는 할부 전체에 적용하고, 원화 카드 지출만 지원합니다.
 
-**백업 형식과 DB 스키마 분리**
-백업 파일에 DB 버전 대신 별도 `formatVersion`을 두어, 스키마가 바뀌어도 예전 백업을 읽을 수 있습니다. 복원은 검증을 통과한 뒤 트랜잭션 하나로 처리합니다. DB는 `fallbackToDestructiveMigration` 없이 버전 1부터 최신까지의 마이그레이션을 테스트합니다.
+**4. 회원가입 없는 앱 잠금**
+- **이유**: 계정이 없어 PIN을 메일로 되찾을 수 없습니다. 대신 휴대폰 화면 잠금으로 본인을 확인하고 새 PIN을 정합니다. PIN은 salt와 PBKDF2로 변환한 값만 저장합니다.
+- **감수한 것**: 휴대폰에 화면 잠금이 없으면 앱 잠금을 켤 수 없고, 휴대폰 잠금을 푸는 사람은 PIN도 새로 정할 수 있습니다.
 
-**포그라운드 서비스 없는 알림창 요약**
-항상 떠 있는 알림을 위해 할 일 없는 프로세스를 붙잡아 두는 대신, 지울 수 있는 일반 알림을 택했습니다. 사용자가 지우면 그 뜻을 따르고, 지출이 늘거나 날짜가 바뀌거나 기기를 재부팅하는 등 정해 둔 때에만 다시 띄웁니다.
+**5. 카드 결제 알림은 금액만 읽기**
+- **이유**: 카드사마다 문구가 달라 잘못 읽기 쉽습니다. 금액만 찾고 저장 전에 사용자가 확인하며, 알림 원문은 저장하거나 로그에 남기지 않습니다.
+- **감수한 것**: 가맹점과 할부 개월은 자동으로 채우지 않습니다.
 
-**"아직 모름"을 상태로 두기**
-저장된 값을 읽기 전에 기본값으로 그리면, 권한이 있는데도 경고가 잠깐 보였다 사라집니다. 확인 전 상태를 "없음"·"꺼짐"과 구분해, 값이 확인된 뒤에만 경고와 애니메이션을 보여 줍니다.
+**6. 반복 거래를 두 번 기록하지 않기**
+- **이유**: 결제일 처리는 매일 도는 작업과 앱 시작 때 겹쳐 실행될 수 있습니다. 마지막 처리일을 조건부 `UPDATE`로 갱신하고, 성공한 쪽만 같은 트랜잭션에서 거래를 넣어 DB 수준에서 중복을 막았습니다.
 
 ## 빌드 방법
 
-환율은 GitHub Actions가 하루 두 번 한국수출입은행에서 받아 GitHub Pages(`exchange-rates.json`)로 제공하므로, 앱을 빌드할 때 API 인증키는 필요 없습니다.
+환율은 GitHub Pages의 JSON에서 읽으므로 빌드할 때 API 인증키가 필요 없습니다.
 
 1. Firebase 콘솔에서 받은 `google-services.json`을 `app/`에 둡니다. (저장소에는 포함하지 않습니다.)
 2. 빌드와 테스트
@@ -148,12 +152,19 @@ com.namhs.cashnote
    ./gradlew connectedDebugAndroidTest   # 기기 연결 필요
    ```
 
+## 테스트·CI·릴리스
+
+- **테스트**: UseCase·ViewModel은 JVM 단위 테스트, 화면은 Robolectric으로 기기 없이, DAO와 DB 마이그레이션은 기기에서 계측 테스트로 확인합니다.
+- **커버리지**: 단위 테스트가 v1.9 기준으로 domain 99%, ViewModel 98%를 검사합니다. 위 배지는 화면과 data를 포함한 전체 수치이고, 계측 테스트는 들어가지 않습니다.
+- **CI**: `dev`로 가는 PR마다 ktlint·빌드·단위 테스트와 PR 제목 규칙을 검사합니다.
+- **릴리스**: `dev` → `release/<버전>`에서 QA와 Play 출시 → `main`에 머지하고 태그 → `dev`에 반영합니다.
+
 ## 개발 방식
 
 - GitHub Issues·Milestones로 기능 단위 계획
-- `feature/<이슈번호>-<설명>` 브랜치 → `dev` squash merge → `main` 릴리스
-- 커밋·PR 제목은 `<type>: <설명>` 규칙, CI에서 검사
-- AI 코딩 도구(Claude Code)를 함께 사용했습니다. 이슈마다 설계 방향과 범위를 정해 작은 단위로 맡기고, 모든 변경은 직접 검토한 뒤 커밋했습니다. 아키텍처와 코드 규칙은 [CLAUDE.md](CLAUDE.md)에 정리해 일관성을 유지했습니다.
+- `feature/<이슈번호>-<설명>` 브랜치에서 작업하고 `dev`에 squash merge
+- 커밋·PR 제목은 `<type>: <설명>` 규칙
+- AI 코딩 도구(Claude Code)를 함께 썼습니다. 이슈마다 설계 방향과 범위를 정해 작은 단위로 맡기고, 모든 변경은 직접 검토한 뒤 커밋했습니다. 아키텍처와 코드 규칙은 [CLAUDE.md](CLAUDE.md)에 정리해 일관성을 유지했습니다.
 
 ## 앞으로의 계획
 

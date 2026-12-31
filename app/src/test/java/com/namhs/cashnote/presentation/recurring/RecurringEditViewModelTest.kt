@@ -127,6 +127,20 @@ class RecurringEditViewModelTest {
         assertEquals(listOf(stored), recurringRepository.items.value)
     }
 
+    // 오류가 남은 채 다시 눌러도 칸이 다시 흔들려야 한다 (#363)
+    @Test
+    fun save_invalid_notifiesEveryTime() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            repeat(2) {
+                viewModel.onIntent(RecurringEditIntent.SaveClicked)
+                assertEquals(RecurringEditSideEffect.InputRejected, awaitItem())
+            }
+            expectNoEvents()
+        }
+    }
+
     @Test
     fun save_zeroAmount_isError() {
         val viewModel = viewModel()

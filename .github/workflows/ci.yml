@@ -11,9 +11,14 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      coverage: ${{ steps.coverage.outputs.percent }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -62,5 +67,40 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: ${{ steps.robolectric.outputs.key }}
 
-      - name: 단위 테스트
-        run: ./gradlew testDebugUnitTest
+      # 단위 테스트(testDebugUnitTest)를 돌리고 커버리지 리포트까지 만든다 (#335)
+      - name: 단위 테스트와 커버리지
+        run: ./gradlew testDebugUnitTest koverXmlReportDebug
+
+      - name: 커버리지 요약
+        id: coverage
+        run: |
+          report=app/build/reports/kover/reportDebug.xml
+          bash .github/scripts/coverage-report.sh summary "$report" >> "$GITHUB_STEP_SUMMARY"
+          percent=$(bash .github/scripts/coverage-report.sh percent "$report")
+          echo "percent=$percent" >> "$GITHUB_OUTPUT"
+
+  # dev에 머지되면 README 배지를 새로 만들어 badges 브랜치에 올린다 (#335).
+  # 쓰기 권한은 이 작업에만 준다. badges에는 배지만 두고 커밋이 쌓이지 않게 매번 덮어쓴다
+  badge:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: 배지 올리기
+        env:
+          PERCENT: ${{ needs.build.outputs.coverage }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/badges"
+          bash .github/scripts/coverage-report.sh badge "$PERCENT" "$RUNNER_TEMP/badges/coverage.svg"
+          git switch --orphan badges
+          cp "$RUNNER_TEMP/badges/coverage.svg" coverage.svg
+          git add coverage.svg
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: 테스트 커버리지 배지 $PERCENT%"
+          git push --force origin badges

@@ -7,6 +7,7 @@ import com.namhs.cashnote.domain.model.MonthlySummary
 import com.namhs.cashnote.domain.model.PendingPaymentCard
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionWithCategory
+import com.namhs.cashnote.presentation.transaction.SavedRecord
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -17,6 +18,11 @@ data class HomeUiState(
     val isLoading: Boolean = true,
     /** 날짜별로 묶은 거래. 날짜 최신순 */
     val dailyGroups: List<DailyTransactions> = emptyList(),
+    /**
+     * [dailyGroups]가 어느 달의 내역인지. 달을 옮기면 [month]가 먼저 바뀌고, 이 값은 그 달 내역이
+     * 도착할 때 함께 바뀐다 (#331)
+     */
+    val contentMonth: YearMonth = month,
     /** 표시 중인 월의 수입·지출 합계 */
     val summary: MonthlySummary = MonthlySummary(),
     /** 표시 중인 월의 예산 대비 지출. 예산이 없으면 null */
@@ -130,6 +136,9 @@ sealed interface HomeIntent {
 
     /** 취소 안내의 닫기. 그 안내를 지우고 다음 안내가 있으면 보여 준다 (#130) */
     data object CancelNoticeDismissed : HomeIntent
+
+    /** 입력 화면에서 [saved]를 저장하고 돌아왔다 (#332) */
+    data class RecordSaved(val saved: SavedRecord) : HomeIntent
 }
 
 /** 홈 화면의 일회성 이벤트 */
@@ -154,6 +163,9 @@ sealed interface HomeSideEffect {
      * 그날의 마지막 거래를 지우면 머리글도 사라져, 되살린 묶음이 목록이 지키는 맨 위 항목보다 위에 생긴다
      */
     data class RevealRestored(val transactionId: Long, val date: LocalDate) : HomeSideEffect
+
+    /** 방금 저장한 거래가 목록에 들어왔다. 화면 안으로 옮기고 잠깐 강조한다 (#332) */
+    data class HighlightSaved(val transactionId: Long, val date: LocalDate) : HomeSideEffect
 
     /** 삭제·복구 실패 등 사용자에게 알릴 메시지 */
     data class ShowMessage(@StringRes val messageRes: Int) : HomeSideEffect

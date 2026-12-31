@@ -6,6 +6,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.ButtonDefaults
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
@@ -35,12 +36,15 @@ import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
 import com.namhs.cashnote.R
 import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.navigation.AppLaunchIntents
 import com.namhs.cashnote.presentation.navigation.AppLaunchTarget
 import com.namhs.cashnote.presentation.theme.DarkColorScheme
 import com.namhs.cashnote.presentation.theme.LightColorScheme
+import com.namhs.cashnote.presentation.theme.MainButton
+import com.namhs.cashnote.presentation.theme.OnMainButton
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -153,19 +157,23 @@ private fun AddButton(isCompact: Boolean) {
     val onClick = actionStartActivity(
         AppLaunchIntents.create(context, AppLaunchTarget.NEW_TRANSACTION)
     )
+    // 앱 안의 주요 버튼처럼 라이트·다크 모두 진한 초록에 흰 글자를 쓴다 (#342)
+    val containerColor = ColorProvider(MainButton)
+    val contentColor = ColorProvider(OnMainButton)
     if (isCompact) {
         CircleIconButton(
             imageProvider = ImageProvider(R.drawable.ic_add),
             contentDescription = description,
             onClick = onClick,
-            backgroundColor = GlanceTheme.colors.primary,
-            contentColor = GlanceTheme.colors.onPrimary
+            backgroundColor = containerColor,
+            contentColor = contentColor
         )
     } else {
         FilledButton(
             text = context.getString(R.string.widget_add),
             onClick = onClick,
             icon = ImageProvider(R.drawable.ic_add),
+            colors = ButtonDefaults.buttonColors(containerColor, contentColor),
             maxLines = 1,
             modifier = GlanceModifier.semantics { contentDescription = description }
         )

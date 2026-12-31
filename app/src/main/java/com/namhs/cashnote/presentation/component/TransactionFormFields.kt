@@ -6,14 +6,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,13 +53,13 @@ internal fun TypeSelector(selected: TransactionType, onSelect: (TransactionType)
     )
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
         options.forEachIndexed { index, (type, labelRes) ->
-            SegmentedButton(
+            ChoiceSegment(
+                text = stringResource(labelRes),
                 selected = type == selected,
                 onClick = { onSelect(type) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size)
-            ) {
-                Text(stringResource(labelRes))
-            }
+                index = index,
+                count = options.size
+            )
         }
     }
 }
@@ -87,21 +87,16 @@ internal fun PaymentMethodSelector(
             .semantics { contentDescription = label }
     ) {
         PAYMENT_METHOD_OPTIONS.forEachIndexed { index, method ->
-            SegmentedButton(
+            // 버튼 4개가 한 줄에 들어가도록 짧은 이름을 쓰고, 스크린리더는 전체 이름으로 읽는다
+            val fullLabel = stringResource(method.labelRes())
+            ChoiceSegment(
+                text = stringResource(method.buttonLabelRes()),
                 selected = method == selected,
                 onClick = { onSelect(method) },
-                shape = SegmentedButtonDefaults.itemShape(
-                    index = index,
-                    count = PAYMENT_METHOD_OPTIONS.size
-                )
-            ) {
-                // 버튼 4개가 한 줄에 들어가도록 짧은 이름을 쓰고, 스크린리더는 전체 이름으로 읽는다
-                val fullLabel = stringResource(method.labelRes())
-                Text(
-                    text = stringResource(method.buttonLabelRes()),
-                    modifier = Modifier.semantics { contentDescription = fullLabel }
-                )
-            }
+                index = index,
+                count = PAYMENT_METHOD_OPTIONS.size,
+                contentDescription = fullLabel
+            )
         }
     }
 }
@@ -114,9 +109,10 @@ internal fun CategorySelector(
     categories: List<Category>,
     selectedId: Long?,
     isError: Boolean,
-    onSelect: (Long) -> Unit
+    onSelect: (Long) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = stringResource(R.string.transaction_category_label),
             style = MaterialTheme.typography.labelLarge
@@ -126,7 +122,19 @@ internal fun CategorySelector(
                 FilterChip(
                     selected = category.id == selectedId,
                     onClick = { onSelect(category.id) },
-                    label = { Text(category.name) }
+                    label = { Text(category.name) },
+                    leadingIcon = {
+                        CategoryGlyph(
+                            icon = category.icon,
+                            color = category.color,
+                            selected = category.id == selectedId,
+                            modifier = Modifier.size(FilterChipDefaults.IconSize)
+                        )
+                    },
+                    // 굵게 하면 칩 폭이 바뀌어 고를 때마다 옆 칩이 밀리므로 색만 맞춘다 (#342)
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedLabelColor = MaterialTheme.colorScheme.primary
+                    )
                 )
             }
         }

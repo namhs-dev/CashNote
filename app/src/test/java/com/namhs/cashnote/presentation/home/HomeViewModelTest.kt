@@ -37,6 +37,7 @@ import com.namhs.cashnote.domain.usecase.ObserveLatestCancelNoticeUseCase
 import com.namhs.cashnote.domain.usecase.ObservePendingPaymentCardUseCase
 import com.namhs.cashnote.domain.usecase.SetMonthlyBudgetUseCase
 import com.namhs.cashnote.domain.usecase.ShareMonthlyCsvUseCase
+import com.namhs.cashnote.presentation.transaction.SavedRecord
 import com.namhs.cashnote.testing.FakeBudgetRepository
 import com.namhs.cashnote.testing.FakeCardPaymentRepository
 import com.namhs.cashnote.testing.FakeCategoryRepository
@@ -51,8 +52,13 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -127,6 +133,29 @@ class HomeViewModelTest {
         )
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun nextMonthClicked_contentMonthChangesTogetherWithTransactions() = runTest {
+        // 내역이 늦게 도착하는 것을 보려고 직접 진행시키는 디스패처를 쓴다
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.onIntent(HomeIntent.NextMonthClicked)
+
+        // 달 이름은 바로 바뀌지만 목록은 아직 이전 달 것이다
+        val waiting = viewModel.uiState.value
+        assertEquals(nextMonth, waiting.month)
+        assertEquals(thisMonth, waiting.contentMonth)
+        assertEquals(listOf(day2, day1), waiting.dailyGroups.map { it.date })
+
+        advanceUntilIdle()
+
+        val loaded = viewModel.uiState.value
+        assertEquals(nextMonth, loaded.contentMonth)
+        assertEquals(listOf(nextMonthTransaction.date), loaded.dailyGroups.map { it.date })
+    }
+
     @Test
     fun previousMonthClicked_movesToPreviousMonth() {
         val viewModel = viewModel()
@@ -199,6 +228,96 @@ class HomeViewModelTest {
             listOf(nextMonth.atDay(1)),
             viewModel.uiState.value.dailyGroups.map { it.date }
         )
+    }
+
+    // 저장한 내역 강조 (#332)
+
+    @Test
+    fun recordSaved_inShownMonth_highlightsOnce() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(HomeIntent.RecordSaved(SavedRecord(lunch.id, day2)))
+            assertEquals(HomeSideEffect.HighlightSaved(lunch.id, day2), awaitItem())
+
+            // 그 뒤 목록이 바뀌어도 다시 강조하지 않는다
+            transactionRepository.add(transaction(id = 9, date = day1))
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun recordSaved_inOtherMonth_movesThenHighlights() = runTest {
+        val viewModel = viewModel()
+        val saved = SavedRecord(nextMonthTransaction.id, nextMonthTransaction.date)
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(HomeIntent.RecordSaved(saved))
+            assertEquals(HomeSideEffect.HighlightSaved(saved.id, saved.date), awaitItem())
+        }
+        assertEquals(nextMonth, viewModel.uiState.value.month)
+    }
+
+    @Test
+    fun recordSaved_beforeListUpdates_waitsForSavedTransaction() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            // 새 거래가 아직 목록에 없다
+            viewModel.onIntent(HomeIntent.RecordSaved(SavedRecord(9, day1)))
+            expectNoEvents()
+            transactionRepository.add(transaction(id = 9, date = day1))
+            assertEquals(HomeSideEffect.HighlightSaved(9, day1), awaitItem())
+
+            // 날짜를 고쳤는데 목록에는 아직 예전 날짜로 있다
+            viewModel.onIntent(HomeIntent.RecordSaved(SavedRecord(9, day2)))
+            expectNoEvents()
+            transactionRepository.update(transaction(id = 9, date = day2))
+            assertEquals(HomeSideEffect.HighlightSaved(9, day2), awaitItem())
+        }
+    }
+
+    @Test
+    fun recordSaved_thenMonthMovedByUser_isDropped() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(HomeIntent.RecordSaved(SavedRecord(9, day1)))
+            viewModel.onIntent(HomeIntent.NextMonthClicked)
+            transactionRepository.add(transaction(id = 9, date = day1))
+            viewModel.onIntent(HomeIntent.PreviousMonthClicked)
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun recordSaved_installment_highlightsRoundOfShownMonth() = runTest {
+        // 지난달에 산 할부라 이번 달은 2회차다
+        val round = addInstallment(thisMonth.minusMonths(1)).rounds[1]
+        val viewModel = viewModel()
+        val saved = SavedRecord(5, thisMonth.minusMonths(1).atDay(3), isInstallment = true)
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(HomeIntent.RecordSaved(saved))
+            assertEquals(HomeSideEffect.HighlightSaved(round.id, round.date), awaitItem())
+        }
+        assertEquals(thisMonth, viewModel.uiState.value.month)
+    }
+
+    @Test
+    fun recordSaved_installmentOutsideShownMonth_movesToFirstRound() = runTest {
+        val first = addInstallment(thisMonth).rounds.first()
+        val viewModel = viewModel(
+            savedStateHandle = savedMonth(thisMonth.minusMonths(1).toString())
+        )
+
+        viewModel.sideEffect.test {
+            viewModel.onIntent(
+                HomeIntent.RecordSaved(SavedRecord(5, first.date, isInstallment = true))
+            )
+            assertEquals(HomeSideEffect.HighlightSaved(first.id, first.date), awaitItem())
+        }
+        assertEquals(thisMonth, viewModel.uiState.value.month)
     }
 
     // 월 합계

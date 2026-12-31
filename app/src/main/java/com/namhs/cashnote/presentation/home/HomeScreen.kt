@@ -2,17 +2,22 @@ package com.namhs.cashnote.presentation.home
 
 import android.content.Context
 import android.content.res.Configuration
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
@@ -24,7 +29,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -55,10 +61,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -72,7 +82,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -90,16 +104,23 @@ import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.Transaction
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.domain.model.TransactionWithCategory
-import com.namhs.cashnote.presentation.component.CategoryColorDot
+import com.namhs.cashnote.presentation.component.CategoryIcon
+import com.namhs.cashnote.presentation.component.CategoryIconSpacer
+import com.namhs.cashnote.presentation.component.EmptyGuide
 import com.namhs.cashnote.presentation.component.MonthSelector
 import com.namhs.cashnote.presentation.component.RollingAmountText
+import com.namhs.cashnote.presentation.component.fittingStyle
 import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.component.formatForeignAmount
 import com.namhs.cashnote.presentation.component.labelRes
 import com.namhs.cashnote.presentation.component.thresholdActivateHaptic
 import com.namhs.cashnote.presentation.component.thresholdDeactivateHaptic
+import com.namhs.cashnote.presentation.component.usesTwoPane
 import com.namhs.cashnote.presentation.component.withNoLineBreaks
+import com.namhs.cashnote.presentation.navigation.slideIn
+import com.namhs.cashnote.presentation.navigation.slideOut
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
+import com.namhs.cashnote.presentation.transaction.SavedRecord
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -118,6 +139,8 @@ fun HomeRoute(
     onNavigateToEdit: (transactionId: Long) -> Unit,
     onNavigateToPendingList: () -> Unit,
     onNavigateToCardPaymentList: () -> Unit,
+    savedRecord: SavedRecord?,
+    onSavedRecordHandled: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -125,7 +148,18 @@ fun HomeRoute(
     val resources = LocalResources.current
     val context = LocalContext.current
     // 취소 안내를 눌렀을 때 그 날짜 묶음까지 스크롤하려고 목록 위치를 Route가 가진다 (#130)
-    val listState = rememberLazyListState()
+    val listState = rememberMonthListState(state.contentMonth)
+    // 달을 옮기면 목록 위치도 새로 생기므로, 아래에서 스크롤할 때마다 지금 것을 읽는다 (#331)
+    val currentList by rememberUpdatedState(MonthList(state.contentMonth, listState))
+    val highlight = remember { SavedHighlight() }
+
+    // 받자마자 지워, 화면을 돌리거나 탭을 오가도 다시 강조하지 않는다 (#332)
+    LaunchedEffect(savedRecord) {
+        if (savedRecord != null) {
+            viewModel.onIntent(HomeIntent.RecordSaved(savedRecord))
+            onSavedRecordHandled()
+        }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.sideEffect.collect { effect ->
@@ -159,14 +193,23 @@ fun HomeRoute(
                 // 그 달 목록이 화면에 그려질 때까지 잠깐 기다린 뒤 옮긴다. 내역이 없어 목록이 없으면 그대로 둔다
                 is HomeSideEffect.ScrollToDate -> launch {
                     val index = viewModel.uiState.value.dailyGroups.headerIndexOf(effect.date)
-                    val ready = withTimeoutOrNull(SCROLL_WAIT_MILLIS) {
-                        snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > index }
-                    }
-                    if (ready != null) listState.animateScrollToItem(index)
+                    awaitMonthList(YearMonth.from(effect.date), index) { currentList }
+                        ?.animateScrollToItem(index)
+                }
+
+                is HomeSideEffect.HighlightSaved -> launch {
+                    val month = YearMonth.from(effect.date)
+                    val savedList = awaitMonthList(month, index = 0) { currentList }
+                    savedList?.revealSaved(
+                        groups = { viewModel.uiState.value.dailyGroups },
+                        transactionId = effect.transactionId,
+                        date = effect.date
+                    )
+                    highlight.show(effect.transactionId)
                 }
 
                 is HomeSideEffect.RevealRestored -> launch {
-                    listState.revealRestored(
+                    currentList.listState.revealRestored(
                         groups = { viewModel.uiState.value.dailyGroups },
                         transactionId = effect.transactionId,
                         date = effect.date
@@ -180,7 +223,8 @@ fun HomeRoute(
         state = state,
         onIntent = viewModel::onIntent,
         snackbarHostState = snackbarHostState,
-        listState = listState
+        listState = listState,
+        highlight = highlight
     )
 }
 
@@ -197,6 +241,30 @@ private fun shareCsv(context: Context, uri: String) {
 }
 
 private const val CSV_MIME_TYPE = "text/csv"
+
+/** 한 달치 목록의 스크롤 위치 */
+internal data class MonthList(val month: YearMonth, val listState: LazyListState)
+
+/**
+ * 달마다 따로 갖는 목록 위치. 달을 옮기는 동안 두 달의 목록이 함께 보이므로 하나를 나눠 쓰지 않는다 (#331).
+ * 새 달은 맨 위에서 시작한다
+ */
+@Composable
+internal fun rememberMonthListState(month: YearMonth): LazyListState =
+    rememberSaveable(month, saver = LazyListState.Saver) { LazyListState() }
+
+/** [month]의 목록이 [index]번째 줄까지 그려지면 그 위치를 준다. 시간 안에 그려지지 않으면 null */
+internal suspend fun awaitMonthList(
+    month: YearMonth,
+    index: Int,
+    current: () -> MonthList
+): LazyListState? = withTimeoutOrNull(SCROLL_WAIT_MILLIS) {
+    snapshotFlow {
+        current().takeIf { it.month == month }
+            ?.listState
+            ?.takeIf { it.layoutInfo.totalItemsCount > index }
+    }.filterNotNull().first()
+}
 
 // 달을 옮긴 뒤 목록이 그려지기를 기다리는 최대 시간
 private const val SCROLL_WAIT_MILLIS = 1_000L
@@ -234,6 +302,32 @@ internal suspend fun LazyListState.revealRestored(
     if (isHidden) animateScrollToItem(headerIndex)
 }
 
+/**
+ * 방금 저장한 거래가 화면에 다 보이게 한다 (#332).
+ * 그날 내역이 많아 날짜 묶음까지 옮겨도 보이지 않거나 아래쪽에 걸쳐 있으면 그 줄까지 더 옮긴다
+ */
+internal suspend fun LazyListState.revealSaved(
+    groups: () -> List<DailyTransactions>,
+    transactionId: Long,
+    date: LocalDate
+) {
+    revealRestored(groups, transactionId, date)
+    val index = groups().itemIndexOf(transactionId)
+    if (index < 0) return
+    if (layoutInfo.visibleItemsInfo.none { it.index == index }) animateScrollToItem(index)
+    val visibleItems = layoutInfo.visibleItemsInfo
+    val row = visibleItems.firstOrNull { it.index == index } ?: return
+    // 위에 붙어 있는 날짜 머리글에 가리면 그만큼 내리고, 추가 버튼 자리에 걸치면 올린다
+    val header = visibleItems.firstOrNull { it.index == groups().headerIndexOf(date) }
+    val top = header?.let { it.offset + it.size } ?: 0
+    val bottom = layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding
+    if (row.offset < top) {
+        animateScrollBy((row.offset - top).toFloat())
+    } else if (row.offset + row.size > bottom) {
+        animateScrollBy((row.offset + row.size - bottom).toFloat())
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -241,7 +335,8 @@ fun HomeScreen(
     onIntent: (HomeIntent) -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
-    listState: LazyListState = rememberLazyListState()
+    listState: LazyListState = rememberMonthListState(state.contentMonth),
+    highlight: SavedHighlight = remember { SavedHighlight() }
 ) {
     Scaffold(
         modifier = modifier,
@@ -277,6 +372,8 @@ fun HomeScreen(
             ExtendedFloatingActionButton(
                 onClick = { onIntent(HomeIntent.AddClicked) },
                 expanded = state.isEmpty || isAtTop,
+                containerColor = CashNoteTheme.colors.mainButton,
+                contentColor = CashNoteTheme.colors.onMainButton,
                 icon = {
                     Icon(
                         painter = painterResource(R.drawable.ic_add),
@@ -307,62 +404,45 @@ fun HomeScreen(
             }
             return@Scaffold
         }
-        // 요약 카드는 고정하고 아래 목록만 스크롤한다
-        Column(
+        BoxWithConstraints(
             Modifier
                 .padding(innerPadding)
                 .fillMaxSize()
         ) {
-            // 취소 안내는 가장 얇고 사용자가 기록을 고쳐야 할 수 있어 맨 위에 둔다 (#130)
-            state.cancelNotice?.let { notice ->
-                CancelNoticeLine(
-                    notice = notice,
-                    onClick = { onIntent(HomeIntent.CancelNoticeClicked) },
-                    onDismiss = { onIntent(HomeIntent.CancelNoticeDismissed) },
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
-                )
-            }
-            // 카드 결제 대기는 새로 생기는 일이 많아 반복 거래 입력 대기보다 위에 둔다 (#130)
-            if (state.cardPaymentCard.isVisible) {
-                PendingPaymentCard(
-                    title = stringResource(
-                        R.string.card_payment_card_title,
-                        state.cardPaymentCard.count
-                    ),
-                    description = stringResource(R.string.card_payment_card_description),
-                    onClick = { onIntent(HomeIntent.CardPaymentCardClicked) },
-                    onDismiss = { onIntent(HomeIntent.CardPaymentCardDismissed) },
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
-                )
-            }
-            if (state.pendingCard.isVisible) {
-                PendingPaymentCard(
-                    title = stringResource(R.string.pending_card_title, state.pendingCard.count),
-                    description = stringResource(R.string.pending_card_description),
-                    onClick = { onIntent(HomeIntent.PendingCardClicked) },
-                    onDismiss = { onIntent(HomeIntent.PendingCardDismissed) },
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
-                )
-            }
-            SummaryCard(
-                summary = state.summary,
-                budget = state.budget,
-                onBudgetClick = { onIntent(HomeIntent.BudgetClicked) },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-            )
-            val contentModifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-            if (state.isEmpty) {
-                EmptyContent(contentModifier)
+            // 휴대폰 가로 화면은 낮아서 카드만으로 높이가 찬다. 카드와 목록을 좌우로 나눈다 (#344)
+            if (usesTwoPane(maxWidth, maxHeight)) {
+                Row(Modifier.fillMaxSize()) {
+                    HomeCards(
+                        state = state,
+                        onIntent = onIntent,
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState())
+                    )
+                    HomeContent(
+                        state = state,
+                        onIntent = onIntent,
+                        listState = listState,
+                        highlight = highlight,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                }
             } else {
-                TransactionList(
-                    groups = state.dailyGroups,
-                    onItemClick = { onIntent(HomeIntent.TransactionClicked(it)) },
-                    onItemDelete = { onIntent(HomeIntent.DeleteRequested(it)) },
-                    modifier = contentModifier,
-                    listState = listState
-                )
+                // 카드는 고정하고 아래 목록만 스크롤한다
+                Column(Modifier.fillMaxSize()) {
+                    HomeCards(state = state, onIntent = onIntent)
+                    HomeContent(
+                        state = state,
+                        onIntent = onIntent,
+                        listState = listState,
+                        highlight = highlight,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    )
+                }
             }
         }
         if (state.isBudgetDialogVisible) {
@@ -382,6 +462,106 @@ fun HomeScreen(
         }
     }
 }
+
+/** 안내·대기 카드와 요약 카드 */
+@Composable
+private fun HomeCards(
+    state: HomeUiState,
+    onIntent: (HomeIntent) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier) {
+        // 취소 안내는 가장 얇고 사용자가 기록을 고쳐야 할 수 있어 맨 위에 둔다 (#130)
+        state.cancelNotice?.let { notice ->
+            CancelNoticeLine(
+                notice = notice,
+                onClick = { onIntent(HomeIntent.CancelNoticeClicked) },
+                onDismiss = { onIntent(HomeIntent.CancelNoticeDismissed) },
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+            )
+        }
+        // 카드 결제 대기는 새로 생기는 일이 많아 반복 거래 입력 대기보다 위에 둔다 (#130)
+        if (state.cardPaymentCard.isVisible) {
+            PendingPaymentCard(
+                title = stringResource(
+                    R.string.card_payment_card_title,
+                    state.cardPaymentCard.count
+                ),
+                description = stringResource(R.string.card_payment_card_description),
+                onClick = { onIntent(HomeIntent.CardPaymentCardClicked) },
+                onDismiss = { onIntent(HomeIntent.CardPaymentCardDismissed) },
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+            )
+        }
+        if (state.pendingCard.isVisible) {
+            PendingPaymentCard(
+                title = stringResource(R.string.pending_card_title, state.pendingCard.count),
+                description = stringResource(R.string.pending_card_description),
+                onClick = { onIntent(HomeIntent.PendingCardClicked) },
+                onDismiss = { onIntent(HomeIntent.PendingCardDismissed) },
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+            )
+        }
+        SummaryCard(
+            summary = state.summary,
+            budget = state.budget,
+            onBudgetClick = { onIntent(HomeIntent.BudgetClicked) },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
+    }
+}
+
+/**
+ * 표시 중인 월의 내역 목록. 내역이 없으면 안내를 보여 준다.
+ *
+ * 달을 옮기면 다음 달은 왼쪽으로, 이전 달은 오른쪽으로 밀린다 (#331). 이전 달 내역이 새 달 자리에
+ * 보이지 않도록 달 이름이 아니라 내역이 도착한 달([HomeUiState.contentMonth])을 기준으로 민다.
+ * 기기에서 애니메이션을 끄면 바로 바뀐다
+ */
+@Composable
+private fun HomeContent(
+    state: HomeUiState,
+    onIntent: (HomeIntent) -> Unit,
+    listState: LazyListState,
+    highlight: SavedHighlight,
+    modifier: Modifier = Modifier
+) {
+    AnimatedContent(
+        targetState = MonthContent(state.contentMonth, state.dailyGroups, listState),
+        // 가로 화면에서 밀리는 목록이 옆의 카드 위로 나오지 않게 한다
+        modifier = modifier.clipToBounds(),
+        transitionSpec = {
+            val isNext = targetState.month > initialState.month
+            ContentTransform(
+                targetContentEnter = slideIn(fromStart = !isNext),
+                initialContentExit = slideOut(toStart = isNext),
+                sizeTransform = null
+            )
+        },
+        contentKey = { it.month },
+        label = "homeMonth"
+    ) { content ->
+        if (content.groups.isEmpty()) {
+            EmptyContent(month = content.month, modifier = Modifier.fillMaxSize())
+        } else {
+            TransactionList(
+                groups = content.groups,
+                onItemClick = { onIntent(HomeIntent.TransactionClicked(it)) },
+                onItemDelete = { onIntent(HomeIntent.DeleteRequested(it)) },
+                modifier = Modifier.fillMaxSize(),
+                listState = content.listState,
+                highlight = highlight
+            )
+        }
+    }
+}
+
+// 밀려 나가는 달도 자기 내역과 스크롤 위치를 그대로 갖고 있게 한 묶음
+private data class MonthContent(
+    val month: YearMonth,
+    val groups: List<DailyTransactions>,
+    val listState: LazyListState
+)
 
 /**
  * 맨 위의 카드 결제 취소 안내 한 줄 (#130): "12월 15일 12,000원 결제 취소 알림이 있었습니다. …".
@@ -434,7 +614,8 @@ private fun CancelNoticeLine(
 /**
  * 홈 위쪽의 대기 카드. "금액 입력이 필요한 결제 N건"(#187)과 "카드 결제 N건 기록 대기"(#130)가 함께 쓴다.
  * 누르면 대기 목록으로 가고, X로 닫는다.
- * 요약 카드와 구분되도록 강조 색(tertiaryContainer)을 쓴다.
+ * 초록 요약 카드, 결제 취소 안내 줄(secondaryContainer)과 구분되도록 바탕은 중립색으로 두고
+ * 제목만 초록으로 강조한다 (#347)
  */
 @Composable
 private fun PendingPaymentCard(
@@ -448,8 +629,8 @@ private fun PendingPaymentCard(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
         )
     ) {
         Row(
@@ -463,6 +644,7 @@ private fun PendingPaymentCard(
             ) {
                 Text(
                     text = title,
+                    color = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.titleSmall
                 )
                 Text(
@@ -488,30 +670,40 @@ private fun SummaryCard(
     onBudgetClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(modifier = modifier.fillMaxWidth()) {
+    val colors = CashNoteTheme.colors.summaryCard
+    val brush = remember(colors) {
+        Brush.linearGradient(listOf(colors.containerStart, colors.containerEnd))
+    }
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = CardDefaults.shape,
+        color = Color.Transparent,
+        contentColor = colors.content
+    ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier
+                .background(brush)
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            SummaryRow(label = stringResource(R.string.home_summary_income)) {
-                SummaryAmountText(amount = summary.income, type = TransactionType.INCOME)
-            }
-            SummaryRow(label = stringResource(R.string.home_summary_expense)) {
-                SummaryAmountText(amount = summary.expense, type = TransactionType.EXPENSE)
-            }
-            HorizontalDivider()
+            // 라벨로 구분되므로 지출·수입에 부호를 붙이지 않는다. 합계는 적자일 때 -가 붙는다
+            SummaryRow(
+                label = stringResource(R.string.home_summary_expense),
+                amount = summary.expense,
+                amountStyle = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            SummaryRow(
+                label = stringResource(R.string.home_summary_income),
+                amount = summary.income,
+                amountColor = colors.accent
+            )
             SummaryRow(
                 label = stringResource(R.string.home_summary_balance),
-                labelStyle = MaterialTheme.typography.titleMedium
-            ) {
-                val formatted = remember(summary.balance) { formatAmount(summary.balance) }
-                RollingAmountText(
-                    text = stringResource(R.string.home_amount, formatted),
-                    amount = summary.balance,
-                    style = MaterialTheme.typography.titleMedium
-                )
-            }
-            HorizontalDivider()
+                amount = summary.balance
+            )
+            HorizontalDivider(color = colors.content.copy(alpha = 0.25f))
             BudgetSection(budget = budget, onClick = onBudgetClick)
         }
     }
@@ -521,18 +713,33 @@ private fun SummaryCard(
 @Composable
 private fun SummaryRow(
     label: String,
-    labelStyle: TextStyle = MaterialTheme.typography.bodyLarge,
-    amount: @Composable () -> Unit
+    amount: Long,
+    amountStyle: TextStyle = MaterialTheme.typography.bodyLarge.copy(
+        fontWeight = FontWeight.Medium
+    ),
+    amountColor: Color = Color.Unspecified
 ) {
+    val formatted = remember(amount) { formatAmount(amount) }
+    val text = stringResource(R.string.home_amount, formatted)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = label, style = labelStyle)
-        amount()
+        Text(text = label, style = MaterialTheme.typography.bodyLarge)
+        BoxWithConstraints(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            RollingAmountText(
+                text = text,
+                amount = amount,
+                style = fittingStyle(text, amountStyle, constraints.maxWidth),
+                color = amountColor
+            )
+        }
     }
 }
 
@@ -543,7 +750,8 @@ private fun TransactionList(
     onItemClick: (Long) -> Unit,
     onItemDelete: (Long) -> Unit,
     modifier: Modifier = Modifier,
-    listState: LazyListState = rememberLazyListState()
+    listState: LazyListState = rememberLazyListState(),
+    highlight: SavedHighlight = remember { SavedHighlight() }
 ) {
     val headerPattern = stringResource(R.string.home_date_header_pattern)
     val headerFormatter = remember(headerPattern) { DateTimeFormatter.ofPattern(headerPattern) }
@@ -577,6 +785,7 @@ private fun TransactionList(
                 ) {
                     TransactionRow(
                         item = item,
+                        highlight = highlight,
                         onClick = { onItemClick(item.transaction.id) },
                         onDelete = onDelete
                     )
@@ -700,16 +909,19 @@ private fun SwipeToDeleteBox(
 @Composable
 private fun TransactionRow(
     item: TransactionWithCategory,
+    highlight: SavedHighlight,
     onClick: () -> Unit,
     onDelete: () -> Unit
 ) {
     val transaction = item.transaction
     val deleteLabel = stringResource(R.string.action_delete)
+    val highlightColor = MaterialTheme.colorScheme.secondaryContainer
     Row(
         // 밀 때 뒤의 삭제 배경이 비치지 않도록 앞면에 배경을 깐다
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
+            .then(with(highlight) { Modifier.savedHighlight(transaction.id, highlightColor) })
             .clickable(
                 onClickLabel = stringResource(R.string.home_edit_transaction),
                 onClick = onClick
@@ -726,8 +938,8 @@ private fun TransactionRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        CategoryColorDot(color = item.category.color)
-        Spacer(Modifier.width(16.dp))
+        CategoryIcon(icon = item.category.icon, color = item.category.color)
+        CategoryIconSpacer()
         Column(modifier = Modifier.weight(1f)) {
             Text(text = item.category.name, style = MaterialTheme.typography.bodyLarge)
             // 결제수단은 늘 보이고, 메모가 있으면 뒤에 붙인다. 길면 메모 쪽이 잘린다
@@ -795,19 +1007,6 @@ private fun AmountText(amount: Long, type: TransactionType) {
     )
 }
 
-// 요약 카드의 수입·지출. 목록의 [AmountText]와 같은 모양이고, 금액이 바뀌면 숫자가 굴러간다 (#224)
-@Composable
-private fun SummaryAmountText(amount: Long, type: TransactionType) {
-    val formatted = remember(amount) { formatAmount(amount) }
-    val (formatRes, color) = amountFormatAndColor(type)
-    RollingAmountText(
-        text = stringResource(formatRes, formatted),
-        amount = amount,
-        style = MaterialTheme.typography.bodyLarge,
-        color = color
-    )
-}
-
 // 수입·지출 금액의 문구(+/-)와 색
 @Composable
 private fun amountFormatAndColor(type: TransactionType): Pair<Int, Color> = when (type) {
@@ -815,25 +1014,37 @@ private fun amountFormatAndColor(type: TransactionType): Pair<Int, Color> = when
     TransactionType.EXPENSE -> R.string.home_amount_expense to CashNoteTheme.colors.expense
 }
 
+/** 내역이 없는 달의 안내 (#330). 아래에 떠 있는 내역 추가 버튼과 겹치지 않게 그만큼 자리를 비운다 */
 @Composable
-private fun EmptyContent(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.padding(16.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = stringResource(R.string.home_empty_title),
-            style = MaterialTheme.typography.titleMedium
-        )
-        Spacer(Modifier.size(8.dp))
-        Text(
-            text = stringResource(R.string.home_empty_description),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+private fun EmptyContent(month: YearMonth, modifier: Modifier = Modifier) {
+    EmptyGuide(
+        iconRes = R.drawable.ic_receipt_long,
+        title = stringResource(R.string.home_empty_title, month.monthValue),
+        description = emptyDescription(),
+        modifier = modifier,
+        showAddBadge = true,
+        bottomSpace = ADD_BUTTON_SPACE
+    )
+}
+
+/** 안내 문구. 눌러야 할 버튼 이름만 강조한다 */
+@Composable
+private fun emptyDescription(): AnnotatedString {
+    val buttonName = stringResource(R.string.action_add_transaction)
+    val description = stringResource(R.string.home_empty_description, buttonName)
+    val start = description.indexOf(buttonName)
+    val emphasis = SpanStyle(
+        color = MaterialTheme.colorScheme.primary,
+        fontWeight = FontWeight.Bold
+    )
+    return buildAnnotatedString {
+        append(description)
+        addStyle(emphasis, start, start + buttonName.length)
     }
 }
+
+// 내역 추가 버튼 56dp + 위아래 여백 16dp
+private val ADD_BUTTON_SPACE = 88.dp
 
 private val previewFood = Category(1, "식비", TransactionType.EXPENSE, "food", 0xFFE57373)
 private val previewSalary = Category(2, "급여", TransactionType.INCOME, "salary", 0xFF64B5F6)

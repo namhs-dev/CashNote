@@ -2,6 +2,12 @@ package com.namhs.cashnote.presentation.transaction
 
 import android.content.res.Configuration
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -13,8 +19,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,22 +45,31 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.model.InstallmentCalculator
+import com.namhs.cashnote.presentation.component.ChoiceSegment
+import com.namhs.cashnote.presentation.component.FieldShakeState
 import com.namhs.cashnote.presentation.component.InfoTooltipButton
 import com.namhs.cashnote.presentation.component.formatAmount
+import com.namhs.cashnote.presentation.component.shakeOnError
 import com.namhs.cashnote.presentation.component.withLineBreaksOnlyAtSpaces
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-/** 금액 칸 아래의 할부 입력: 일시불·할부, 개월 수, 무이자·유이자, 이자율, 회차별 금액 (#307) */
+/**
+ * 금액 칸 아래의 할부 입력: 일시불·할부, 개월 수, 무이자·유이자, 이자율, 회차별 금액 (#307).
+ *
+ * 고른 것에 따라 나타나는 칸은 펼쳐지고 접힌다 (#361). 접힌 칸이 빈 간격을 남기지 않도록
+ * 칸 사이 간격은 칸마다 위쪽에 둔다. 입력하는 중에 바뀌는 계산 결과는 움직임 없이 바로 보여 준다
+ */
 @Composable
 internal fun InstallmentFields(
     state: TransactionEditUiState,
     onIntent: (TransactionEditIntent) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    shakeState: FieldShakeState = remember { FieldShakeState() }
 ) {
     val input = state.installment
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(modifier = modifier) {
         TwoChoiceRow(
             labelRes = R.string.installment_payment_type_label,
             firstRes = R.string.installment_lump_sum,
@@ -64,7 +77,7 @@ internal fun InstallmentFields(
             isSecondSelected = input.isSelected,
             onSelect = { onIntent(TransactionEditIntent.InstallmentSelected(it)) }
         )
-        if (input.isSelected) {
+        ExpandingSection(visible = input.isSelected) {
             InstallmentTextField(
                 value = input.monthsInput,
                 onValueChange = { onIntent(TransactionEditIntent.InstallmentMonthsChanged(it)) },
@@ -72,37 +85,86 @@ internal fun InstallmentFields(
                 placeholderRes = R.string.installment_months_placeholder,
                 suffixRes = R.string.installment_months_suffix,
                 errorRes = R.string.installment_months_error.takeIf { input.showsMonthsError },
-                keyboardType = KeyboardType.Number
+                keyboardType = KeyboardType.Number,
+                modifier = Modifier
+                    .padding(top = FIELD_SPACING)
+                    .shakeOnError(shakeState, input.isMonthsError)
             )
             TwoChoiceRow(
                 labelRes = R.string.installment_interest_type_label,
                 firstRes = R.string.installment_interest_free,
                 secondRes = R.string.installment_with_interest,
                 isSecondSelected = input.hasInterest,
-                onSelect = { onIntent(TransactionEditIntent.InstallmentInterestSelected(it)) }
+                onSelect = { onIntent(TransactionEditIntent.InstallmentInterestSelected(it)) },
+                modifier = Modifier.padding(top = FIELD_SPACING)
             )
-            if (input.hasInterest) {
-                InstallmentTextField(
-                    value = input.interestRateInput,
-                    onValueChange = { onIntent(TransactionEditIntent.InstallmentRateChanged(it)) },
-                    labelRes = R.string.installment_rate_label,
-                    placeholderRes = R.string.installment_rate_placeholder,
-                    suffixRes = R.string.installment_rate_suffix,
-                    errorRes = R.string.installment_rate_error
-                        .takeIf { input.showsInterestRateError },
-                    keyboardType = KeyboardType.Decimal
+            ExpandingSection(visible = input.hasInterest) {
+                InterestFields(
+                    state = state,
+                    onIntent = onIntent,
+                    shakeState = shakeState,
+                    modifier = Modifier.padding(top = FIELD_SPACING)
                 )
-                if (state.showsRoundAmounts) {
-                    InstallmentTotalBox(
-                        total = input.roundAmountsTotal,
-                        principal = state.amountInput.toLongOrNull()
+            }
+            ExpandingSection(visible = !input.hasInterest) {
+                state.interestFreeAmounts?.let {
+                    InterestFreeSummary(
+                        amounts = it,
+                        modifier = Modifier.padding(top = FIELD_SPACING)
                     )
-                    RoundAmounts(state = state, onIntent = onIntent)
                 }
-            } else {
-                state.interestFreeAmounts?.let { InterestFreeSummary(amounts = it) }
             }
         }
+    }
+}
+
+/** 유이자일 때의 이자율과 회차별 금액 */
+@Composable
+private fun InterestFields(
+    state: TransactionEditUiState,
+    onIntent: (TransactionEditIntent) -> Unit,
+    shakeState: FieldShakeState,
+    modifier: Modifier = Modifier
+) {
+    val input = state.installment
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(FIELD_SPACING)) {
+        InstallmentTextField(
+            value = input.interestRateInput,
+            onValueChange = { onIntent(TransactionEditIntent.InstallmentRateChanged(it)) },
+            labelRes = R.string.installment_rate_label,
+            placeholderRes = R.string.installment_rate_placeholder,
+            suffixRes = R.string.installment_rate_suffix,
+            errorRes = R.string.installment_rate_error.takeIf { input.showsInterestRateError },
+            keyboardType = KeyboardType.Decimal,
+            modifier = Modifier.shakeOnError(shakeState, input.isInterestRateError)
+        )
+        // 접히는 동안에도 내용이 먼저 사라지지 않게, 할부를 골랐는지는 보지 않고 금액이 있는지만 본다
+        if (input.roundAmountInputs.isNotEmpty()) {
+            InstallmentTotalBox(
+                total = input.roundAmountsTotal,
+                principal = state.amountInput.toLongOrNull()
+            )
+            RoundAmounts(state = state, onIntent = onIntent, shakeState = shakeState)
+        }
+    }
+}
+
+/** 고른 것에 따라 펼쳐지고 접히는 칸 묶음. 처음 그릴 때는 움직임 없이 바로 보이거나 숨는다 (#361) */
+@Composable
+internal fun ExpandingSection(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = expandVertically(tween(EXPAND_MILLIS), expandFrom = Alignment.Top) +
+            fadeIn(tween(EXPAND_MILLIS)),
+        exit = shrinkVertically(tween(EXPAND_MILLIS), shrinkTowards = Alignment.Top) +
+            fadeOut(tween(EXPAND_MILLIS))
+    ) {
+        Column(content = content)
     }
 }
 
@@ -114,22 +176,23 @@ private fun TwoChoiceRow(
     @StringRes firstRes: Int,
     @StringRes secondRes: Int,
     isSecondSelected: Boolean,
-    onSelect: (Boolean) -> Unit
+    onSelect: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val label = stringResource(labelRes)
     SingleChoiceSegmentedButtonRow(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .semantics { contentDescription = label }
     ) {
         listOf(false to firstRes, true to secondRes).forEachIndexed { index, (value, textRes) ->
-            SegmentedButton(
+            ChoiceSegment(
+                text = stringResource(textRes),
                 selected = value == isSecondSelected,
                 onClick = { onSelect(value) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = 2)
-            ) {
-                Text(stringResource(textRes))
-            }
+                index = index,
+                count = 2
+            )
         }
     }
 }
@@ -142,13 +205,14 @@ private fun InstallmentTextField(
     @StringRes placeholderRes: Int,
     @StringRes suffixRes: Int,
     @StringRes errorRes: Int?,
-    keyboardType: KeyboardType
+    keyboardType: KeyboardType,
+    modifier: Modifier = Modifier
 ) {
     val errorText = errorRes?.let { stringResource(it) }
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .semantics { if (errorText != null) error(errorText) },
         label = { Text(stringResource(labelRes)) },
@@ -163,10 +227,10 @@ private fun InstallmentTextField(
 
 /** 무이자는 고칠 금액이 없어 "1회 333,334원, 2회부터 333,333원씩" 한 줄로 보여 준다 */
 @Composable
-private fun InterestFreeSummary(amounts: List<Long>) {
+private fun InterestFreeSummary(amounts: List<Long>, modifier: Modifier = Modifier) {
     val first = amounts.first()
     val rest = amounts.last()
-    SummaryBox {
+    SummaryBox(modifier = modifier) {
         Text(
             text = if (first == rest) {
                 stringResource(R.string.installment_interest_free_summary_even, formatAmount(rest))
@@ -184,9 +248,9 @@ private fun InterestFreeSummary(amounts: List<Long>) {
 
 /** 계산 결과를 입력 칸과 구분해 보여 주는 옅은 배경 상자. 무이자·유이자가 함께 쓴다 (#315) */
 @Composable
-private fun SummaryBox(content: @Composable ColumnScope.() -> Unit) {
+private fun SummaryBox(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainer
     ) {
@@ -200,7 +264,11 @@ private fun SummaryBox(content: @Composable ColumnScope.() -> Unit) {
 
 /** 유이자 회차별 금액. 회차가 많으면 앞의 몇 회만 보여 주고 "모두 보기"로 펼친다 */
 @Composable
-private fun RoundAmounts(state: TransactionEditUiState, onIntent: (TransactionEditIntent) -> Unit) {
+private fun RoundAmounts(
+    state: TransactionEditUiState,
+    onIntent: (TransactionEditIntent) -> Unit,
+    shakeState: FieldShakeState
+) {
     val input = state.installment
     val amounts = input.roundAmountInputs
     var isExpanded by rememberSaveable { mutableStateOf(false) }
@@ -227,6 +295,7 @@ private fun RoundAmounts(state: TransactionEditUiState, onIntent: (TransactionEd
                 currentYear = currentYear,
                 amountInput = it,
                 isError = index in input.roundAmountErrors,
+                shakeState = shakeState,
                 onAmountChange = { amount ->
                     onIntent(TransactionEditIntent.InstallmentRoundAmountChanged(index, amount))
                 }
@@ -250,6 +319,7 @@ private fun RoundAmountRow(
     currentYear: Int,
     amountInput: String,
     isError: Boolean,
+    shakeState: FieldShakeState,
     onAmountChange: (String) -> Unit
 ) {
     // 12개월이 넘으면 같은 날짜가 반복되므로 올해가 아니면 연도를 붙인다
@@ -293,6 +363,7 @@ private fun RoundAmountRow(
             onValueChange = onAmountChange,
             modifier = Modifier
                 .weight(1f)
+                .shakeOnError(shakeState, isError)
                 .semantics {
                     contentDescription = description
                     if (errorText != null) error(errorText)
@@ -378,6 +449,11 @@ private const val MAX_ROUNDS_WITHOUT_COLLAPSE = 6
 
 /** 접었을 때 보여 주는 회차 수 */
 private const val COLLAPSED_ROUNDS = 3
+
+private const val EXPAND_MILLIS = 250
+
+// 입력 화면의 칸 사이 간격과 같다
+internal val FIELD_SPACING = 16.dp
 
 @Preview(name = "할부 유이자", uiMode = Configuration.UI_MODE_NIGHT_NO)
 @Preview(name = "할부 유이자 · 다크", uiMode = Configuration.UI_MODE_NIGHT_YES)

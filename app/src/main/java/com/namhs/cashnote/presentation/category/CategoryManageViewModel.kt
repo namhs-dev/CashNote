@@ -10,6 +10,7 @@ import com.namhs.cashnote.domain.usecase.GetCategoriesUseCase
 import com.namhs.cashnote.domain.usecase.ReorderCategoriesUseCase
 import com.namhs.cashnote.domain.usecase.UpdateCategoryUseCase
 import com.namhs.cashnote.presentation.base.MviViewModel
+import com.namhs.cashnote.presentation.component.categoryIcons
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -43,7 +44,12 @@ class CategoryManageViewModel @Inject constructor(
 
             CategoryManageIntent.AddClicked ->
                 setState {
-                    copy(editor = CategoryEditorState(color = categoryColorPalette.first()))
+                    copy(
+                        editor = CategoryEditorState(
+                            color = categoryColorPalette.first(),
+                            icon = categoryIcons.keys.first()
+                        )
+                    )
                 }
 
             is CategoryManageIntent.CategoryClicked -> setState {
@@ -51,7 +57,8 @@ class CategoryManageViewModel @Inject constructor(
                     editor = CategoryEditorState(
                         categoryId = intent.category.id,
                         name = intent.category.name,
-                        color = intent.category.color
+                        color = intent.category.color,
+                        icon = intent.category.icon
                     )
                 )
             }
@@ -62,6 +69,8 @@ class CategoryManageViewModel @Inject constructor(
             is CategoryManageIntent.EditorColorSelected -> updateEditor {
                 copy(color = intent.color)
             }
+
+            is CategoryManageIntent.EditorIconSelected -> updateEditor { copy(icon = intent.icon) }
 
             CategoryManageIntent.EditorSaveClicked -> saveEditor()
 
@@ -141,7 +150,7 @@ class CategoryManageViewModel @Inject constructor(
                 when (val result = deleteCategory(category)) {
                     CategoryDeleteResult.Deleted -> setState { copy(editor = null) }
 
-                    // 수정 다이얼로그는 그대로 두어 이름·색상만 바꾸는 쪽으로 이어갈 수 있게 한다
+                    // 수정 시트는 그대로 두어 이름·아이콘·색상만 바꾸는 쪽으로 이어갈 수 있게 한다
                     is CategoryDeleteResult.InUse -> {
                         updateEditor { copy(isSaving = false) }
                         postSideEffect(
@@ -200,12 +209,13 @@ class CategoryManageViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 if (editor.categoryId == null) {
-                    // 아이콘은 아직 화면에서 쓰지 않아 기본 카테고리의 기타와 같은 키를 둔다
-                    addCategory(Category(0, name, state.type, ICON_DEFAULT, editor.color))
+                    addCategory(Category(0, name, state.type, editor.icon, editor.color))
                 } else {
                     // 유형은 바꾸지 않는다. 이미 이 카테고리를 쓰는 거래의 유형과 어긋나기 때문이다
                     val original = state.categories.first { it.id == editor.categoryId }
-                    updateCategory(original.copy(name = name, color = editor.color))
+                    updateCategory(
+                        original.copy(name = name, icon = editor.icon, color = editor.color)
+                    )
                 }
                 setState { copy(editor = null) }
             } catch (e: CancellationException) {
@@ -218,8 +228,6 @@ class CategoryManageViewModel @Inject constructor(
     }
 
     companion object {
-        const val ICON_DEFAULT = "etc"
-
         /** 비었거나, 같은 유형에서 자기 자신이 아닌 카테고리와 이름이 같으면 오류 */
         internal fun validateName(
             name: String,

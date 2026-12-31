@@ -2,7 +2,6 @@ package com.namhs.cashnote.presentation.recurring
 
 import android.content.res.Configuration
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -39,7 +38,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -51,7 +50,9 @@ import com.namhs.cashnote.domain.model.PaymentMethod
 import com.namhs.cashnote.domain.model.RecurringTransaction
 import com.namhs.cashnote.domain.model.RecurringTransactionWithCategory
 import com.namhs.cashnote.domain.model.TransactionType
-import com.namhs.cashnote.presentation.component.CategoryColorDot
+import com.namhs.cashnote.presentation.component.CategoryIcon
+import com.namhs.cashnote.presentation.component.CategoryIconSpacer
+import com.namhs.cashnote.presentation.component.EmptyGuide
 import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.component.labelRes
 import com.namhs.cashnote.presentation.component.withNoLineBreaks
@@ -119,7 +120,11 @@ fun RecurringListScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { onIntent(RecurringListIntent.AddClicked) }) {
+            FloatingActionButton(
+                onClick = { onIntent(RecurringListIntent.AddClicked) },
+                containerColor = CashNoteTheme.colors.mainButton,
+                contentColor = CashNoteTheme.colors.onMainButton
+            ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_add),
                     contentDescription = stringResource(R.string.recurring_add)
@@ -215,8 +220,12 @@ private fun RecurringRow(
             .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        CategoryColorDot(color = item.category.color, modifier = Modifier.alpha(contentAlpha))
-        Spacer(Modifier.width(16.dp))
+        CategoryIcon(
+            icon = item.category.icon,
+            color = item.category.color,
+            modifier = Modifier.alpha(contentAlpha)
+        )
+        CategoryIconSpacer()
         Column(modifier = Modifier.weight(1f).alpha(contentAlpha)) {
             Text(
                 text = recurring.name,
@@ -303,33 +312,26 @@ private fun AmountText(amount: Long, type: TransactionType, modifier: Modifier =
 
 @Composable
 private fun EmptyContent(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.padding(32.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = stringResource(R.string.recurring_empty_title),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center
-        )
-        Text(
-            text = stringResource(R.string.recurring_empty_description),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-    }
+    EmptyGuide(
+        iconRes = R.drawable.ic_event_repeat,
+        title = stringResource(R.string.recurring_empty_title),
+        description = AnnotatedString(stringResource(R.string.recurring_empty_description)),
+        modifier = modifier.padding(horizontal = 16.dp),
+        bottomSpace = ADD_BUTTON_SPACE
+    )
 }
+
+// 추가 버튼 56dp + 위아래 여백 16dp
+private val ADD_BUTTON_SPACE = 88.dp
 
 // 반복 거래 id(Long)와 겹치지 않는 대기 줄의 LazyColumn 키
 private const val PENDING_ENTRY_KEY = "pending_entry"
 
-/** 꺼진 반복 거래의 글자·색 점 투명도. 스위치는 흐리게 하지 않는다 */
+/** 꺼진 반복 거래의 글자·아이콘 투명도. 스위치는 흐리게 하지 않는다 */
 private const val DISABLED_CONTENT_ALPHA = 0.6f
 
 private val previewFood = Category(1, "식비", TransactionType.EXPENSE, "food", 0xFFFF8A65)
-private val previewHome = Category(4, "주거·통신", TransactionType.EXPENSE, "home", 0xFF9575CD)
+private val previewHome = Category(4, "주거·통신", TransactionType.EXPENSE, "housing", 0xFF9575CD)
 private val previewSalary = Category(8, "급여", TransactionType.INCOME, "salary", 0xFF81C784)
 
 private fun previewRecurring(

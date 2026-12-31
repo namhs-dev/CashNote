@@ -12,13 +12,16 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -43,6 +46,7 @@ import com.namhs.cashnote.domain.model.BudgetLevel
 import com.namhs.cashnote.domain.model.BudgetStatus
 import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
+import com.namhs.cashnote.presentation.theme.SummaryCardColors
 import java.time.YearMonth
 import kotlin.math.roundToInt
 
@@ -56,8 +60,15 @@ internal fun BudgetSection(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val cardColors = CashNoteTheme.colors.summaryCard
     if (budget == null) {
-        TextButton(onClick = onClick, modifier = modifier) {
+        TextButton(
+            onClick = onClick,
+            modifier = modifier,
+            // 카드의 다른 줄과 왼쪽 끝을 맞춘다
+            contentPadding = PaddingValues(vertical = 8.dp),
+            colors = ButtonDefaults.textButtonColors(contentColor = cardColors.accent)
+        ) {
             Text(stringResource(R.string.home_budget_set))
         }
         return
@@ -76,7 +87,7 @@ internal fun BudgetSection(
     val color by levelTransition.animateColor(
         transitionSpec = { tween(durationMillis = BUDGET_ANIMATION_MILLIS) },
         label = "budgetColor"
-    ) { it.color() }
+    ) { it.color(cardColors) }
     val formatted = remember(budget.budget) { formatAmount(budget.budget) }
     val percent = (budget.usageRatio * 100).roundToInt()
     // clickable이 자식 의미를 하나로 묶어 "예산 500,000원, 70% 사용, …" 버튼으로 읽힌다
@@ -88,10 +99,17 @@ internal fun BudgetSection(
                 role = Role.Button,
                 onClick = onClick
             )
-            .padding(vertical = 4.dp)
+            // [예산 설정] 버튼은 터치 영역까지 48dp라, 예산을 정한 뒤에도 카드 높이가 그대로이게 맞춘다 (#353)
+            .heightIn(min = 48.dp)
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.Center
     ) {
         // 줄 사이는 6dp. 문구가 없을 때 빈 칸 몫의 간격이 생기지 않게 spacedBy 대신 직접 띄운다
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        // 글꼴이 커서 한 줄에 안 들어가면 사용률이 통째로 다음 줄로 내려간다
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             Text(
                 text = stringResource(R.string.home_budget_amount, formatted),
                 style = MaterialTheme.typography.bodyMedium
@@ -117,8 +135,13 @@ internal fun BudgetSection(
         }
         LinearProgressIndicator(
             progress = { progress.value },
-            modifier = Modifier.fillMaxWidth(),
-            color = color
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(BAR_HEIGHT),
+            color = color,
+            trackColor = cardColors.track,
+            gapSize = 0.dp,
+            drawStopIndicator = {}
         )
         // 문구는 페이드로 바뀌고, 생기거나 없어질 때 카드 높이도 부드럽게 늘고 준다
         levelTransition.AnimatedContent(
@@ -148,12 +171,12 @@ internal fun BudgetSection(
 private const val BUDGET_ANIMATION_MILLIS = 600
 
 private val LINE_SPACING = 6.dp
+private val BAR_HEIGHT = 6.dp
 
-@Composable
-private fun BudgetLevel.color(): Color = when (this) {
-    BudgetLevel.NORMAL -> MaterialTheme.colorScheme.primary
-    BudgetLevel.WARNING -> CashNoteTheme.colors.warning
-    BudgetLevel.EXCEEDED -> MaterialTheme.colorScheme.error
+private fun BudgetLevel.color(colors: SummaryCardColors): Color = when (this) {
+    BudgetLevel.NORMAL -> colors.accent
+    BudgetLevel.WARNING -> colors.warning
+    BudgetLevel.EXCEEDED -> colors.exceeded
 }
 
 /**

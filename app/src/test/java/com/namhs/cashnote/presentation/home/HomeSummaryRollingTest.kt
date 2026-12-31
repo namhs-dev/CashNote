@@ -49,12 +49,12 @@ class HomeSummaryRollingTest {
         composeRule.runOnIdle { summary = MonthlySummary(income = 12_000, expense = 900) }
         composeRule.waitForIdle()
 
-        // 라벨과 금액이 한 줄로 묶여 "수입, +12,000원"처럼 읽힌다
-        composeRule.onNode(hasText("수입")).assertTextEquals("수입", "+12,000원")
-        composeRule.onNode(hasText("지출")).assertTextEquals("지출", "-900원")
+        // 라벨과 금액이 한 줄로 묶여 "수입, 12,000원"처럼 읽힌다
+        composeRule.onNode(hasText("수입")).assertTextEquals("수입", "12,000원")
+        composeRule.onNode(hasText("지출")).assertTextEquals("지출", "900원")
         composeRule.onNode(hasText("합계")).assertTextEquals("합계", "11,100원")
         // 이전 금액은 남지 않는다
-        composeRule.onNodeWithText("+3,000원").assertDoesNotExist()
+        composeRule.onNodeWithText("3,000원").assertDoesNotExist()
     }
 
     @Test
@@ -74,5 +74,26 @@ class HomeSummaryRollingTest {
             0,
             composeRule.onAllNodesWithText("원").fetchSemanticsNodes().size
         )
+    }
+
+    // 지출을 크게 보여 주는 카드라 지출부터 읽는다 (#328)
+    @Test
+    fun rows_areReadFromExpenseToBalance() {
+        setScreen()
+
+        val tops = listOf("지출", "수입", "합계", "예산 설정").map {
+            composeRule.onNode(hasText(it)).fetchSemanticsNode().positionInRoot.y
+        }
+
+        assertEquals(tops.sorted(), tops)
+    }
+
+    @Test
+    fun negativeBalance_keepsMinusSign() {
+        summary = MonthlySummary(income = 1_000, expense = 3_000)
+        setScreen()
+
+        composeRule.onNode(hasText("지출")).assertTextEquals("지출", "3,000원")
+        composeRule.onNode(hasText("합계")).assertTextEquals("합계", "-2,000원")
     }
 }

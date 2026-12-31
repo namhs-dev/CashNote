@@ -15,6 +15,8 @@ plugins {
     alias(libs.plugins.firebase.crashlytics)
     // Play 스토어 스크린샷·그래픽 이미지를 JVM 테스트(Robolectric)로 렌더링한다 (#61)
     alias(libs.plugins.roborazzi)
+    // 단위 테스트가 코드를 얼마나 검사하는지 잰다. 앱에는 들어가지 않는다 (#335)
+    alias(libs.plugins.kover)
 }
 
 // 환율은 GitHub Actions가 받아 Pages로 제공하므로 앱 빌드에는 인증키가 필요 없다 (#141)
@@ -35,8 +37,8 @@ android {
         applicationId = "com.namhs.cashnote"
         minSdk = 26
         targetSdk = 37
-        versionCode = 17
-        versionName = "1.8.1"
+        versionCode = 18
+        versionName = "1.9.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -93,6 +95,39 @@ room {
 val isRoborazziRun = gradle.startParameter.taskNames.any { it.contains("Roborazzi") }
 tasks.withType<Test>().configureEach {
     if (!isRoborazziRun) exclude("**/store/**")
+}
+
+// 직접 쓴 코드만 재도록 도구가 만든 코드와 Preview를 뺀다. 테스트가 없는 화면은 빼지 않는다 (#335)
+kover {
+    reports {
+        filters {
+            excludes {
+                androidGeneratedClasses()
+                annotatedBy("androidx.compose.ui.tooling.preview.Preview")
+                classes(
+                    // Hilt·Dagger
+                    "*_*Factory",
+                    "*_*Factory\$*",
+                    "*_HiltModules*",
+                    "*_HiltComponents*",
+                    "*_MembersInjector",
+                    "*_GeneratedInjector",
+                    "*_AssistedFactory",
+                    "*.Hilt_*",
+                    "*.Dagger*",
+                    "dagger.hilt.*",
+                    "hilt_aggregated_deps.*",
+                    // Room(DAO·DB·AutoMigration 구현)과 Hilt AssistedFactory 구현
+                    "*_Impl",
+                    "*_Impl\$*",
+                    // kotlinx.serialization
+                    "*\$\$serializer",
+                    // 색 미리보기만 있는 파일
+                    "*ThemePreviewKt*"
+                )
+            }
+        }
+    }
 }
 
 ktlint {

@@ -60,10 +60,13 @@ import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.presentation.component.CategorySelector
 import com.namhs.cashnote.presentation.component.DateField
+import com.namhs.cashnote.presentation.component.FieldShakeState
 import com.namhs.cashnote.presentation.component.PaymentMethodSelector
 import com.namhs.cashnote.presentation.component.TypeSelector
 import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.component.labelRes
+import com.namhs.cashnote.presentation.component.mainButtonColors
+import com.namhs.cashnote.presentation.component.shakeOnError
 import com.namhs.cashnote.presentation.component.withNoBreakSpaces
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.math.BigDecimal
@@ -76,27 +79,37 @@ import java.time.format.FormatStyle
 import java.util.Locale
 import kotlinx.coroutines.launch
 
-/** ViewModel과 [TransactionEditScreen]을 연결한다 */
+/**
+ * ViewModel과 [TransactionEditScreen]을 연결한다
+ *
+ * @param onBack 저장하지 않고 닫을 때
+ * @param onSaved 저장을 마치고 닫을 때
+ */
 @Composable
 fun TransactionEditRoute(
     onBack: () -> Unit,
+    onSaved: (SavedRecord) -> Unit,
     viewModel: TransactionEditViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val shakeState = remember { FieldShakeState() }
     val resources = LocalResources.current
     val haptic = LocalHapticFeedback.current
 
     LaunchedEffect(viewModel) {
         viewModel.sideEffect.collect { effect ->
             when (effect) {
-                TransactionEditSideEffect.SaveCompleted -> {
+                is TransactionEditSideEffect.SaveCompleted -> {
                     // 시스템 "터치 시 진동"이 꺼져 있으면 울리지 않는다
                     haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                    onBack()
+                    onSaved(effect.saved)
                 }
 
                 TransactionEditSideEffect.NavigateBack -> onBack()
+
+                // 흔들리는 동안에도 다음 이벤트를 받는다. 다시 누르면 처음부터 다시 흔든다
+                TransactionEditSideEffect.InputRejected -> launch { shakeState.shake() }
 
                 // 스낵바가 닫힐 때까지 다음 이벤트 처리가 막히지 않도록 따로 띄운다
                 is TransactionEditSideEffect.ShowMessage -> launch {
@@ -109,7 +122,8 @@ fun TransactionEditRoute(
     TransactionEditScreen(
         state = state,
         onIntent = viewModel::onIntent,
-        snackbarHostState = snackbarHostState
+        snackbarHostState = snackbarHostState,
+        shakeState = shakeState
     )
 }
 
@@ -119,7 +133,8 @@ fun TransactionEditScreen(
     state: TransactionEditUiState,
     onIntent: (TransactionEditIntent) -> Unit,
     modifier: Modifier = Modifier,
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    shakeState: FieldShakeState = remember { FieldShakeState() }
 ) {
     val titleRes = if (state.isEditMode) {
         R.string.transaction_edit_title_edit
@@ -166,6 +181,7 @@ fun TransactionEditScreen(
             TransactionEditForm(
                 state = state,
                 onIntent = onIntent,
+                shakeState = shakeState,
                 // edge-to-edge라 키보드가 올라와도 창이 줄지 않는다. 스크롤 영역을 키보드 위까지로 줄여
                 // 메모처럼 아래쪽 칸도 포커스하면 키보드 위로 올라오게 한다.
                 // Scaffold가 이미 준 하단 시스템 바 여백은 consume해 키보드 높이와 겹쳐 더하지 않는다
@@ -183,6 +199,7 @@ fun TransactionEditScreen(
 private fun TransactionEditForm(
     state: TransactionEditUiState,
     onIntent: (TransactionEditIntent) -> Unit,
+    shakeState: FieldShakeState,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -211,31 +228,43 @@ private fun TransactionEditForm(
             onSelect = { onIntent(TransactionEditIntent.PaymentMethodSelected(it)) }
         )
 
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CurrencySelector(
-                    selectedCode = state.currencyCode,
-                    options = state.foreignCurrencyOptions,
-                    exchangeRates = state.exchangeRates,
-                    onSelect = { onIntent(TransactionEditIntent.CurrencySelected(it)) },
-                    modifier = Modifier.width(CURRENCY_FIELD_WIDTH)
-                )
-                AmountField(
+        // 할부 칸이 접혔을 때 빈 간격이 남지 않도록 금액 칸과 한 묶음으로 둔다 (#361)
+        Column {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CurrencySelector(
+                        selectedCode = state.currencyCode,
+                        options = state.foreignCurrencyOptions,
+                        exchangeRates = state.exchangeRates,
+                        onSelect = { onIntent(TransactionEditIntent.CurrencySelected(it)) },
+                        modifier = Modifier.width(CURRENCY_FIELD_WIDTH)
+                    )
+                    AmountField(
+                        state = state,
+                        onAmountChange = { onIntent(TransactionEditIntent.AmountChanged(it)) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .shakeOnError(shakeState, state.isAmountRejected)
+                    )
+                }
+                AmountSupportingText(state = state)
+            }
+            ExpandingSection(visible = state.isInstallmentAvailable) {
+                InstallmentFields(
                     state = state,
-                    onAmountChange = { onIntent(TransactionEditIntent.AmountChanged(it)) },
-                    modifier = Modifier.weight(1f)
+                    onIntent = onIntent,
+                    modifier = Modifier.padding(top = FIELD_SPACING),
+                    shakeState = shakeState
                 )
             }
-            AmountSupportingText(state = state)
         }
-
-        if (state.isInstallmentAvailable) InstallmentFields(state = state, onIntent = onIntent)
 
         CategorySelector(
             categories = state.categories,
             selectedId = state.selectedCategoryId,
             isError = state.isCategoryError,
-            onSelect = { onIntent(TransactionEditIntent.CategorySelected(it)) }
+            onSelect = { onIntent(TransactionEditIntent.CategorySelected(it)) },
+            modifier = Modifier.shakeOnError(shakeState, state.isCategoryError)
         )
 
         DateField(
@@ -269,7 +298,8 @@ private fun TransactionEditForm(
             modifier = Modifier
                 .fillMaxWidth()
                 // 화면의 주 버튼이라 위의 입력 칸(56dp)과 같은 높이로 키운다 (#223)
-                .heightIn(min = 56.dp)
+                .heightIn(min = 56.dp),
+            colors = mainButtonColors()
         ) {
             Text(stringResource(R.string.action_save))
         }

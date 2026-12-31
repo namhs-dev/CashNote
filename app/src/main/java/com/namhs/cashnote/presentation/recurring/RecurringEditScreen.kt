@@ -59,8 +59,11 @@ import com.namhs.cashnote.domain.model.Category
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.presentation.component.CategorySelector
 import com.namhs.cashnote.presentation.component.DateField
+import com.namhs.cashnote.presentation.component.FieldShakeState
 import com.namhs.cashnote.presentation.component.PaymentMethodSelector
 import com.namhs.cashnote.presentation.component.TypeSelector
+import com.namhs.cashnote.presentation.component.mainButtonColors
+import com.namhs.cashnote.presentation.component.shakeOnError
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.time.LocalDate
 import kotlinx.coroutines.launch
@@ -70,12 +73,16 @@ import kotlinx.coroutines.launch
 fun RecurringEditRoute(onBack: () -> Unit, viewModel: RecurringEditViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val shakeState = remember { FieldShakeState() }
     val resources = LocalResources.current
 
     LaunchedEffect(viewModel) {
         viewModel.sideEffect.collect { effect ->
             when (effect) {
                 RecurringEditSideEffect.NavigateBack -> onBack()
+
+                // 흔들리는 동안에도 다음 이벤트를 받는다. 다시 누르면 처음부터 다시 흔든다
+                RecurringEditSideEffect.InputRejected -> launch { shakeState.shake() }
 
                 // 스낵바가 닫힐 때까지 다음 이벤트 처리가 막히지 않도록 따로 띄운다
                 is RecurringEditSideEffect.ShowMessage -> launch {
@@ -88,7 +95,8 @@ fun RecurringEditRoute(onBack: () -> Unit, viewModel: RecurringEditViewModel = h
     RecurringEditScreen(
         state = state,
         onIntent = viewModel::onIntent,
-        snackbarHostState = snackbarHostState
+        snackbarHostState = snackbarHostState,
+        shakeState = shakeState
     )
 }
 
@@ -98,7 +106,8 @@ fun RecurringEditScreen(
     state: RecurringEditUiState,
     onIntent: (RecurringEditIntent) -> Unit,
     modifier: Modifier = Modifier,
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    shakeState: FieldShakeState = remember { FieldShakeState() }
 ) {
     val titleRes = if (state.isEditMode) R.string.recurring_edit_title else R.string.recurring_add
 
@@ -146,6 +155,7 @@ fun RecurringEditScreen(
             RecurringEditForm(
                 state = state,
                 onIntent = onIntent,
+                shakeState = shakeState,
                 // 거래 입력 화면과 같이, 키보드가 올라오면 스크롤 영역을 키보드 위까지로 줄인다
                 modifier = Modifier
                     .padding(innerPadding)
@@ -170,6 +180,7 @@ fun RecurringEditScreen(
 private fun RecurringEditForm(
     state: RecurringEditUiState,
     onIntent: (RecurringEditIntent) -> Unit,
+    shakeState: FieldShakeState,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -197,7 +208,9 @@ private fun RecurringEditForm(
         OutlinedTextField(
             value = state.amountInput,
             onValueChange = { onIntent(RecurringEditIntent.AmountChanged(it)) },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .shakeOnError(shakeState, state.isAmountError),
             label = {
                 Text(
                     stringResource(
@@ -231,13 +244,16 @@ private fun RecurringEditForm(
             categories = state.categories,
             selectedId = state.selectedCategoryId,
             isError = state.isCategoryError,
-            onSelect = { onIntent(RecurringEditIntent.CategorySelected(it)) }
+            onSelect = { onIntent(RecurringEditIntent.CategorySelected(it)) },
+            modifier = Modifier.shakeOnError(shakeState, state.isCategoryError)
         )
 
         OutlinedTextField(
             value = state.name,
             onValueChange = { onIntent(RecurringEditIntent.NameChanged(it)) },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .shakeOnError(shakeState, state.isNameError),
             label = { Text(stringResource(R.string.recurring_name_label)) },
             placeholder = { Text(stringResource(R.string.recurring_name_placeholder)) },
             isError = state.isNameError,
@@ -280,7 +296,8 @@ private fun RecurringEditForm(
             modifier = Modifier
                 .fillMaxWidth()
                 // 화면의 주 버튼이라 위의 입력 칸(56dp)과 같은 높이로 키운다 (#223)
-                .heightIn(min = 56.dp)
+                .heightIn(min = 56.dp),
+            colors = mainButtonColors()
         ) {
             Text(stringResource(R.string.action_save))
         }

@@ -84,14 +84,15 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.isSlide(): Boolean
 private fun NavDestination.isSubScreen(): Boolean =
     TopLevelDestination.entries.none { hasRoute(it.destination::class) }
 
+// 홈에서 달을 옮길 때도 같은 움직임을 쓴다 (#331).
 // fromStart: 왼쪽(이전 화면 쪽)에서 들어오는지
-private fun slideIn(fromStart: Boolean): EnterTransition =
+internal fun slideIn(fromStart: Boolean): EnterTransition =
     slideInHorizontally(tween(SLIDE_DURATION_MILLIS)) { width ->
         if (fromStart) -width / SLIDE_FRACTION else width / SLIDE_FRACTION
     } + fadeIn(tween(SLIDE_DURATION_MILLIS))
 
 // toStart: 왼쪽으로 밀려 나가는지(새 화면에 자리를 내줄 때)
-private fun slideOut(toStart: Boolean): ExitTransition =
+internal fun slideOut(toStart: Boolean): ExitTransition =
     slideOutHorizontally(tween(SLIDE_DURATION_MILLIS)) { width ->
         if (toStart) -width / SLIDE_FRACTION else width / SLIDE_FRACTION
     } + fadeOut(tween(SLIDE_DURATION_MILLIS))
