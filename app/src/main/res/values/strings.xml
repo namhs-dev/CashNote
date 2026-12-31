@@ -549,8 +549,9 @@
 
     <string name="whats_new_title">새로워진 점</string>
     <string-array name="whats_new">
-        <item>카드 할부 기록 추가</item>
-        <item>위젯 금액 표시 개선</item>
+        <item>카테고리 아이콘 추가</item>
+        <item>홈 화면 개선</item>
+        <item>통계에 비율 막대 추가</item>
     </string-array>
 
     <!-- 설정 > 빠른 기록 방법 (#247). 따옴표 안에는 위젯·타일·바로가기의 실제 이름을 넣는다 -->

@@ -54,6 +54,10 @@ object StoreSampleData {
     private val expenseCategories =
         listOf(food, transport, shopping, housing, health, leisure, household, etcExpense)
 
+    // 02 내역 입력에서만 쓰는 순서 (#373)
+    private val foreignEditCategories =
+        listOf(food, housing, health, transport, leisure, household, shopping, etcExpense)
+
     // 24.99달러 × 1,450.5 = 36,248원 (반올림)
     private val usdRate = ExchangeRate(
         currencyCode = "USD",
@@ -139,7 +143,7 @@ object StoreSampleData {
         appliedRate = usdRate.ratePerUnit,
         rateDate = usdRate.rateDate,
         rateUpdatedAt = usdRate.updatedAt,
-        categories = expenseCategories,
+        categories = foreignEditCategories,
         selectedCategoryId = shopping.id,
         date = LocalDate.of(2026, 11, 17),
         memo = "해외 직구 책",
