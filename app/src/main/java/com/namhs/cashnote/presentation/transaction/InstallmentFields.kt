@@ -46,8 +46,10 @@ import androidx.compose.ui.unit.dp
 import com.namhs.cashnote.R
 import com.namhs.cashnote.domain.model.InstallmentCalculator
 import com.namhs.cashnote.presentation.component.ChoiceSegment
+import com.namhs.cashnote.presentation.component.FieldShakeState
 import com.namhs.cashnote.presentation.component.InfoTooltipButton
 import com.namhs.cashnote.presentation.component.formatAmount
+import com.namhs.cashnote.presentation.component.shakeOnError
 import com.namhs.cashnote.presentation.component.withLineBreaksOnlyAtSpaces
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.time.LocalDate
@@ -63,7 +65,8 @@ import java.time.format.DateTimeFormatter
 internal fun InstallmentFields(
     state: TransactionEditUiState,
     onIntent: (TransactionEditIntent) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    shakeState: FieldShakeState = remember { FieldShakeState() }
 ) {
     val input = state.installment
     Column(modifier = modifier) {
@@ -83,7 +86,9 @@ internal fun InstallmentFields(
                 suffixRes = R.string.installment_months_suffix,
                 errorRes = R.string.installment_months_error.takeIf { input.showsMonthsError },
                 keyboardType = KeyboardType.Number,
-                modifier = Modifier.padding(top = FIELD_SPACING)
+                modifier = Modifier
+                    .padding(top = FIELD_SPACING)
+                    .shakeOnError(shakeState, input.isMonthsError)
             )
             TwoChoiceRow(
                 labelRes = R.string.installment_interest_type_label,
@@ -97,6 +102,7 @@ internal fun InstallmentFields(
                 InterestFields(
                     state = state,
                     onIntent = onIntent,
+                    shakeState = shakeState,
                     modifier = Modifier.padding(top = FIELD_SPACING)
                 )
             }
@@ -117,6 +123,7 @@ internal fun InstallmentFields(
 private fun InterestFields(
     state: TransactionEditUiState,
     onIntent: (TransactionEditIntent) -> Unit,
+    shakeState: FieldShakeState,
     modifier: Modifier = Modifier
 ) {
     val input = state.installment
@@ -128,7 +135,8 @@ private fun InterestFields(
             placeholderRes = R.string.installment_rate_placeholder,
             suffixRes = R.string.installment_rate_suffix,
             errorRes = R.string.installment_rate_error.takeIf { input.showsInterestRateError },
-            keyboardType = KeyboardType.Decimal
+            keyboardType = KeyboardType.Decimal,
+            modifier = Modifier.shakeOnError(shakeState, input.isInterestRateError)
         )
         // 접히는 동안에도 내용이 먼저 사라지지 않게, 할부를 골랐는지는 보지 않고 금액이 있는지만 본다
         if (input.roundAmountInputs.isNotEmpty()) {
@@ -136,7 +144,7 @@ private fun InterestFields(
                 total = input.roundAmountsTotal,
                 principal = state.amountInput.toLongOrNull()
             )
-            RoundAmounts(state = state, onIntent = onIntent)
+            RoundAmounts(state = state, onIntent = onIntent, shakeState = shakeState)
         }
     }
 }
@@ -256,7 +264,11 @@ private fun SummaryBox(modifier: Modifier = Modifier, content: @Composable Colum
 
 /** 유이자 회차별 금액. 회차가 많으면 앞의 몇 회만 보여 주고 "모두 보기"로 펼친다 */
 @Composable
-private fun RoundAmounts(state: TransactionEditUiState, onIntent: (TransactionEditIntent) -> Unit) {
+private fun RoundAmounts(
+    state: TransactionEditUiState,
+    onIntent: (TransactionEditIntent) -> Unit,
+    shakeState: FieldShakeState
+) {
     val input = state.installment
     val amounts = input.roundAmountInputs
     var isExpanded by rememberSaveable { mutableStateOf(false) }
@@ -283,6 +295,7 @@ private fun RoundAmounts(state: TransactionEditUiState, onIntent: (TransactionEd
                 currentYear = currentYear,
                 amountInput = it,
                 isError = index in input.roundAmountErrors,
+                shakeState = shakeState,
                 onAmountChange = { amount ->
                     onIntent(TransactionEditIntent.InstallmentRoundAmountChanged(index, amount))
                 }
@@ -306,6 +319,7 @@ private fun RoundAmountRow(
     currentYear: Int,
     amountInput: String,
     isError: Boolean,
+    shakeState: FieldShakeState,
     onAmountChange: (String) -> Unit
 ) {
     // 12개월이 넘으면 같은 날짜가 반복되므로 올해가 아니면 연도를 붙인다
@@ -349,6 +363,7 @@ private fun RoundAmountRow(
             onValueChange = onAmountChange,
             modifier = Modifier
                 .weight(1f)
+                .shakeOnError(shakeState, isError)
                 .semantics {
                     contentDescription = description
                     if (errorText != null) error(errorText)
