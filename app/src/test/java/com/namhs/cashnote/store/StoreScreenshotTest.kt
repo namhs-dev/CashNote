@@ -81,7 +81,7 @@ class StoreScreenshotTest {
 
     @Test
     fun homeDark() = capture("05-home-dark", darkTheme = true) {
-        HomeTab(StoreSampleData.homeDark, scrollOffset = HOME_DARK_SCROLL_OFFSET)
+        HomeTab(StoreSampleData.homeDark, scrollOffset = 0.dp)
     }
 
     // 설정 > 반복 거래. 탭 화면이 아니라 하단 바 없이 그린다 (#104)
@@ -114,19 +114,13 @@ class StoreScreenshotTest {
 
 /**
  * 내역(01)의 목록을 올리는 정도. 날짜 머리글은 고정되고 첫 거래의 위쪽 여백만 머리글 밑으로 들어간다.
- * 이보다 더 올리면 첫 거래의 제목이 머리글에 가려진다
+ * 16일 금액이 추가(+) 버튼 뒤에 다 들어갈 만큼만 올린다. 12dp보다 더 올리면 첫 거래의 제목이 머리글에 가려진다
  */
-private val HOME_SCROLL_OFFSET = 12.dp
-
-/**
- * 내역 다크(05)의 목록을 올리는 정도. 외화 거래가 한 건이라 날짜와 첫 거래 사이 간격을 거의 그대로 두고,
- * 16일 금액의 끝 글자가 추가(+) 버튼의 둥근 모서리 밖으로 삐져나오지 않을 만큼만 올린다 (#304)
- */
-private val HOME_DARK_SCROLL_OFFSET = 4.dp
+private val HOME_SCROLL_OFFSET = 8.dp
 
 /**
  * 하단 바를 붙인 내역 화면. 01은 대기 카드가 들어가 목록이 내려온 만큼 [scrollOffset]으로 살짝 올려,
- * 두 번째 외화 거래가 추가(+) 버튼에 닿지 않고 맨 아래 거래 제목도 반쯤 잘리지 않게 한다 (#248)
+ * 거래 금액과 맨 아래 거래 제목이 반쯤 잘리지 않게 한다 (#248)
  */
 @Composable
 private fun HomeTab(state: HomeUiState, scrollOffset: Dp) {
