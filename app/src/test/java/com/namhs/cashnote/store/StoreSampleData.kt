@@ -105,19 +105,29 @@ object StoreSampleData {
 
     /**
      * 01 내역. 첫인상이라 대기 카드는 "금액 입력이 필요한 결제" 하나만 둔다 (#248).
-     * 카드 결제 취소 안내 줄은 오류처럼 보여 넣지 않는다
+     * 카드 결제 취소 안내 줄은 오류처럼 보여 넣지 않는다.
+     * 대기 카드만큼 목록이 내려와, 17일에 외화 거래를 한 건만 두어 금액이 추가(+) 버튼에 반쯤 가려지지 않게 한다 (#370)
      */
-    val homeLight = home.copy(pendingCard = pendingPayment)
+    val homeLight = home.copy(
+        dailyGroups = listOf(day(17, item(1, 11_220, food, "도쿄 라멘", 17, foreign = ramenJpy))) +
+            home.dailyGroups.drop(1),
+        pendingCard = pendingPayment
+    )
 
     /**
      * 05 내역 다크. 스토어 마지막 장. 01과 겹치지 않게 예산 80% 경고(85% 사용)를 보여 준다 (#304).
      * 지출은 통계(03)와 같아야 하므로 예산만 낮춘다.
-     * 경고 문구만큼 목록이 내려와, 17일에 외화 거래를 한 건만 두어 외화 금액이 추가(+) 버튼에 가려지지 않게 한다.
+     * 경고 문구만큼 목록이 내려와 두 줄만 보인다. 그 아래 줄이 반쯤 잘려 보이지 않게 거래를 두 건만 둔다 (#370).
      * "카드 결제 N건 기록 대기" 카드의 수는 07 목록과 같다 (#248)
      */
     val homeDark = home.copy(
-        dailyGroups = listOf(day(17, item(2, 36_248, shopping, "해외 직구 책", 17, foreign = bookUsd))) +
-            home.dailyGroups.drop(1),
+        dailyGroups = listOf(
+            day(
+                17,
+                item(2, 36_248, shopping, "해외 직구 책", 17, foreign = bookUsd),
+                item(8, 4_800, food, "회사 앞 커피", 17)
+            )
+        ),
         budget = BudgetStatus(budget = 1_400_000, spent = TOTAL_EXPENSE),
         cardPaymentCard = PendingPaymentCard(count = 3, isVisible = true)
     )
