@@ -484,6 +484,7 @@ class TransactionEditViewModel @Inject constructor(
                     installment = checkedInstallment
                 )
             }
+            postSideEffect(TransactionEditSideEffect.InputRejected)
             return
         }
 

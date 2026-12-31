@@ -109,9 +109,10 @@ internal fun CategorySelector(
     categories: List<Category>,
     selectedId: Long?,
     isError: Boolean,
-    onSelect: (Long) -> Unit
+    onSelect: (Long) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = stringResource(R.string.transaction_category_label),
             style = MaterialTheme.typography.labelLarge

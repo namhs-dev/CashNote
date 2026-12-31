@@ -493,6 +493,20 @@ class TransactionEditViewModelTest {
         assertTrue(transactionRepository.added.isEmpty())
     }
 
+    // 오류가 남은 채 다시 눌러도 칸이 다시 흔들려야 한다 (#363)
+    @Test
+    fun saveClicked_invalidInput_notifiesEveryTime() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.sideEffect.test {
+            repeat(2) {
+                viewModel.onIntent(TransactionEditIntent.SaveClicked)
+                assertEquals(TransactionEditSideEffect.InputRejected, awaitItem())
+            }
+            expectNoEvents()
+        }
+    }
+
     @Test
     fun inputChanged_clearsValidationErrors() {
         val viewModel = viewModel()
@@ -1300,6 +1314,8 @@ class TransactionEditViewModelTest {
         viewModel.onIntent(TransactionEditIntent.InstallmentInterestSelected(false))
 
         viewModel.sideEffect.test {
+            // 앞에서 저장에 실패한 알림
+            assertEquals(TransactionEditSideEffect.InputRejected, awaitItem())
             viewModel.onIntent(TransactionEditIntent.SaveClicked)
             awaitSaved()
         }

@@ -60,11 +60,13 @@ import com.namhs.cashnote.domain.model.ExchangeRate
 import com.namhs.cashnote.domain.model.TransactionType
 import com.namhs.cashnote.presentation.component.CategorySelector
 import com.namhs.cashnote.presentation.component.DateField
+import com.namhs.cashnote.presentation.component.FieldShakeState
 import com.namhs.cashnote.presentation.component.PaymentMethodSelector
 import com.namhs.cashnote.presentation.component.TypeSelector
 import com.namhs.cashnote.presentation.component.formatAmount
 import com.namhs.cashnote.presentation.component.labelRes
 import com.namhs.cashnote.presentation.component.mainButtonColors
+import com.namhs.cashnote.presentation.component.shakeOnError
 import com.namhs.cashnote.presentation.component.withNoBreakSpaces
 import com.namhs.cashnote.presentation.theme.CashNoteTheme
 import java.math.BigDecimal
@@ -91,6 +93,7 @@ fun TransactionEditRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val shakeState = remember { FieldShakeState() }
     val resources = LocalResources.current
     val haptic = LocalHapticFeedback.current
 
@@ -105,6 +108,9 @@ fun TransactionEditRoute(
 
                 TransactionEditSideEffect.NavigateBack -> onBack()
 
+                // 흔들리는 동안에도 다음 이벤트를 받는다. 다시 누르면 처음부터 다시 흔든다
+                TransactionEditSideEffect.InputRejected -> launch { shakeState.shake() }
+
                 // 스낵바가 닫힐 때까지 다음 이벤트 처리가 막히지 않도록 따로 띄운다
                 is TransactionEditSideEffect.ShowMessage -> launch {
                     snackbarHostState.showSnackbar(resources.getString(effect.messageRes))
@@ -116,7 +122,8 @@ fun TransactionEditRoute(
     TransactionEditScreen(
         state = state,
         onIntent = viewModel::onIntent,
-        snackbarHostState = snackbarHostState
+        snackbarHostState = snackbarHostState,
+        shakeState = shakeState
     )
 }
 
@@ -126,7 +133,8 @@ fun TransactionEditScreen(
     state: TransactionEditUiState,
     onIntent: (TransactionEditIntent) -> Unit,
     modifier: Modifier = Modifier,
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    shakeState: FieldShakeState = remember { FieldShakeState() }
 ) {
     val titleRes = if (state.isEditMode) {
         R.string.transaction_edit_title_edit
@@ -173,6 +181,7 @@ fun TransactionEditScreen(
             TransactionEditForm(
                 state = state,
                 onIntent = onIntent,
+                shakeState = shakeState,
                 // edge-to-edge라 키보드가 올라와도 창이 줄지 않는다. 스크롤 영역을 키보드 위까지로 줄여
                 // 메모처럼 아래쪽 칸도 포커스하면 키보드 위로 올라오게 한다.
                 // Scaffold가 이미 준 하단 시스템 바 여백은 consume해 키보드 높이와 겹쳐 더하지 않는다
@@ -190,6 +199,7 @@ fun TransactionEditScreen(
 private fun TransactionEditForm(
     state: TransactionEditUiState,
     onIntent: (TransactionEditIntent) -> Unit,
+    shakeState: FieldShakeState,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -232,7 +242,9 @@ private fun TransactionEditForm(
                     AmountField(
                         state = state,
                         onAmountChange = { onIntent(TransactionEditIntent.AmountChanged(it)) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .shakeOnError(shakeState, state.isAmountRejected)
                     )
                 }
                 AmountSupportingText(state = state)
@@ -241,7 +253,8 @@ private fun TransactionEditForm(
                 InstallmentFields(
                     state = state,
                     onIntent = onIntent,
-                    modifier = Modifier.padding(top = FIELD_SPACING)
+                    modifier = Modifier.padding(top = FIELD_SPACING),
+                    shakeState = shakeState
                 )
             }
         }
@@ -250,7 +263,8 @@ private fun TransactionEditForm(
             categories = state.categories,
             selectedId = state.selectedCategoryId,
             isError = state.isCategoryError,
-            onSelect = { onIntent(TransactionEditIntent.CategorySelected(it)) }
+            onSelect = { onIntent(TransactionEditIntent.CategorySelected(it)) },
+            modifier = Modifier.shakeOnError(shakeState, state.isCategoryError)
         )
 
         DateField(

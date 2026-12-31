@@ -91,6 +91,9 @@ sealed interface RecurringEditSideEffect {
     /** 저장·삭제 완료, 뒤로 가기, 수정할 반복 거래가 없을 때 이전 화면으로 돌아간다 */
     data object NavigateBack : RecurringEditSideEffect
 
+    /** 빠뜨리거나 잘못 적은 칸이 있어 저장하지 않았다. 그 칸을 흔든다. 어느 칸인지는 상태의 오류로 안다 (#363) */
+    data object InputRejected : RecurringEditSideEffect
+
     /** 저장 실패 등 사용자에게 알릴 메시지 */
     data class ShowMessage(@StringRes val messageRes: Int) : RecurringEditSideEffect
 }
