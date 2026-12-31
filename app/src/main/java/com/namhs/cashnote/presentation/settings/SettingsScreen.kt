@@ -54,6 +54,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerColors
+import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -929,7 +931,7 @@ private fun ReminderTimeDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_reminder_time)) },
-        text = { TimePicker(state = pickerState) },
+        text = { TimePicker(state = pickerState, colors = reminderTimePickerColors()) },
         confirmButton = {
             TextButton(
                 onClick = { onConfirm(LocalTime.of(pickerState.hour, pickerState.minute)) }
@@ -942,6 +944,16 @@ private fun ReminderTimeDialog(
         }
     )
 }
+
+/** 고른 시·분 칸과 오전·오후를 앱의 다른 선택 버튼과 같은 색으로 맞춘다. 기본값은 민트색과 파란색이다 (#355) */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun reminderTimePickerColors(): TimePickerColors = TimePickerDefaults.colors(
+    timeSelectorSelectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+    timeSelectorSelectedContentColor = MaterialTheme.colorScheme.primary,
+    periodSelectorSelectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+    periodSelectorSelectedContentColor = MaterialTheme.colorScheme.primary
+)
 
 private const val DISABLED_ALPHA = 0.38f
 

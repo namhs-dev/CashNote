@@ -72,7 +72,13 @@ fun InfoTooltipButton(text: String, contentDescription: String, modifier: Modifi
     TooltipBox(
         positionProvider = positionProvider,
         tooltip = {
-            RichTooltip(modifier = Modifier.widthIn(max = maxWidth)) {
+            RichTooltip(
+                modifier = Modifier.widthIn(max = maxWidth),
+                // 기본 배경은 다크에서 화면과 거의 같아 테두리가 흐릿하다. 다이얼로그와 같은 색으로 띄운다 (#355)
+                colors = TooltipDefaults.richTooltipColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                )
+            ) {
                 // 화면에는 줄바꿈을 막는 보이지 않는 문자가 든 글자를 그리고, 스크린리더에는 원래 문장을 준다
                 Text(
                     text = wrappedText,
