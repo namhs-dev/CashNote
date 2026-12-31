@@ -17,6 +17,10 @@
   <a href="https://namhs-dev.github.io/CashNote/privacy-policy">개인정보처리방침</a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/namhs-dev/CashNote/actions/workflows/ci.yml?query=branch%3Adev"><img src="https://raw.githubusercontent.com/namhs-dev/CashNote/badges/coverage.svg" alt="단위 테스트 커버리지" /></a>
+</p>
+
 ## 스크린샷
 
 | 월별 내역 | 외화 입력 | 통계 | 반복 거래 |
@@ -151,6 +155,7 @@ com.namhs.cashnote
 ## 테스트·CI·릴리스
 
 - **테스트**: UseCase·ViewModel은 JVM 단위 테스트, 화면은 Robolectric으로 기기 없이, DAO와 DB 마이그레이션은 기기에서 계측 테스트로 확인합니다.
+- **커버리지**: 단위 테스트가 v1.9 기준으로 domain 99%, ViewModel 98%를 검사합니다. 위 배지는 화면과 data를 포함한 전체 수치이고, 계측 테스트는 들어가지 않습니다.
 - **CI**: `dev`로 가는 PR마다 ktlint·빌드·단위 테스트와 PR 제목 규칙을 검사합니다.
 - **릴리스**: `dev` → `release/<버전>`에서 QA와 Play 출시 → `main`에 머지하고 태그 → `dev`에 반영합니다.
 
